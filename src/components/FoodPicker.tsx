@@ -6,10 +6,14 @@ import { useMemo, useState, useTransition } from "react";
 import { saveFood, searchSupermarket } from "@/app/actions/nutrition";
 import { energyText, forGrams, type Food, type FoundFood } from "@/lib/nutrition";
 import { searchOff } from "@/lib/openfoodfacts";
+import { BarcodeScanner } from "./BarcodeScanner";
+import { Icon } from "./Icons";
 
 type Picked = Food | FoundFood;
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
+// UPC (US) and EAN (UK, NZ, AU) codes for the same packet can differ by leading zeros.
+const sameCode = (a: string | null, b: string) => !!a && a.replace(/^0+/, "") === b.replace(/^0+/, "");
 const label = (f: Picked) => (f.brand ? `${f.name} · ${f.brand}` : f.name);
 
 /**
@@ -45,12 +49,16 @@ export function FoodPicker({
   const [chosen, setChosen] = useState<Picked | null>(null);
   const [grams, setGrams] = useState("100");
   const [own, setOwn] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [ownCode, setOwnCode] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
   const results = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return recent.length ? recent : foods.slice(0, 30);
+    const code = t.replace(/\s/g, "");
+    if (/^\d{8,14}$/.test(code)) return foods.filter((f) => sameCode(f.barcode, code)).slice(0, 5);
     const words = t.split(/\s+/);
     return foods.filter((f) => words.every((w) => label(f).toLowerCase().includes(w))).slice(0, 40);
   }, [q, foods, recent]);
@@ -58,21 +66,53 @@ export function FoodPicker({
   function choose(f: Picked) {
     setChosen(f);
     setMsg(null);
-    const g = f.id && startGrams ? startGrams(f as Food) : f.serving_g ?? 100;
+    const g = f.id && startGrams ? startGrams(f as Food) : (f.serving_g ?? 100);
     setGrams(String(Math.round(Number(g))));
+  }
+
+  // Search from the phone first (its own rate limit), then via our server.
+  async function lookUp(query: string) {
+    let r = await searchOff(query.trim(), country);
+    if (r.error) {
+      const viaServer = await searchSupermarket(query, country);
+      if (!viaServer.error || viaServer.foods.length) r = viaServer;
+      // Show both codes (phone and server) so a failure can be traced.
+      else
+        r = {
+          foods: [],
+          error: `${viaServer.error.replace(/\s*\(.*\)$/, "")} (phone: ${r.error.match(/\((.*)\)$/)?.[1] ?? "?"}; server: ${viaServer.error.match(/\((.*)\)$/)?.[1] ?? "?"})`,
+        };
+    }
+    return r;
+  }
+
+  /** A scanned barcode: the app's own foods first, then the supermarket database, else add it from the label. */
+  function scanned(code: string) {
+    setScanning(false);
+    setQ(code);
+    setFound(null);
+    setMsg(null);
+    const mine = foods.find((f) => sameCode(f.barcode, code));
+    if (mine) return choose(mine);
+    start(async () => {
+      const r = await lookUp(code);
+      if (r.foods.length) return choose(r.foods[0]);
+      if (r.error) return setMsg(`${r.error} You can scan again in a minute, or add it from the label.`);
+      setOwnCode(code);
+      setOwn(true);
+    });
+  }
+
+  function addOwn() {
+    const code = q.replace(/\s/g, "");
+    setOwnCode(/^\d{8,14}$/.test(code) ? code : null);
+    setOwn(true);
   }
 
   function searchShops() {
     setMsg(null);
     start(async () => {
-      // Search from the phone first (its own rate limit), then via our server.
-      let r = await searchOff(q.trim(), country);
-      if (r.error) {
-        const viaServer = await searchSupermarket(q, country);
-        if (!viaServer.error || viaServer.foods.length) r = viaServer;
-        // Show both codes (phone and server) so a failure can be traced.
-        else r = { foods: [], error: `${viaServer.error.replace(/\s*\(.*\)$/, "")} (phone: ${r.error.match(/\((.*)\)$/)?.[1] ?? "?"}; server: ${viaServer.error.match(/\((.*)\)$/)?.[1] ?? "?"})` };
-      }
+      const r = await lookUp(q);
       setFound(r.foods);
       if (r.error) setMsg(r.error);
       else if (!r.foods.length) setMsg("Nothing found. Try fewer words, or add it yourself from the label.");
@@ -113,7 +153,8 @@ export function FoodPicker({
 
         {own ? (
           <OwnFood
-            initialName={q}
+            initialName={ownCode ? "" : q}
+            barcode={ownCode}
             onCancel={() => setOwn(false)}
             onSaved={(f) => {
               onSaved?.(f);
@@ -162,20 +203,27 @@ export function FoodPicker({
           </>
         ) : (
           <>
-            <input
-              className="ctl"
-              placeholder="Search, e.g. chicken, oats or a barcode"
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setFound(null);
-                setMsg(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && q.trim().length >= 2) searchShops();
-              }}
-              autoFocus
-            />
+            <div className="row" style={{ gap: 8 }}>
+              <input
+                className="ctl"
+                style={{ flex: 1, minWidth: 0 }}
+                placeholder="Search, e.g. chicken, oats or a barcode"
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setFound(null);
+                  setMsg(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && q.trim().length >= 2) searchShops();
+                }}
+                autoFocus
+              />
+              <button className="btn scan-btn" onClick={() => setScanning(true)} disabled={busy} aria-label="Scan a barcode">
+                {Icon.barcode}
+                Scan
+              </button>
+            </div>
             {!q.trim() && recent.length ? <span className="eyebrow">Recent</span> : null}
             <div className="picker-list">
               {results.map((f) => (
@@ -209,20 +257,42 @@ export function FoodPicker({
               <button className="btn" onClick={searchShops} disabled={busy || q.trim().length < 2}>
                 {busy ? "Searching…" : "Search supermarket foods"}
               </button>
-              <button className="link" onClick={() => setOwn(true)}>
+              <button className="link" onClick={addOwn}>
                 + Add your own from a label
               </button>
             </div>
           </>
         )}
       </aside>
+      {scanning ? <BarcodeScanner onCode={scanned} onClose={() => setScanning(false)} onType={() => setScanning(false)} /> : null}
     </>,
     document.body,
   );
 }
 
-function OwnFood({ initialName, onCancel, onSaved }: { initialName: string; onCancel: () => void; onSaved: (f: Food) => void }) {
-  const [v, setV] = useState({ name: initialName, brand: "", kcal: "", protein_g: "", carbs_g: "", fat_g: "", fibre_g: "", sodium_mg: "", salt: "", serving_g: "" });
+function OwnFood({
+  initialName,
+  barcode,
+  onCancel,
+  onSaved,
+}: {
+  initialName: string;
+  barcode: string | null;
+  onCancel: () => void;
+  onSaved: (f: Food) => void;
+}) {
+  const [v, setV] = useState({
+    name: initialName,
+    brand: "",
+    kcal: "",
+    protein_g: "",
+    carbs_g: "",
+    fat_g: "",
+    fibre_g: "",
+    sodium_mg: "",
+    salt: "",
+    serving_g: "",
+  });
   const [kjIn, setKjIn] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -245,7 +315,7 @@ function OwnFood({ initialName, onCancel, onSaved }: { initialName: string; onCa
         sodium_mg: sodium,
         serving_g: num(v.serving_g),
         serving_name: null,
-        barcode: null,
+        barcode,
         source: "client",
       });
       if (r.error || !r.food) return setMsg(r.error ?? "Couldn't save.");
@@ -255,6 +325,11 @@ function OwnFood({ initialName, onCancel, onSaved }: { initialName: string; onCa
 
   return (
     <>
+      {barcode ? (
+        <p className="alert small" style={{ margin: 0 }}>
+          We couldn&apos;t find barcode {barcode}. Add it from the label once and it&apos;ll scan straight in next time.
+        </p>
+      ) : null}
       <p className="muted small" style={{ margin: 0 }}>
         Copy the <b>per 100 g</b> column from the label.
       </p>
