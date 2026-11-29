@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
+import { loadCoachInbox } from "@/lib/messages-server";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
-  const [{ data: clients }, { count: toReply }, { count: unread }] = await Promise.all([
+  const [{ data: clients }, { count: toReply }, { total: unread }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id", { count: "exact", head: true }).is("replied_at", null),
-    supabase.from("messages").select("id", { count: "exact", head: true }).is("read_at", null).neq("sender_id", user.id),
+    loadCoachInbox(supabase, user.id),
   ]);
   const list = clients ?? [];
   const pending = list.filter((c) => c.status === "pending");

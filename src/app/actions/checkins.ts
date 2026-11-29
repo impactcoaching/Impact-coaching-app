@@ -197,7 +197,12 @@ export async function sendMessage(input: z.input<typeof messageInput>): Promise<
 
 /** Mark the other side's messages in this conversation as read. */
 export async function markRead(clientId: string) {
-  const { supabase, user } = await requireProfile();
+  const { supabase, user, profile } = await requireProfile();
   if (!uuid.safeParse(clientId).success) return;
   await supabase.from("messages").update({ read_at: new Date().toISOString() }).eq("client_id", clientId).neq("sender_id", user.id).is("read_at", null);
+  // Refresh the counts so the dashboard and Messages list drop the "unread" straight away.
+  if (profile.role === "coach") {
+    revalidatePath("/coach");
+    revalidatePath("/coach/messages");
+  } else revalidatePath("/app", "layout");
 }
