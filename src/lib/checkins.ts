@@ -118,6 +118,7 @@ export function suggestModule(goal: string | null, competes: boolean, division: 
   }
   if (goal === "fat_loss") return "fat_loss";
   if (goal === "muscle" || goal === "performance") return "off_season";
+  if (goal === "leaner") return "fat_loss";
   return "general";
 }
 

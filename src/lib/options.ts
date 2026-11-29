@@ -63,13 +63,29 @@ export const GYM_PRESETS: Record<"big" | "small" | "home" | "none", { label: str
   none: { label: "Start from scratch", hint: "Tick what you have", kit: [] },
 };
 
+/** Main goal, one only. "health" is no longer offered at sign-up (it joined "performance") but older clients may have it. */
 export const GOALS = [
-  { value: "fat_loss", label: "Lose fat" },
-  { value: "muscle", label: "Build muscle" },
-  { value: "competition", label: "Compete on stage" },
-  { value: "health", label: "Get fitter and healthier" },
-  { value: "performance", label: "Get stronger" },
+  { value: "fat_loss", label: "Lose fat", hint: "Drop body fat and keep your muscle" },
+  { value: "leaner", label: "Get leaner", hint: "Lose a little fat and look more defined" },
+  { value: "muscle", label: "Build muscle", hint: "Add size and fill out" },
+  { value: "performance", label: "Get stronger and fitter", hint: "Lift more and feel fitter day to day" },
+  { value: "competition", label: "Compete on stage", hint: "Bikini, wellness, physique and more" },
+  { value: "health", label: "Get fitter and healthier", hint: "", retired: true },
 ] as const;
+
+/** Optional areas a non-competitor wants to improve most (up to two), picked on the body figure at sign-up.
+ *  Their exercises get one extra set; Arms also adds the Arm blaster. Muscle mapping lives in 0027_focus_areas.sql. */
+export const FOCUS_AREAS = [
+  { value: "shoulders", label: "Shoulders" },
+  { value: "chest", label: "Chest" },
+  { value: "back", label: "Back" },
+  { value: "arms", label: "Arms" },
+  { value: "abs", label: "Abs" },
+  { value: "glutes", label: "Glutes" },
+  { value: "legs", label: "Thighs" },
+  { value: "calves", label: "Calves" },
+] as const;
+export const MAX_FOCUS_AREAS = 2;
 
 export const FEDERATIONS = ["PCA", "UKBFF", "NPC", "IFBB Pro League", "NABBA", "WNBF", "ICN", "Other"] as const;
 export const DIVISIONS = [

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { StatusControl } from "@/components/StatusControl";
 import { GivePlans } from "./GivePlans";
+import { FOCUS_AREAS } from "@/lib/options";
 import { TRIAL_DAYS, TRIAL_PLACES, bookingUrl, deleteDate, longDate, trialDay, trialOver } from "@/lib/trial";
 
-type AutoAssign = { training?: string | null; nutrition?: string | null; training_why?: string | null; nutrition_why?: string | null; error?: string };
+type AutoAssign = { training?: string | null; nutrition?: string | null; training_why?: string | null; nutrition_why?: string | null; error?: string; areas?: string[] | null };
 
 // Why auto-assign held something back, in Adam's words.
 const WHY: Record<string, string> = {
@@ -106,6 +107,7 @@ export default async function TrialsPage() {
                     !hasWorkouts && a?.training_why && WHY[a.training_why] ? `Programme: ${WHY[a.training_why]}` : "",
                     !hasPlan.has(r.id) && a?.nutrition_why && WHY[a.nutrition_why] ? `Nutrition: ${WHY[a.nutrition_why]}` : "",
                     a?.error ? "Auto-assign hit a problem, tap Give plans now to try again" : "",
+                    a?.areas?.length ? `Extra work for ${a.areas.map((v) => FOCUS_AREAS.find((f) => f.value === v)?.label ?? v).join(" and ").toLowerCase()}` : "",
                   ].filter(Boolean);
                   return parts.length ? <p className="muted small" style={{ margin: 0 }}>{parts.join(". ")}.</p> : null;
                 })()}
