@@ -594,3 +594,7 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .lfix-row b { font-size: 14px; font-weight: 600; }
 .lfix .ctl { text-align: center; }
 .rlog { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); }
+/* Changing a diary entry */
+.fedit { display: flex; flex-direction: column; gap: 8px; padding: 10px; margin: 4px 0; border: 1px solid var(--pink); border-radius: 12px; background: rgba(255, 46, 136, 0.06); font-size: 14px; }
+.fedit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.fedit .field span { font-size: 12px; color: var(--muted); }
