@@ -438,8 +438,8 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .plan-main { border-color: rgba(255, 46, 136, 0.5); background: linear-gradient(180deg, rgba(255, 46, 136, 0.14), rgba(255, 255, 255, 0.04)); }
 .offer { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--pink-soft); border: 1px dashed rgba(255, 46, 136, 0.6); font-size: 14px; }
 .offer b { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 32px; line-height: 1; color: var(--pink-hi); }
-.daybar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-.daybar i { display: block; height: 100%; background: linear-gradient(90deg, #ff2e88, #ff5ca3); }
+.trialbar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.trialbar i { display: block; height: 100%; background: linear-gradient(90deg, #ff2e88, #ff5ca3); }
 .locked { border-style: dashed; text-decoration: none; color: var(--fg); gap: 6px; }
 .locked .eyebrow { color: var(--muted); }
 .payopts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

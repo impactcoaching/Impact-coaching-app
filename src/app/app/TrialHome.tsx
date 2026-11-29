@@ -66,7 +66,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
           </b>
           <span className="muted small">{stats.checkins ? (stats.replied ? "Adam has replied to your check-in" : "Check-in sent") : day >= 7 ? "Check-in day" : `Check-in on day 7`}</span>
         </div>
-        <div className="daybar" aria-hidden="true">
+        <div className="trialbar" aria-hidden="true">
           <i style={{ width: `${Math.round((day / TRIAL_DAYS) * 100)}%` }} />
         </div>
       </div>
