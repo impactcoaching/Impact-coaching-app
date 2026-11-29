@@ -66,3 +66,23 @@ export async function deleteClient(_prev: DeleteResult, form: FormData): Promise
   revalidatePath("/coach", "layout");
   redirect("/coach/clients?deleted=1");
 }
+
+export type GivePlansResult = { error?: string; done?: string };
+
+/** Trials page: give a trial client the programme and nutrition plan they're missing (0026_trial_assign_reasons.sql). */
+export async function givePlansNow(_prev: GivePlansResult, form: FormData): Promise<GivePlansResult> {
+  const { supabase } = await requireCoach();
+  const id = z.string().uuid().safeParse(form.get("id"));
+  if (!id.success) return { error: "Something went wrong. Please refresh and try again." };
+  const { data, error } = await supabase.rpc("coach_assign_trial", { client: id.data });
+  if (error) {
+    console.error("givePlansNow", error);
+    if (error.code === "PGRST202" || error.code === "42883") return { error: "This needs a quick database update first: run 0026_trial_assign_reasons.sql in Supabase." };
+    return { error: "Couldn't give their plans. Please try again." };
+  }
+  revalidatePath("/coach", "layout");
+  const r = (data ?? {}) as { training?: string | null; nutrition?: string | null; nutrition_why?: string | null };
+  const given = [r.training, r.nutrition].filter(Boolean).join(" and ");
+  if (!given) return { error: r.nutrition_why === "no_stats" ? "No nutrition plan: they left their height or weight blank. Add it on their profile, then try again." : "Nothing new to give: they already have what's available." };
+  return { done: `Given: ${given}.` };
+}

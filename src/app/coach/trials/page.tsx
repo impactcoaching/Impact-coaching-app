@@ -1,7 +1,19 @@
 import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { StatusControl } from "@/components/StatusControl";
+import { GivePlans } from "./GivePlans";
 import { TRIAL_DAYS, TRIAL_PLACES, bookingUrl, deleteDate, longDate, trialDay, trialOver } from "@/lib/trial";
+
+type AutoAssign = { training?: string | null; nutrition?: string | null; training_why?: string | null; nutrition_why?: string | null; error?: string };
+
+// Why auto-assign held something back, in Adam's words.
+const WHY: Record<string, string> = {
+  health: "held for you, they said yes to a health question",
+  no_stats: "none, height or weight left blank",
+  food_note: "held for you, food or medical note",
+  no_match: "no template matched their answers",
+  no_intake: "sign-up questions not finished",
+};
 
 type Row = {
   id: string;
@@ -26,12 +38,17 @@ export default async function TrialsPage() {
   const rows = (data ?? []) as unknown as Row[];
   // What auto-assign gave each trial (needs 0020_trial_auto_assign.sql; without it this is just empty).
   const ids = rows.map((r) => r.id);
-  const [{ data: autoProg }, { data: autoPlan }] = ids.length
+  const [{ data: autoProg }, { data: autoPlan }, { data: livePlans }, { data: notes }] = ids.length
     ? await Promise.all([
         supabase.from("programmes").select("client_id, template_name").in("client_id", ids).not("template_name", "is", null),
         supabase.from("nutrition_plans").select("client_id, template_name").in("client_id", ids).not("template_name", "is", null),
+        supabase.from("nutrition_plans").select("client_id").in("client_id", ids).eq("is_live", true),
+        // Needs 0026_trial_assign_reasons.sql; without it this errors and is just empty.
+        supabase.from("client_intake").select("client_id, auto_assign").in("client_id", ids),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+  const hasPlan = new Set(((livePlans ?? []) as { client_id: string }[]).map((p) => p.client_id));
+  const why = new Map(((notes ?? []) as { client_id: string; auto_assign: AutoAssign | null }[]).map((n) => [n.client_id, n.auto_assign]));
   const auto = new Map<string, string[]>();
   for (const a of [...(autoProg ?? []), ...(autoPlan ?? [])] as { client_id: string; template_name: string }[]) {
     auto.set(a.client_id, [...(auto.get(a.client_id) ?? []), a.template_name]);
@@ -51,7 +68,7 @@ export default async function TrialsPage() {
       </h1>
 
       <p className="muted small" style={{ margin: 0 }}>
-        New trials start straight away. Competitors are given the programme for their class, focus and days a week. Non-competitors get one for their goal and days a week, in a gym or home version to match the kit they ticked. Everyone gets a nutrition plan sized from their sign-up answers. Both go live straight away. Anyone with a health flag is left for you: they get your starter workouts and no nutrition plan. A medical note about food, or no height and weight, means no nutrition plan. Change anything on their Training and Nutrition pages, the same as any client.
+        New trials start straight away. Competitors are given the programme for their class, focus and days a week. Non-competitors get one for their goal and days a week, in a gym or home version to match the kit they ticked. Everyone gets a nutrition plan sized from their sign-up answers. Both go live straight away. Anyone with a health flag is left for you: they get no programme or nutrition plan until you tap Give plans anyway. A medical note about food, or no height and weight, means no nutrition plan. Each trial below says why if something was held back, and Give plans now fills in whatever is missing without touching anything they already have. Change anything on their Training and Nutrition pages, the same as any client.
         {!bookingUrl() ? " No call booking link is set yet, so \"Book a call\" opens Messages. Add your Calendly link in Vercel as NEXT_PUBLIC_BOOKING_URL to change that." : ""}
       </p>
 
@@ -83,11 +100,21 @@ export default async function TrialsPage() {
                   <i style={{ width: `${Math.round((day / TRIAL_DAYS) * 100)}%` }} />
                 </div>
                 {auto.get(r.id)?.length ? <p className="muted small" style={{ margin: 0 }}>Given automatically: {auto.get(r.id)!.join(" · ")}</p> : null}
+                {(() => {
+                  const a = why.get(r.id);
+                  const parts = [
+                    !hasWorkouts && a?.training_why && WHY[a.training_why] ? `Programme: ${WHY[a.training_why]}` : "",
+                    !hasPlan.has(r.id) && a?.nutrition_why && WHY[a.nutrition_why] ? `Nutrition: ${WHY[a.nutrition_why]}` : "",
+                    a?.error ? "Auto-assign hit a problem, tap Give plans now to try again" : "",
+                  ].filter(Boolean);
+                  return parts.length ? <p className="muted small" style={{ margin: 0 }}>{parts.join(". ")}.</p> : null;
+                })()}
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <span className={`chip${status === "Check-in to reply to" || status === "Needs workouts" ? " pink" : ""}`}>{status}</span>
                   <div className="row">
+                    {!hasWorkouts || !hasPlan.has(r.id) ? <GivePlans id={r.id} label={intake?.screening_flag ? "Give plans anyway" : "Give plans now"} /> : null}
                     {!hasWorkouts ? (
-                      <Link href={`/coach/clients/${r.id}/training`} className="btn primary">
+                      <Link href={`/coach/clients/${r.id}/training`} className="btn">
                         Write workouts
                       </Link>
                     ) : null}
