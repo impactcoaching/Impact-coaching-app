@@ -9,7 +9,7 @@ import { WEEKDAYS, weekOf, type CardioLog, type CardioPlan, type CardioSession }
 import { CardioCard } from "./CardioCard";
 import { PdfDownload } from "@/components/PdfDownload";
 
-export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string }> }) {
+export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
   const sp = await searchParams;
   if (await needsGpCheck(supabase, profile)) {
@@ -38,7 +38,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const { data: workouts } = prog
     ? await supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position")
     : { data: null };
-  const { data: logs } = await supabase.from("workout_logs").select("workout_id, started_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
+  const { data: logs } = await supabase.from("workout_logs").select("id, workout_id, workout_name, started_at, finished_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
   const today = todayIn(profile.time_zone);
   const week = weekOf(today);
   const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }] = await Promise.all([
@@ -47,6 +47,9 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
     supabase.from("cardio_logs").select("*").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end).order("log_date"),
     supabase.from("step_logs").select("steps").eq("client_id", user.id).eq("log_date", today).maybeSingle(),
   ]);
+  // Finished workouts from the last fortnight, so a client can fix a weight or reps they got wrong.
+  const fortnightAgo = Date.now() - 14 * 86400000;
+  const recent = (logs ?? []).filter((l) => l.finished_at && new Date(l.started_at).getTime() >= fortnightAgo).slice(0, 5);
   const last = new Map<string, string>();
   (logs ?? []).forEach((l) => l.workout_id && !last.has(l.workout_id) && last.set(l.workout_id, l.started_at));
 
@@ -72,7 +75,8 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       <h1>
         Train<span>{prog?.name ?? "your sessions"}</span>
       </h1>
-      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and Adam can see it.</p> : null}
+      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and Adam can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
+      {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
       {!prog ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
@@ -154,6 +158,30 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           })}
         </div>
       )}
+      {recent.length ? (
+        <section className="card stack" style={{ gap: 8 }}>
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
+            <h2 style={{ margin: 0 }}>Recent workouts</h2>
+            <span className="muted small">Tap one to check or fix it</span>
+          </div>
+          <ul className="clist">
+            {recent.map((l) => (
+              <li key={l.id}>
+                <Link href={`/app/train/log/${l.id}`} className="rlog">
+                  <span>
+                    <b>{l.workout_name}</b>
+                    <span className="muted small">
+                      {" "}
+                      · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
+                    </span>
+                  </span>
+                  <span className="link small">Edit ›</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={steps?.steps ?? null} />
     </>
   );
