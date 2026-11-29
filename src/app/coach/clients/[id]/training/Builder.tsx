@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { saveWorkout } from "@/app/actions/training";
+import { NumField } from "@/components/NumField";
 import { EQUIPMENT, missingKit, type EquipmentKey } from "@/lib/options";
 import {
   INTENSIFIERS,
@@ -171,11 +172,11 @@ export function Builder({
             <div className="bx-grid">
               <label>
                 Warm-up sets
-                <input className="ctl num" type="number" min={0} max={10} value={e.warmup_sets} onChange={(v) => update(i, { warmup_sets: Number(v.target.value) || 0 })} />
+                <NumField className="ctl num" min={0} max={10} fallback={0} value={e.warmup_sets} onValue={(n) => update(i, { warmup_sets: n ?? 0 })} />
               </label>
               <label>
                 Working sets
-                <input className="ctl num" type="number" min={1} max={20} value={e.work_sets} onChange={(v) => update(i, { work_sets: Math.max(1, Number(v.target.value) || 1) })} />
+                <NumField className="ctl num" min={1} max={20} fallback={1} value={e.work_sets} onValue={(n) => update(i, { work_sets: Math.min(20, Math.max(1, n ?? 1)) })} />
               </label>
               <label>
                 Reps
@@ -189,13 +190,13 @@ export function Builder({
               {e.reps_type !== "amrap" ? (
                 <label>
                   {e.reps_type === "range" ? "From" : e.reps_type === "time" ? "Seconds" : "Reps"}
-                  <input className="ctl num" type="number" min={1} value={e.reps_min ?? ""} onChange={(v) => update(i, { reps_min: num(v.target.value) })} />
+                  <NumField className="ctl num" min={1} value={e.reps_min} onValue={(n) => update(i, { reps_min: n })} />
                 </label>
               ) : null}
               {e.reps_type === "range" ? (
                 <label>
                   To
-                  <input className="ctl num" type="number" min={1} value={e.reps_max ?? ""} onChange={(v) => update(i, { reps_max: num(v.target.value) })} />
+                  <NumField className="ctl num" min={1} value={e.reps_max} onValue={(n) => update(i, { reps_max: n })} />
                 </label>
               ) : null}
               <label>
@@ -217,7 +218,7 @@ export function Builder({
               </label>
               <label>
                 Rest (seconds)
-                <input className="ctl num" type="number" min={0} max={900} step={15} value={e.rest_seconds} onChange={(v) => update(i, { rest_seconds: Number(v.target.value) || 0 })} />
+                <NumField className="ctl num" min={0} max={900} fallback={0} value={e.rest_seconds} onValue={(n) => update(i, { rest_seconds: n ?? 0 })} />
               </label>
               <label>
                 Film set
@@ -300,12 +301,12 @@ export function Builder({
                     .map(([k, v]) => (
                       <label key={k}>
                         {{ drops: "Drops", pct: "% lighter each drop", mini: "Mini-sets", rest: "Rest (s)", clusters: "Clusters", reps: "Reps" }[k] ?? k}
-                        <input
+                        <NumField
                           className="ctl num"
-                          type="number"
                           min={1}
+                          fallback={1}
                           value={v as number}
-                          onChange={(ev) => update(panel, { intensifier: { ...p.intensifier!, [k]: Number(ev.target.value) || 1 } as Intensifier })}
+                          onValue={(n) => update(panel, { intensifier: { ...p.intensifier!, [k]: n ?? 1 } as Intensifier })}
                         />
                       </label>
                     ))}

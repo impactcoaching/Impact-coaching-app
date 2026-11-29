@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { saveNutritionPlan } from "@/app/actions/nutrition";
 import { FoodPicker } from "@/components/FoodPicker";
+import { NumField } from "@/components/NumField";
 import {
   PORTIONS,
   STYLES,
@@ -18,11 +19,6 @@ import {
   type Style,
 } from "@/lib/nutrition";
 
-const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
-const intOrNull = (v: string) => {
-  const n = num(v);
-  return n == null || Number.isNaN(n) ? null : Math.round(n);
-};
 
 export function PlanBuilder({
   planId,
@@ -117,12 +113,13 @@ export function PlanBuilder({
     <label>
       {label}
       {unit ? ` (${unit})` : ""}
-      <input
+      <NumField
         className="ctl num"
-        inputMode="numeric"
-        value={(d[key] as number | null) ?? ""}
+        min={0}
+        decimal={key === "palms" || key === "fists" || key === "cupped" || key === "thumbs"}
+        value={d[key] as number | null}
         placeholder={hint}
-        onChange={(e) => patch({ [key]: key === "palms" || key === "fists" || key === "cupped" || key === "thumbs" ? num(e.target.value) : intOrNull(e.target.value) } as Partial<DayType>)}
+        onValue={(n) => patch({ [key]: n } as Partial<DayType>)}
       />
     </label>
   );
@@ -230,14 +227,12 @@ export function PlanBuilder({
           {field("Sodium", "sodium_mg", "mg")}
           <label>
             Water (litres)
-            <input
+            <NumField
               className="ctl num"
-              inputMode="decimal"
-              value={d.water_ml != null ? d.water_ml / 1000 : ""}
-              onChange={(e) => {
-                const l = num(e.target.value);
-                patch({ water_ml: l == null || Number.isNaN(l) ? null : Math.round(l * 1000) });
-              }}
+              decimal
+              min={0}
+              value={d.water_ml != null ? d.water_ml / 1000 : null}
+              onValue={(l) => patch({ water_ml: l == null ? null : Math.round(l * 1000) })}
             />
           </label>
         </div>
@@ -317,13 +312,15 @@ export function PlanBuilder({
                         <b>{f ? f.name : "Food"}</b>
                         {f?.brand ? <span className="muted small"> · {f.brand}</span> : null}
                       </span>
-                      <input
+                      <NumField
                         className="ctl num"
-                        inputMode="decimal"
+                        decimal
+                        min={0}
+                        fallback={0}
                         aria-label="Grams"
                         value={it.grams}
-                        onChange={(e) =>
-                          setMeals(d.meals.map((x, j) => (j === mi ? { ...x, items: x.items.map((y, k) => (k === ii ? { ...y, grams: num(e.target.value) ?? 0 } : y)) } : x)))
+                        onValue={(n) =>
+                          setMeals(d.meals.map((x, j) => (j === mi ? { ...x, items: x.items.map((y, k) => (k === ii ? { ...y, grams: n ?? 0 } : y)) } : x)))
                         }
                       />
                       <span className="muted small">g</span>
