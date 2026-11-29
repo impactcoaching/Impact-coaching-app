@@ -13,6 +13,7 @@ import { loadPdfData } from "@/lib/pdf/load";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const Query = z.object({
   client: z.string().uuid(),
@@ -60,22 +61,38 @@ export async function GET(req: Request) {
     if (q.data.kind !== "full" && (await needsGpCheck(supabase, me))) return fail(403, "Your workouts unlock once you've confirmed your GP check in the Train tab.");
   }
 
+  const p = q.data;
+  const viewer = me;
+  const stage = { now: "reading the plan" };
+  try {
+    return await build();
+  } catch (e) {
+    const err = e instanceof Error ? e : new Error(String(e));
+    console.error(`[pdf] failed while ${stage.now}`, { client: p.client, kind: p.kind, theme: p.theme }, err);
+    // The coach sees the technical reason so he can pass it on. Clients get a plain message.
+    const detail = asCoach ? ` (${stage.now}: ${err.message.slice(0, 160)})` : "";
+    return fail(500, `Sorry, something went wrong making the PDF. Please try again in a minute.${detail}`);
+  }
+
+  async function build() {
   const data = await loadPdfData(supabase, {
-    kind: q.data.kind,
-    theme: q.data.theme,
-    clientId: q.data.client,
+    kind: p.kind,
+    theme: p.theme,
+    clientId: p.client,
     asCoach,
-    workoutId: q.data.workout,
-    programmeId: q.data.programme,
-    hideTraining: !asCoach && (await needsGpCheck(supabase, me)),
+    workoutId: p.workout,
+    programmeId: p.programme,
+    hideTraining: !asCoach && (await needsGpCheck(supabase, viewer)),
   });
   if (!data) return fail(404, "There's nothing to put in this PDF yet.");
 
+  stage.now = "loading the fonts";
   registerPdfFonts(path.join(process.cwd(), "src/lib/pdf/fonts"));
+  stage.now = "laying out the pages";
   const doc = createElement(PlanPdf, { data }) as unknown as React.ReactElement<DocumentProps>;
   const pdf = await renderToBuffer(doc);
 
-  const what = q.data.kind === "workout" && data.workout ? data.workout.name : KIND_NAME[q.data.kind];
+  const what = p.kind === "workout" && data.workout ? data.workout.name : KIND_NAME[p.kind];
   const name = `Impact - ${data.clientName} - ${what}.pdf`;
   const ascii = name.replace(/[^\w .,()-]+/g, "").replace(/\s+/g, " ");
   return new Response(new Uint8Array(pdf), {
@@ -85,4 +102,5 @@ export async function GET(req: Request) {
       "Cache-Control": "private, no-store",
     },
   });
+  }
 }
