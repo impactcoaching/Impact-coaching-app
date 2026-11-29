@@ -142,3 +142,30 @@ export function dateIn(iso: string, tz: string | null) {
     return iso.slice(0, 10);
   }
 }
+
+/** The bits of an intensifier a client can log, after the main set: drops, mini-sets, clusters. */
+export function intensifierParts(i: Intensifier): { label: string; weight: boolean }[] {
+  switch (i.type) {
+    case "drop":
+      return Array.from({ length: i.drops }, (_, n) => ({ label: `Drop ${n + 1}`, weight: true }));
+    case "rp":
+    case "myo":
+      return Array.from({ length: i.mini }, (_, n) => ({ label: `Mini-set ${n + 1}`, weight: true }));
+    case "cluster":
+      return Array.from({ length: i.clusters }, (_, n) => ({ label: `Cluster ${n + 1}`, weight: true }));
+    case "partials":
+      return [{ label: "Half reps", weight: false }];
+  }
+}
+
+/** What a client logged for each part, saved with the set. */
+export type IntensifierPart = { weight_kg: number | null; reps: number | null };
+
+/** "32.5×8 → 25×6", or "6 half reps" style for weightless parts. */
+export function partsText(parts: IntensifierPart[] | null | undefined) {
+  if (!parts?.length) return "";
+  return parts
+    .filter((p) => p.weight_kg != null || p.reps != null)
+    .map((p) => (p.weight_kg == null ? `${p.reps ?? "–"}` : `${p.weight_kg}×${p.reps ?? "–"}`))
+    .join(" → ");
+}
