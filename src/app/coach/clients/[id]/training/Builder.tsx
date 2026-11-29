@@ -2,9 +2,11 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { quickAddExercise } from "@/app/actions/demos";
 import { saveWorkout } from "@/app/actions/training";
 import { NumField } from "@/components/NumField";
-import { EQUIPMENT, missingKit, type EquipmentKey } from "@/lib/options";
+import { exerciseMatches } from "@/lib/exercise-search";
+import { EQUIPMENT, MUSCLES, missingKit, type EquipmentKey } from "@/lib/options";
 import {
   INTENSIFIERS,
   blankPlanExercise,
@@ -68,8 +70,14 @@ export function Builder({
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [saving, start] = useTransition();
+  // Exercises added from the picker during this visit, so they can be used straight away.
+  const [added, setAdded] = useState<Exercise[]>([]);
+  const [newEx, setNewEx] = useState<{ name: string; muscle: string; equipment: string[]; demo_url: string } | null>(null);
+  const [newErr, setNewErr] = useState<string | null>(null);
+  const [creating, startCreate] = useTransition();
+  const allExercises = useMemo(() => [...library, ...added.filter((a) => !library.some((x) => x.id === a.id))], [library, added]);
 
-  const byId = useMemo(() => new Map(library.map((x) => [x.id, x])), [library]);
+  const byId = useMemo(() => new Map(allExercises.map((x) => [x.id, x])), [allExercises]);
   const labels = setLabels(list);
   const missing = (ex: Exercise | undefined) => (ex && gymKit ? missingKit(ex.equipment, gymKit) : []);
 
@@ -96,7 +104,26 @@ export function Builder({
     setList((cur) => [...cur, blankPlanExercise(id)]);
     setPicker(false);
     setQ("");
+    setNewEx(null);
     setDirty(true);
+  }
+  function openNew() {
+    setNewErr(null);
+    const name = q.trim();
+    setNewEx({ name: name ? name.charAt(0).toUpperCase() + name.slice(1) : "", muscle: "", equipment: [], demo_url: "" });
+  }
+  function createNew() {
+    if (!newEx) return;
+    startCreate(async () => {
+      const res = await quickAddExercise(newEx);
+      if (res.error || !res.exercise) {
+        setNewErr(res.error ?? "That didn't save. Try again.");
+        return;
+      }
+      const ex = res.exercise;
+      setAdded((cur) => [...cur, ex]);
+      add(ex.id);
+    });
   }
   function save() {
     start(async () => {
@@ -109,7 +136,10 @@ export function Builder({
     });
   }
 
-  const results = library.filter((x) => (!q || `${x.name} ${x.muscle}`.toLowerCase().includes(q.toLowerCase())) && (!onlyKit || missing(x).length === 0));
+  const kitLabels = (x: Exercise) => x.equipment.map((k) => EQUIPMENT[k as EquipmentKey] ?? k).join(" ");
+  const matching = allExercises.filter((x) => exerciseMatches(q, x, kitLabels(x)));
+  const results = matching.filter((x) => !onlyKit || missing(x).length === 0);
+  const hiddenByKit = matching.length - results.length;
   const groupSize = (i: number) => {
     let s = i;
     while (s > 0 && list[s].linked_to_previous) s--;
@@ -343,6 +373,64 @@ export function Builder({
               <h2>Add exercise</h2>
               <button className="iconbtn" onClick={() => setPicker(false)} aria-label="Close">✕</button>
             </div>
+            {newEx ? (
+              <div className="stack" style={{ gap: 12, overflowY: "auto" }}>
+                <p className="muted small" style={{ margin: 0 }}>It goes into your Library too, so you can use it for anyone.</p>
+                <label className="field">
+                  <span>Name</span>
+                  <input className="ctl" value={newEx.name} maxLength={80} placeholder="e.g. Straight-arm rope pulldown" onChange={(e) => setNewEx({ ...newEx, name: e.target.value })} autoFocus />
+                </label>
+                <label className="field">
+                  <span>Muscle group</span>
+                  <select className="ctl" value={newEx.muscle} onChange={(e) => setNewEx({ ...newEx, muscle: e.target.value })}>
+                    <option value="" disabled>
+                      Pick one
+                    </option>
+                    {MUSCLES.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </label>
+                <fieldset className="stack" style={{ gap: 8, border: 0, padding: 0, margin: 0 }}>
+                  <span className="small" style={{ fontWeight: 600 }}>
+                    Kit needed <span className="muted" style={{ fontWeight: 400 }}>(leave blank for none)</span>
+                  </span>
+                  <div className="grid2" style={{ gap: 8 }}>
+                    {(Object.keys(EQUIPMENT) as EquipmentKey[]).map((k) => (
+                      <label key={k} className="check small">
+                        <input
+                          type="checkbox"
+                          checked={newEx.equipment.includes(k)}
+                          onChange={(e) => setNewEx({ ...newEx, equipment: e.target.checked ? [...newEx.equipment, k] : newEx.equipment.filter((x) => x !== k) })}
+                        />
+                        {EQUIPMENT[k]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="field">
+                  <span>
+                    Demo link <span className="muted" style={{ fontWeight: 400 }}>(optional, e.g. YouTube)</span>
+                  </span>
+                  <input className="ctl" type="url" inputMode="url" value={newEx.demo_url} placeholder="https://" onChange={(e) => setNewEx({ ...newEx, demo_url: e.target.value })} />
+                </label>
+                <p className="muted small" style={{ margin: 0 }}>You can upload your own video for it later in the Library.</p>
+                {newErr ? (
+                  <p className="alert error" role="alert" style={{ margin: 0 }}>
+                    {newErr}
+                  </p>
+                ) : null}
+                <div className="row">
+                  <button className="btn primary" onClick={createNew} disabled={creating || newEx.name.trim().length < 2 || !newEx.muscle}>
+                    {creating ? "Adding…" : "Add to session"}
+                  </button>
+                  <button className="btn" onClick={() => setNewEx(null)} disabled={creating}>
+                    Back to search
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             <input className="ctl" placeholder="Search, e.g. squat or glutes" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
             {gymKit ? (
               <label className="check small">
@@ -363,8 +451,21 @@ export function Builder({
                   <span className="chip pink">Add</span>
                 </button>
               ))}
-              {!results.length ? <p className="muted small">Nothing matches. Untick the gym filter to see everything.</p> : null}
+              {!results.length ? (
+                <p className="muted small">
+                  {hiddenByKit ? `Nothing ${clientFirst}'s gym has kit for. Untick the gym filter to see ${hiddenByKit} more.` : "Nothing matches that."}
+                </p>
+              ) : null}
+              <button className="pick" onClick={openNew}>
+                <span>
+                  <b>{q.trim() ? `Add "${q.trim()}" as a new exercise` : "Add your own exercise"}</b>
+                  <small>Can&apos;t find it? Add it here and it&apos;s saved to your Library.</small>
+                </span>
+                <span className="chip pink">New</span>
+              </button>
             </div>
+              </>
+            )}
           </aside>
         </>,
         document.body,

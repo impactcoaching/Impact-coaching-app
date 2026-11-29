@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { autoMatchStock, createExercise } from "@/app/actions/demos";
+import { exerciseMatches } from "@/lib/exercise-search";
 import { DEMO_LABEL, type DemoSource } from "@/lib/demos";
 import { EQUIPMENT, type EquipmentKey } from "@/lib/options";
 
@@ -25,9 +26,8 @@ export function LibraryList({ exercises, muscles, stockReady }: { exercises: Lib
   const withStockNone = exercises.filter((e) => e.source !== "stock" && e.source !== "own").length;
 
   const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
     return exercises.filter(
-      (e) => (!t || e.name.toLowerCase().includes(t) || e.muscle.toLowerCase().includes(t)) && (only === "all" || (only === "none" ? e.source === "none" : e.auto)),
+      (e) => exerciseMatches(q, e) && (only === "all" || (only === "none" ? e.source === "none" : e.auto)),
     );
   }, [exercises, q, only]);
   const groups = useMemo(() => {

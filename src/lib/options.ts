@@ -35,6 +35,9 @@ export const EQUIPMENT = {
   crosstrainer: "Cross trainer",
 } as const;
 
+/** Muscle groups for the exercise library. */
+export const MUSCLES = ["Quads", "Hamstrings", "Glutes", "Chest", "Back", "Shoulders", "Arms", "Core", "Calves", "Cardio", "Full body"];
+
 export type EquipmentKey = keyof typeof EQUIPMENT;
 export const ALL_EQUIPMENT = Object.keys(EQUIPMENT) as EquipmentKey[];
 
