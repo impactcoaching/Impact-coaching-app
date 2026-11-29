@@ -15,6 +15,7 @@ import {
   dayLabel,
   energyText,
   forGrams,
+  planDiet,
   sum,
   swapGrams,
   type DayType,
@@ -71,6 +72,7 @@ export function Diary({
   outs,
   aiOn,
   trial = false,
+  dietaryNeeds = null,
 }: {
   userId: string;
   date: string;
@@ -89,6 +91,7 @@ export function Diary({
   outs: Out[];
   aiOn: boolean;
   trial?: boolean;
+  dietaryNeeds?: string | null;
 }) {
   const [foods, setFoods] = useState(initialFoods);
   const [water, setWater] = useState(initialWater);
@@ -102,6 +105,10 @@ export function Diary({
   const [busy, start] = useTransition();
 
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
+  const diet = useMemo(
+    () => planDiet(dietaryNeeds, dayTypes.flatMap((d) => d.meals.flatMap((m) => m.items.map((it) => byId.get(it.food_id))))),
+    [dietaryNeeds, dayTypes, byId],
+  );
   const totals = sum(logs);
   const t = current;
   const left = t?.kcal ? t.kcal - totals.kcal : null;
@@ -449,6 +456,11 @@ export function Diary({
             const from = byId.get(it.food_id);
             return from ? swapGrams(from, it.grams, to) : 100;
           }}
+          swapFrom={(() => {
+            const it = itemFor(swap.meal, swap.item);
+            const from = byId.get(it.food_id);
+            return from ? { food: from, grams: it.grams, diet } : undefined;
+          })()}
           onSaved={remember}
           onClose={() => setSwap(null)}
           onPick={(f, g) => {
