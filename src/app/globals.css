@@ -504,6 +504,10 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .clist li.done { background: var(--pink-soft); border-color: rgba(255, 46, 136, 0.3); }
 .clist li.today { border-color: var(--pink); }
 .clist li form { align-self: flex-start; }
+.clist li .centry { gap: 16px; align-items: center; flex-wrap: wrap; }
+.clist li.editing { border-color: var(--pink); }
+.clist li.editing form.stack { align-self: stretch; }
+.link.danger { color: #ff8a8a; }
 .ctoday { border: 1px solid rgba(255, 46, 136, 0.4); background: rgba(255, 46, 136, 0.06); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .clog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .clog .field span { font-size: 12px; color: var(--muted); }
@@ -582,3 +586,15 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .scanner-hint { margin: 0; text-align: center; font-weight: 600; color: #fff; text-shadow: 0 1px 6px #000; }
 .scan-btn { display: inline-flex; align-items: center; gap: 8px; }
 .scan-btn svg { width: 20px; height: 20px; }
+
+/* Fixing a finished workout */
+.lfix { display: grid; grid-template-columns: minmax(0, 1fr) 84px 72px; gap: 6px 8px; align-items: center; }
+.lfix > span { font-size: 12px; color: var(--muted); }
+.lfix-row { display: contents; }
+.lfix-row b { font-size: 14px; font-weight: 600; }
+.lfix .ctl { text-align: center; }
+.rlog { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); }
+/* Changing a diary entry */
+.fedit { display: flex; flex-direction: column; gap: 8px; padding: 10px; margin: 4px 0; border: 1px solid var(--pink); border-radius: 12px; background: rgba(255, 46, 136, 0.06); font-size: 14px; }
+.fedit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.fedit .field span { font-size: 12px; color: var(--muted); }

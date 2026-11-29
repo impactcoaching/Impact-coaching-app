@@ -72,6 +72,20 @@ export async function logCardio(_prev: CardioResult, form: FormData): Promise<Ca
   return { ok: `${p.data.minutes} minutes logged. Nice one.` };
 }
 
+const editInput = logInput.omit({ session_id: true }).extend({ id: uuid });
+
+/** Fix a cardio entry the client got wrong. A set session keeps its link to the session. */
+export async function updateCardioLog(_prev: CardioResult, form: FormData): Promise<CardioResult> {
+  const { supabase, user } = await requireProfile();
+  const p = editInput.safeParse(Object.fromEntries(["id", "log_date", "kind", "minutes", "avg_hr", "distance_km", "effort", "note"].map((k) => [k, form.get(k)])));
+  if (!p.success) return { error: "Minutes should be 1 to 600. Heart rate and distance are optional." };
+  const { id, ...fields } = p.data;
+  const { data, error } = await supabase.from("cardio_logs").update(fields).eq("id", id).eq("client_id", user.id).select("id");
+  if (error || !data?.length) return { error: "Couldn't save that change. Please try again." };
+  revalidatePath("/app/train");
+  return { ok: "Updated." };
+}
+
 export async function deleteCardioLog(form: FormData) {
   const { supabase, user } = await requireProfile();
   const id = uuid.safeParse(form.get("id"));

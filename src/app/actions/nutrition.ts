@@ -202,10 +202,29 @@ export async function logFoods(input: z.input<typeof logInput>): Promise<{ error
 }
 
 export async function deleteFoodLog(id: string): Promise<{ error?: string }> {
-  const { supabase } = await requireProfile();
+  const { supabase, user } = await requireProfile();
   if (!uuid.safeParse(id).success) return { error: "Not found." };
-  const { error } = await supabase.from("food_logs").delete().eq("id", id);
+  const { error } = await supabase.from("food_logs").delete().eq("id", id).eq("client_id", user.id);
   if (error) return { error: "Couldn't remove that. Please try again." };
+  revalidatePath("/app/food");
+  return {};
+}
+
+const editLogInput = z.object({ id: uuid, grams: z.number().min(1).max(5000), meal: z.string().trim().min(1).max(40) });
+
+/** Change the amount or the meal on a diary entry. Numbers are worked out again from the food. */
+export async function updateFoodLog(input: z.input<typeof editLogInput>): Promise<{ error?: string }> {
+  const { supabase, user } = await requireProfile();
+  const parsed = editLogInput.safeParse(input);
+  if (!parsed.success) return { error: "Amounts are 1 to 5000 g." };
+  const { id, grams, meal } = parsed.data;
+  const { data: log } = await supabase.from("food_logs").select("*").eq("id", id).eq("client_id", user.id).maybeSingle();
+  if (!log) return { error: "That entry couldn't be found." };
+  const { data: food } = log.food_id ? await supabase.from("foods").select("*").eq("id", log.food_id).maybeSingle<Food>() : { data: null };
+  // If the food has since been deleted, scale the entry's own numbers instead.
+  const numbers = food ? forGrams(food, grams) : forGrams({ kcal: (Number(log.kcal) * 100) / Number(log.grams), protein_g: (Number(log.protein_g) * 100) / Number(log.grams), carbs_g: (Number(log.carbs_g) * 100) / Number(log.grams), fat_g: (Number(log.fat_g) * 100) / Number(log.grams), fibre_g: log.fibre_g != null ? (Number(log.fibre_g) * 100) / Number(log.grams) : null, sodium_mg: log.sodium_mg != null ? (Number(log.sodium_mg) * 100) / Number(log.grams) : null }, grams);
+  const { error } = await supabase.from("food_logs").update({ grams, meal, ...numbers }).eq("id", id).eq("client_id", user.id);
+  if (error) return { error: "Couldn't save that change. Please try again." };
   revalidatePath("/app/food");
   return {};
 }

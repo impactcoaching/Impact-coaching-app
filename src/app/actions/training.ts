@@ -177,3 +177,45 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   revalidatePath("/app/train");
   redirect(`/app/train?done=${encodeURIComponent(w.name)}`);
 }
+
+// ---------- client: fixing a finished workout ----------
+
+const editSchema = z.object({
+  logId: uuid,
+  note: z.string().max(2000).nullable(),
+  sets: z
+    .array(z.object({ id: uuid, weight_kg: z.number().min(0).max(1000).nullable(), reps: z.number().int().min(0).max(1000).nullable() }))
+    .max(300),
+});
+
+/** Fix the kg or reps on sets a client got wrong. Adam sees it as new again. */
+export async function updateWorkoutLog(input: z.input<typeof editSchema>): Promise<{ error?: string; ok?: string }> {
+  const { supabase, user } = await requireProfile();
+  const parsed = editSchema.safeParse(input);
+  if (!parsed.success) return { error: "Check the numbers. Weights are up to 1000 kg and reps are whole numbers." };
+  const { logId, note, sets } = parsed.data;
+  const { data: log } = await supabase.from("workout_logs").select("id").eq("id", logId).eq("client_id", user.id).maybeSingle();
+  if (!log) return { error: "That workout couldn't be found." };
+  for (const s of sets) {
+    const { error } = await supabase.from("set_logs").update({ weight_kg: s.weight_kg, reps: s.reps }).eq("id", s.id).eq("log_id", logId).eq("client_id", user.id);
+    if (error) return { error: "Couldn't save your changes. Please try again." };
+  }
+  const { error } = await supabase.from("workout_logs").update({ client_note: note, coach_seen_at: null }).eq("id", logId).eq("client_id", user.id);
+  if (error) return { error: "Couldn't save your changes. Please try again." };
+  revalidatePath("/app/train");
+  revalidatePath(`/app/train/log/${logId}`);
+  return { ok: "Saved. Next time's numbers will use these." };
+}
+
+/** Delete a whole workout a client logged by mistake, with its set videos. */
+export async function deleteWorkoutLog(form: FormData) {
+  const { supabase, user } = await requireProfile();
+  const id = uuid.safeParse(form.get("id"));
+  if (!id.success) return;
+  const { data: sets } = await supabase.from("set_logs").select("video_path").eq("log_id", id.data).eq("client_id", user.id);
+  const videos = (sets ?? []).map((s) => s.video_path).filter((p): p is string => !!p && inFolder(p, user.id));
+  const { error } = await supabase.from("workout_logs").delete().eq("id", id.data).eq("client_id", user.id);
+  if (!error && videos.length) await supabase.storage.from("set-videos").remove(videos);
+  revalidatePath("/app/train");
+  redirect("/app/train?removed=1");
+}

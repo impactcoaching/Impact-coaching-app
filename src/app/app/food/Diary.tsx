@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { deleteFoodLog, logFoods, saveDay, sendEatingOut } from "@/app/actions/nutrition";
+import { deleteFoodLog, logFoods, saveDay, sendEatingOut, updateFoodLog } from "@/app/actions/nutrition";
 import { logRestaurantEstimate, suggestFromMenu, type MenuPick } from "@/app/actions/ai";
 import { FoodPicker } from "@/components/FoodPicker";
 import { createClient } from "@/lib/supabase/client";
@@ -97,6 +97,7 @@ export function Diary({
   const [swap, setSwap] = useState<{ meal: number; item: number } | null>(null);
   const [swaps, setSwaps] = useState<Record<string, { food_id: string; grams: number }>>({});
   const [outPanel, setOutPanel] = useState(false);
+  const [edit, setEdit] = useState<{ id: string; grams: string; meal: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
@@ -329,21 +330,80 @@ export function Diary({
                 <b>{meal}</b>
                 <span className="muted small">{rows.length ? energyText(mt.kcal, kj) : ""}</span>
               </div>
-              {rows.map((l) => (
-                <div key={l.id} className="frow">
-                  <span>
-                    {l.name}
-                    <span className="muted small">
-                      {" "}
-                      {l.grams != null ? `${Math.round(Number(l.grams))} g · ` : ""}P {Number(l.protein_g)} · C {Number(l.carbs_g)} · F {Number(l.fat_g)}
+              {rows.map((l) =>
+                edit?.id === l.id ? (
+                  <div key={l.id} className="fedit">
+                    <b>{l.name}</b>
+                    <div className="fedit-row">
+                      <label className="field">
+                        <span>Amount (g)</span>
+                        <input className="ctl" inputMode="decimal" value={edit.grams} autoFocus onChange={(e) => setEdit({ ...edit, grams: e.target.value })} />
+                      </label>
+                      <label className="field">
+                        <span>Meal</span>
+                        <select className="ctl" value={edit.meal} onChange={(e) => setEdit({ ...edit, meal: e.target.value })}>
+                          {[...sections, ...extra].map((m) => (
+                            <option key={m}>{m}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        className="btn primary small"
+                        disabled={busy}
+                        onClick={() => {
+                          const g = Number(edit.grams.replace(",", "."));
+                          if (!(g >= 1 && g <= 5000)) return setError("Amounts are 1 to 5000 g.");
+                          run(async () => {
+                            const r = await updateFoodLog({ id: l.id, grams: g, meal: edit.meal });
+                            if (!r.error) setEdit(null);
+                            return r;
+                          });
+                        }}
+                      >
+                        Save
+                      </button>
+                      <button className="btn small" onClick={() => setEdit(null)} disabled={busy}>
+                        Cancel
+                      </button>
+                      <button
+                        className="link small danger"
+                        style={{ marginLeft: "auto" }}
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            const r = await deleteFoodLog(l.id);
+                            if (!r.error) setEdit(null);
+                            return r;
+                          })
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={l.id} className="frow">
+                    <span>
+                      {l.name}
+                      <span className="muted small">
+                        {" "}
+                        {l.grams != null ? `${Math.round(Number(l.grams))} g · ` : ""}P {Number(l.protein_g)} · C {Number(l.carbs_g)} · F {Number(l.fat_g)}
+                      </span>
                     </span>
-                  </span>
-                  <span className="num small">{Math.round(Number(l.kcal))}</span>
-                  <button className="iconbtn" aria-label={`Remove ${l.name}`} onClick={() => run(() => deleteFoodLog(l.id))} disabled={busy}>
-                    ✕
-                  </button>
-                </div>
-              ))}
+                    <span className="num small">{Math.round(Number(l.kcal))}</span>
+                    <button
+                      className="iconbtn"
+                      aria-label={`Change or remove ${l.name}`}
+                      onClick={() => setEdit({ id: l.id, grams: l.grams != null ? String(Math.round(Number(l.grams) * 10) / 10) : "100", meal: l.meal })}
+                      disabled={busy}
+                    >
+                      ✎
+                    </button>
+                  </div>
+                ),
+              )}
               <button className="link small" data-tour="add-food" style={{ alignSelf: "flex-start" }} onClick={() => setPicker({ meal })}>
                 + Add food
               </button>
