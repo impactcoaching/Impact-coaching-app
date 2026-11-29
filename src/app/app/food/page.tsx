@@ -4,7 +4,7 @@ import { requireClientView } from "@/lib/auth";
 import { currentPeakWeek } from "@/lib/peak-server";
 import { aiEnabled } from "@/lib/ai";
 import { peakDate, peakLabel } from "@/lib/peak";
-import { isDate, menuWeekFor, menuWeeks, pickDayType, showsKj, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
+import { addDays, isDate, menuWeekFor, menuWeeks, pickDayType, showsKj, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { Diary, type LogRow } from "./Diary";
 
 type DayRow = Omit<DayType, "meals"> & {
@@ -34,6 +34,11 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("eating_out").select("id, note, coach_reply, replied_at, created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(3),
     supabase.from("client_intake").select("*").eq("client_id", user.id).maybeSingle(),
   ]);
+  // Before there's a plan, show how many of the last 7 days they've logged.
+  const { data: weekLogs } = plan
+    ? { data: null }
+    : await supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -6)).lte("log_date", today).limit(500);
+  const loggedDays = [...new Set((weekLogs ?? []).map((r) => r.log_date as string))];
 
   const { data: dayRows } = plan
     ? await supabase
@@ -101,6 +106,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       outs={outs ?? []}
       aiOn={aiEnabled() && profile.status !== "trial"}
       trial={profile.status === "trial"}
+      loggedDays={loggedDays}
       dietaryNeeds={(intake?.dietary_needs as string | null | undefined) ?? null}
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}

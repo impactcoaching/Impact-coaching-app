@@ -5,8 +5,9 @@ import { ClientTabs } from "@/components/ClientTabs";
 import { createNutritionPlan, replyEatingOut, setNutritionLive } from "@/app/actions/nutrition";
 import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
 import { DietaryEdit } from "@/components/DietaryEdit";
-import { STYLES, addDays, dayLabel, energyText, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
+import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { PlanBuilder } from "./PlanBuilder";
+import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
@@ -30,7 +31,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
   const kj = showsKj(c.country);
   const today = todayIn(c.time_zone);
-  const from = addDays(today, -6);
+  // Two weeks back, for the average day; the table below shows the last 7.
+  const from = addDays(today, -14);
 
   const [{ data: intake }, { data: plan }, { data: foods }, { data: logs }, { data: dayRows }, { data: outs }, templates, { count: earlierLive }] = await Promise.all([
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
@@ -76,6 +78,10 @@ export default async function NutritionPage({ params, searchParams }: { params: 
     });
   }
 
+  const average = intakeAverage(logs ?? [], today, 14);
+  // Latest weigh-in, or the weight they gave at sign-up, for protein per kg.
+  const { data: lastWeigh } = await supabase.from("weight_logs").select("weight_kg").eq("client_id", id).order("log_date", { ascending: false }).limit(1).maybeSingle();
+  const startKg = lastWeigh?.weight_kg != null ? Number(lastWeigh.weight_kg) : intake?.start_weight_kg != null ? Number(intake.start_weight_kg) : null;
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, -i));
   const intakeStyle = NUTRITION_STYLES.find((s) => s.value === intake?.nutrition_style);
   const defaultStyle: Style = intake?.nutrition_style === "plan" ? "plan" : intake?.nutrition_style === "portions" ? "portions" : "macros";
@@ -114,6 +120,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
       {intake ? (
         <DietaryEdit clientId={c.id} eats={(intake.eats as string | null) ?? null} allergies={(intake.allergies as string[] | null) ?? []} other={intake.dietary_needs ?? null} />
       ) : null}
+
+      <IntakeAverageCard a={average} first={first} kj={kj} weightKg={startKg && startKg > 0 ? startKg : null} hasPlan={!!plan?.is_live} />
 
       {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check the targets, set sodium and water if you use them, then make it live.</p> : null}
       <CopiedNote name={sp.copied} missing={sp.missing} what="nutrition plan" />

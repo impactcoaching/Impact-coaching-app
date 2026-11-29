@@ -306,3 +306,48 @@ export function pickDayType<T extends { id?: string; weekdays: number[]; week?: 
   const pool = dayTypesForWeek(list, menuWeekFor(list, start, date));
   return list.find((d) => d.id === chosen) ?? pool.find((d) => d.weekdays.includes(isoWeekday(date))) ?? pool[0] ?? null;
 }
+
+/** Days under this look half logged (a forgotten meal or two), so they're left out of the average. */
+export const PARTIAL_DAY_KCAL = 800;
+
+export type IntakeAverage = {
+  /** Days in the window with anything logged. */
+  logged: number;
+  /** Days counted in the average (logged and not under PARTIAL_DAY_KCAL). */
+  counted: number;
+  /** Logged days left out for looking half logged. */
+  partial: string[];
+  avg: Totals | null;
+  low: number | null;
+  high: number | null;
+  window: number;
+};
+
+/**
+ * What someone is eating now: the average day over the last `window` days,
+ * not counting today (it isn't finished yet) or days that look half logged.
+ */
+export function intakeAverage(logs: (Partial<Totals> & { log_date: string })[], today: string, window = 14): IntakeAverage {
+  const start = addDays(today, -window);
+  const byDay = new Map<string, Partial<Totals>[]>();
+  for (const l of logs) {
+    if (l.log_date < start || l.log_date >= today) continue;
+    byDay.set(l.log_date, [...(byDay.get(l.log_date) ?? []), l]);
+  }
+  const days = [...byDay.entries()].map(([d, rows]) => ({ d, t: sum(rows) }));
+  const full = days.filter((x) => x.t.kcal >= PARTIAL_DAY_KCAL);
+  const partial = days.filter((x) => x.t.kcal < PARTIAL_DAY_KCAL).map((x) => x.d).sort();
+  if (!full.length) return { logged: days.length, counted: 0, partial, avg: null, low: null, high: null, window };
+  const tot = sum(full.map((x) => x.t));
+  const n = full.length;
+  const avg: Totals = {
+    kcal: Math.round(tot.kcal / n),
+    protein_g: Math.round(tot.protein_g / n),
+    carbs_g: Math.round(tot.carbs_g / n),
+    fat_g: Math.round(tot.fat_g / n),
+    fibre_g: Math.round(tot.fibre_g / n),
+    sodium_mg: Math.round(tot.sodium_mg / n),
+  };
+  const kcals = full.map((x) => x.t.kcal);
+  return { logged: days.length, counted: n, partial, avg, low: Math.min(...kcals), high: Math.max(...kcals), window };
+}

@@ -78,6 +78,7 @@ export function Diary({
   dietaryNeeds = null,
   eats = null,
   allergies = [],
+  loggedDays = [],
 }: {
   userId: string;
   date: string;
@@ -101,6 +102,8 @@ export function Diary({
   dietaryNeeds?: string | null;
   eats?: string | null;
   allergies?: string[];
+  /** Days logged in the last 7, shown while there's no plan yet. */
+  loggedDays?: string[];
 }) {
   const [foods, setFoods] = useState(initialFoods);
   const [water, setWater] = useState(initialWater);
@@ -188,7 +191,23 @@ export function Diary({
           </span>
         </Link>
       ) : !style ? (
-        <p className="alert">Adam is putting your nutrition plan together. You can log food in the meantime.</p>
+        <div className="card" data-tour="log-first">
+          <span className="eyebrow">Before your plan</span>
+          <h2>Log what you normally eat</h2>
+          <p className="muted small" style={{ margin: 0 }}>
+            Adam wants to see where your calories are now, before he sets your targets. Log everything for a normal week, weekends, drinks and snacks too, and don&apos;t change a thing for his sake. Weigh food if you can; a good guess is fine if you can&apos;t.
+          </p>
+          <div className="logdots" aria-label={`${loggedDays.length} of the last 7 days logged`}>
+            {Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => (
+              <span key={d} className={loggedDays.includes(d) ? "on" : ""} title={dayLabel(d, today)}>
+                {new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "narrow", timeZone: "UTC" })}
+              </span>
+            ))}
+          </div>
+          <span className="small">
+            <b>{loggedDays.length} of the last 7 days</b> logged{loggedDays.length >= 7 ? ". Brilliant, that's a full week." : "."}
+          </span>
+        </div>
       ) : planNotes ? (
         <p className="alert">{planNotes}</p>
       ) : null}
