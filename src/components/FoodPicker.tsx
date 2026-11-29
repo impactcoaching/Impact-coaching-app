@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import { useMemo, useState, useTransition } from "react";
 import { saveFood, searchSupermarket } from "@/app/actions/nutrition";
-import { energyText, forGrams, type Food, type FoundFood } from "@/lib/nutrition";
+import { energyText, forGrams, suggestSwaps, swapMacroWord, type Diet, type Food, type FoundFood } from "@/lib/nutrition";
 import { searchOff } from "@/lib/openfoodfacts";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { Icon } from "./Icons";
@@ -28,6 +28,7 @@ export function FoodPicker({
   kj,
   confirmLabel = "Add",
   startGrams,
+  swapFrom,
   onPick,
   onClose,
   onSaved,
@@ -40,6 +41,8 @@ export function FoodPicker({
   confirmLabel?: string;
   /** Work out a starting amount for the chosen food (used for swaps). */
   startGrams?: (f: Food) => number;
+  /** When swapping a plan food: suggest good alternatives for it. */
+  swapFrom?: { food: Food; grams: number; diet: Diet };
   onPick: (food: Food, grams: number) => Promise<{ error?: string } | void> | void;
   onClose: () => void;
   onSaved?: (food: Food) => void;
@@ -53,6 +56,12 @@ export function FoodPicker({
   const [ownCode, setOwnCode] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const [match, setMatch] = useState<"macro" | "kcal">("macro");
+
+  const ideas = useMemo(
+    () => (swapFrom ? suggestSwaps(swapFrom.food, swapFrom.grams, foods, { diet: swapFrom.diet, country, match }) : []),
+    [swapFrom, foods, country, match],
+  );
 
   const results = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -63,10 +72,10 @@ export function FoodPicker({
     return foods.filter((f) => words.every((w) => label(f).toLowerCase().includes(w))).slice(0, 40);
   }, [q, foods, recent]);
 
-  function choose(f: Picked) {
+  function choose(f: Picked, exact?: number) {
     setChosen(f);
     setMsg(null);
-    const g = f.id && startGrams ? startGrams(f as Food) : (f.serving_g ?? 100);
+    const g = exact ?? (f.id && startGrams ? startGrams(f as Food) : (f.serving_g ?? 100));
     setGrams(String(Math.round(Number(g))));
   }
 
@@ -217,16 +226,58 @@ export function FoodPicker({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && q.trim().length >= 2) searchShops();
                 }}
-                autoFocus
+                autoFocus={!swapFrom}
               />
               <button className="btn scan-btn" onClick={() => setScanning(true)} disabled={busy} aria-label="Scan a barcode">
                 {Icon.barcode}
                 Scan
               </button>
             </div>
-            {!q.trim() && recent.length ? <span className="eyebrow">Recent</span> : null}
+            {swapFrom && !q.trim() ? (
+              <div className="swap-ideas">
+                <span className="muted small">
+                  {swapFrom.food.name}, {Math.round(swapFrom.grams)} g · {energyText(forGrams(swapFrom.food, swapFrom.grams).kcal, kj)} ·{" "}
+                  {forGrams(swapFrom.food, swapFrom.grams).protein_g} g protein
+                </span>
+                <div className="row" style={{ gap: 8 }} role="group" aria-label="What to keep the same">
+                  <button className={`mini${match === "macro" ? " pink" : ""}`} aria-pressed={match === "macro"} onClick={() => setMatch("macro")}>
+                    Same {swapMacroWord(swapFrom.food)}
+                  </button>
+                  <button className={`mini${match === "kcal" ? " pink" : ""}`} aria-pressed={match === "kcal"} onClick={() => setMatch("kcal")}>
+                    Same calories
+                  </button>
+                </div>
+                {ideas.length ? (
+                  <>
+                    <span className="eyebrow">Good swaps for you</span>
+                    <div className="picker-list">
+                      {ideas.map((i) => (
+                        <button key={i.food.id} className="pick" onClick={() => choose(i.food, i.grams)}>
+                          <span>
+                            <b>{label(i.food)}</b>
+                            <small>
+                              {i.grams} g · {energyText(i.kcal, kj)} · {i.protein_g} g protein
+                            </small>
+                          </span>
+                          <span className={`chip${Math.abs(i.diff) <= 15 ? " pink" : ""}`}>
+                            {Math.abs(i.diff) <= 15 ? "About the same" : `${Math.abs(i.diff)} kcal ${i.diff > 0 ? "more" : "less"}`}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <span className="muted small">
+                      Picked from foods that suit your plan. Grams are worked out so your {match === "macro" ? swapMacroWord(swapFrom.food) : "calories"} stay the same. Raw
+                      weight unless it says cooked.
+                    </span>
+                  </>
+                ) : (
+                  <span className="muted small">No ready-made swaps for this one. Search for any food below and we&apos;ll work out the grams.</span>
+                )}
+              </div>
+            ) : null}
+            {!q.trim() && recent.length && !swapFrom ? <span className="eyebrow">Recent</span> : null}
             <div className="picker-list">
-              {results.map((f) => (
+              {(swapFrom && !q.trim() ? [] : results).map((f) => (
                 <button key={f.id} className="pick" onClick={() => choose(f)}>
                   <span>
                     <b>{label(f)}</b>

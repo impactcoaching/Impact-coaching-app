@@ -25,13 +25,14 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const date = isDate(sp.d) ? sp.d : today;
   const kj = showsKj(profile.country);
 
-  const [{ data: plan }, { data: foods }, { data: logs }, { data: day }, { data: recentLogs }, { data: outs }] = await Promise.all([
+  const [{ data: plan }, { data: foods }, { data: logs }, { data: day }, { data: recentLogs }, { data: outs }, { data: intake }] = await Promise.all([
     supabase.from("nutrition_plans").select("id, style, notes").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${user.id}`).order("name"),
     supabase.from("food_logs").select("*").eq("client_id", user.id).eq("log_date", date).order("created_at"),
     supabase.from("nutrition_days").select("*").eq("client_id", user.id).eq("log_date", date).maybeSingle(),
     supabase.from("food_logs").select("food_id").eq("client_id", user.id).not("food_id", "is", null).order("created_at", { ascending: false }).limit(60),
     supabase.from("eating_out").select("id, note, coach_reply, replied_at, created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(3),
+    supabase.from("client_intake").select("dietary_needs").eq("client_id", user.id).maybeSingle(),
   ]);
 
   const { data: dayRows } = plan
@@ -96,6 +97,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       outs={outs ?? []}
       aiOn={aiEnabled() && profile.status !== "trial"}
       trial={profile.status === "trial"}
+      dietaryNeeds={(intake?.dietary_needs as string | null | undefined) ?? null}
     />
     </>
   );

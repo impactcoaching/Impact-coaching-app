@@ -15,7 +15,15 @@ export type Food = {
   barcode: string | null;
   source: "generic" | "coach" | "client" | "off";
   owner_id: string | null;
+  /** Set on the app's own foods (SQL 0028) so Swap can suggest alternatives. */
+  food_group?: FoodGroup | null;
+  diet?: Diet | null;
+  countries?: string[] | null;
 };
+
+export type FoodGroup = "protein" | "dairy" | "milk" | "cheese" | "shake" | "legume" | "carb" | "fruit" | "veg" | "fat" | "sauce" | "drink" | "other";
+/** The strictest diet a food suits. "any" means it has meat or fish in it. */
+export type Diet = "vegan" | "vegetarian" | "any";
 
 /** A food found on Open Food Facts that isn't saved in our library yet. */
 export type FoundFood = Omit<Food, "id" | "owner_id"> & { id: null; owner_id: null };
@@ -126,16 +134,93 @@ export function mainMacro(f: Pick<Food, "protein_g" | "carbs_g" | "fat_g">): "pr
   return p >= c && p >= fat ? "protein_g" : c >= fat ? "carbs_g" : "fat_g";
 }
 
+/** The macro a swap keeps the same: protein for protein foods (tofu has more fat calories, but it's there for protein), else the main macro. */
+export function swapMacro(f: Pick<Food, "protein_g" | "carbs_g" | "fat_g" | "food_group">): "protein_g" | "carbs_g" | "fat_g" {
+  return f.food_group && ["protein", "legume", "dairy", "shake"].includes(f.food_group) ? "protein_g" : mainMacro(f);
+}
+
 /**
  * Grams of `to` that match `grams` of `from` on the original food's main macro.
  * Falls back to matching calories if the new food has none of that macro.
  */
 export function swapGrams(from: Food, grams: number, to: Food) {
-  const m = mainMacro(from);
+  const m = swapMacro(from);
   const want = (Number(from[m]) * grams) / 100;
   const per = Number(to[m]);
   const g = per > 0.5 ? (want / per) * 100 : (Number(from.kcal) * grams) / Math.max(1, Number(to.kcal));
   return Math.max(1, Math.round(g / 5) * 5);
+}
+
+const MACRO_WORD = { protein_g: "protein", carbs_g: "carbs", fat_g: "fat" } as const;
+/** "protein", "carbs" or "fat": the macro a swap keeps the same. */
+export const swapMacroWord = (f: Food) => MACRO_WORD[swapMacro(f)];
+
+/** Groups that can stand in for each other when a group has few swaps of its own (e.g. tofu and lentils). */
+const RELATED: Partial<Record<FoodGroup, FoodGroup[]>> = { protein: ["legume", "dairy"], legume: ["protein"], dairy: ["protein", "cheese"], cheese: ["dairy"] };
+
+const DIET_OK: Record<Diet, Diet[]> = { any: ["vegan", "vegetarian", "any"], vegetarian: ["vegan", "vegetarian"], vegan: ["vegan"] };
+
+/**
+ * The diet a client's plan follows: what their sign-up says, else worked out from the plan's own foods
+ * (no meat or fish anywhere means vegetarian, nothing animal means vegan).
+ */
+export function planDiet(dietaryNeeds: string | null | undefined, planFoods: (Food | undefined)[]): Diet {
+  const said = (dietaryNeeds ?? "").toLowerCase();
+  if (/vegan|plant.based/.test(said)) return "vegan";
+  if (/vegetarian|veggie|no meat|pescatarian/.test(said)) return "vegetarian";
+  const tags = planFoods.map((f) => f?.diet).filter((d): d is Diet => !!d);
+  if (!tags.length || tags.includes("any")) return "any";
+  return tags.every((d) => d === "vegan") ? "vegan" : "vegetarian";
+}
+
+export type SwapIdea = { food: Food; grams: number; kcal: number; protein_g: number; diff: number };
+
+/**
+ * The best swaps for `grams` of `from`: foods from the same group that suit the client's diet and country,
+ * with grams worked out to keep the main macro (or the calories) the same, closest in calories first.
+ */
+export function suggestSwaps(
+  from: Food,
+  grams: number,
+  foods: Food[],
+  opts: { diet: Diet; country: string | null; match: "macro" | "kcal"; max?: number },
+): SwapIdea[] {
+  const ok = DIET_OK[opts.diet];
+  const fromKcal = (Number(from.kcal) * grams) / 100;
+  const main = swapMacro(from);
+  const want = (Number(from[main]) * grams) / 100;
+  const group = from.food_group;
+  if (group === "other") return [];
+  // "Chicken breast, grilled" and "Chicken breast, raw" are the same food, so never suggest one for the other.
+  const base = (n: string) => n.toLowerCase().split(",")[0].trim();
+  const seen = new Set<string>([base(from.name)]);
+  const ideas: (SwapIdea & { off: number; near: boolean })[] = [];
+  for (const f of foods) {
+    if (f.id === from.id || !f.food_group || f.food_group === "other" || !f.diet || !ok.includes(f.diet)) continue;
+    if (f.countries?.length && (!opts.country || !f.countries.includes(opts.country))) continue;
+    const near = !!group && f.food_group !== group;
+    if (group ? near && !RELATED[group]?.includes(f.food_group) : mainMacro(f) !== main || ["sauce", "drink"].includes(f.food_group)) continue;
+    const key = base(f.name);
+    if (seen.has(key)) continue;
+    const g = opts.match === "kcal" ? Math.max(5, Math.round(fromKcal / Math.max(1, Number(f.kcal)) * 20) * 5) : swapGrams(from, grams, f);
+    // Leave out swaps that would mean a silly amount, or a big jump in calories.
+    if (g > Math.max(300, grams * 2.5)) continue;
+    const kcal = Math.round((Number(f.kcal) * g) / 100);
+    const diff = kcal - Math.round(fromKcal);
+    if (Math.abs(diff) > Math.max(80, fromKcal * 0.4)) continue;
+    seen.add(key);
+    // Closest in calories when keeping the macro; closest on that macro (as kcal) when keeping the calories.
+    const off = opts.match === "kcal" ? Math.abs(((Number(f[main]) * g) / 100 - want) * (main === "fat_g" ? 9 : 4)) : Math.abs(diff);
+    ideas.push({ food: f, grams: g, kcal, protein_g: Math.round((Number(f.protein_g) * g) / 10) / 10, diff, off, near });
+  }
+  const max = opts.max ?? 6;
+  const same = ideas.filter((i) => !i.near);
+  // Foods from related groups only fill in when the food's own group has few good swaps.
+  const pool = same.length >= 4 ? same : [...same.sort((a, b) => a.off - b.off), ...ideas.filter((i) => i.near).sort((a, b) => a.off - b.off)].slice(0, max);
+  return pool
+    .sort((a, b) => a.off - b.off)
+    .slice(0, opts.max ?? 6)
+    .map(({ off: _off, near: _near, ...i }) => (void _off, void _near, i));
 }
 
 /** Today's date (YYYY-MM-DD) in the person's own time zone. */
