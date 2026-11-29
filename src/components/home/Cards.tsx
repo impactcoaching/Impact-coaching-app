@@ -187,7 +187,23 @@ export function WorkoutCard({ workout, done, restDay }: { workout: { id: string;
 }
 
 /** When the check-in is due, that it's sent, or that Adam has replied. */
-export function CheckinTile({ state, day, inDays }: { state: "replied" | "sent" | "due"; day: number | null; inDays: number | null }) {
+export function CheckinTile({ state, day, inDays, pausedUntil }: { state: "replied" | "sent" | "due"; day: number | null; inDays: number | null; pausedUntil?: string | null }) {
+  if (pausedUntil && state === "due") {
+    const back = new Date(`${pausedUntil}T12:00:00Z`);
+    back.setUTCDate(back.getUTCDate() + 1);
+    return (
+      <Link href="/app/checkin" className="card home-tile">
+        <span className="eyebrow">Check-in</span>
+        <span className="home-big" style={{ fontSize: 30 }}>
+          Paused
+        </span>
+        <span className="small muted">Back on {back.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}</span>
+        <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+          Send one anyway ›
+        </span>
+      </Link>
+    );
+  }
   const big = state === "replied" ? "Replied" : state === "sent" ? "Sent" : day ? (inDays === 0 ? "Today" : WEEKDAY_NAMES[day - 1].slice(0, 3)) : "Any day";
   const sub =
     state === "replied" ? "Adam has replied" : state === "sent" ? "Adam will reply soon" : day ? (inDays === 0 ? "Due today" : `Due in ${inDays} day${inDays === 1 ? "" : "s"}`) : "Check in when it suits";

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
+import { fmtShort } from "@/lib/stage";
 
 const STATUS: Record<string, string> = { signing_up: "Filling in sign-up", pending: "To review", trial: "Free trial", active: "Active", paused: "Paused", ended: "Ended" };
 
@@ -12,6 +13,11 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     .eq("role", "client")
     .order("full_name");
   const all = data ?? [];
+  const { data: trips } = await supabase.from("holidays").select("client_id, starts_on, ends_on").gte("ends_on", new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  const awayFor: Record<string, string> = {};
+  (trips ?? []).forEach((t) => {
+    if (t.starts_on <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) awayFor[t.client_id] = `Away until ${fmtShort(t.ends_on)}`;
+  });
   const rows = all.filter((c) => c.status !== "ended");
   const ended = all.filter((c) => c.status === "ended");
   return (
@@ -31,7 +37,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
             {ended.length ? "No current clients." : "No clients yet."} Send people the sign-up link: your web address followed by /join.
           </p>
         ) : (
-          <ClientTable rows={rows} />
+          <ClientTable rows={rows} away={awayFor} />
         )}
       </div>
       {ended.length ? (
@@ -52,7 +58,7 @@ type Row = {
   client_intake: { goal: string; competes: boolean; division: string | null; screening_flag: boolean } | { goal: string; competes: boolean; division: string | null; screening_flag: boolean }[] | null;
 };
 
-function ClientTable({ rows }: { rows: Row[] }) {
+function ClientTable({ rows, away }: { rows: Row[]; away?: Record<string, string> }) {
   return (
     <div className="tbl-wrap">
       <table className="table">
@@ -77,6 +83,7 @@ function ClientTable({ rows }: { rows: Row[] }) {
                 <td>
                   <span className={`chip${c.status === "pending" ? " pink" : ""}`}>{STATUS[c.status]}</span>
                   {intake?.screening_flag ? <span className="chip warn" style={{ marginLeft: 6 }}>Health flag</span> : null}
+                  {away?.[c.id] ? <span className="chip pink" style={{ marginLeft: 6 }}>{away[c.id]}</span> : null}
                 </td>
               </tr>
             );

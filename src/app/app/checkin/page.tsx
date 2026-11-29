@@ -5,6 +5,8 @@ import { hasConsent, moduleFor } from "@/lib/checkins-server";
 import { CheckinForm } from "./CheckinForm";
 import { addDays, todayIn } from "@/lib/nutrition";
 import { average } from "@/lib/home";
+import { nextHoliday } from "@/lib/stage-server";
+import { fmtShort } from "@/lib/stage";
 
 export default async function CheckinPage() {
   const { supabase, user, profile } = await requireClientView();
@@ -31,6 +33,7 @@ export default async function CheckinPage() {
   const custom: string[] = (settings as { custom_questions?: string[] } | null)?.custom_questions ?? [];
   const mins = minutesFor(GENERAL.length + MODULES[module].questions.length + custom.length, photosAllowed ? poses.length : 0);
   const cycle = intake?.sex === "female" && !!intake?.cycle_tracking && cycleConsent;
+  const { holiday, away } = await nextHoliday(supabase, user.id, today);
   const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" });
 
   return (
@@ -42,6 +45,12 @@ export default async function CheckinPage() {
       <p className="muted small" style={{ margin: 0 }}>
         Check in any day{settings?.checkin_day ? `. Adam suggests ${WEEKDAY_NAMES[settings.checkin_day - 1]}s` : ""}. Be honest, it helps more than a perfect week does. Takes about {mins} minutes. <Link href="/app/progress">Your progress photos →</Link>
       </p>
+
+      {away && holiday ? (
+        <p className="alert ok small" style={{ margin: 0 }}>
+          You&apos;re on holiday until {fmtShort(holiday.ends_on)}, so check-ins are paused. Send one anyway if you&apos;d like to.
+        </p>
+      ) : null}
 
       {(past ?? []).filter((c) => c.coach_reply || c.reply_video_path).slice(0, 1).map((c) => (
         <div key={c.id} className="card">

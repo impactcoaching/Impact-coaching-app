@@ -6,6 +6,9 @@ import { demoSource, type DemoFields } from "@/lib/demos";
 import { workoutxReady } from "@/lib/workoutx";
 import { Tracker, type TrackerExercise } from "./Tracker";
 import { PdfDownload } from "@/components/PdfDownload";
+import { todayIn } from "@/lib/nutrition";
+import { nextHoliday } from "@/lib/stage-server";
+import { HOLIDAY_TRAIN, holidayKit, holidaySwap } from "@/lib/stage";
 
 export default async function WorkoutPage({ params }: { params: Promise<{ workoutId: string }> }) {
   const { workoutId } = await params;
@@ -15,10 +18,30 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   if (!w) notFound();
   const { data: plan } = await supabase
     .from("workout_exercises")
-    .select("*, exercise:exercises!workout_exercises_exercise_id_fkey(name, demo_url, demo_path, wx_female, wx_male, cues)")
+    .select("*, exercise:exercises!workout_exercises_exercise_id_fkey(id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues)")
     .eq("workout_id", workoutId)
     .order("position");
-  const names = (plan ?? []).map((p) => (p.exercise as { name: string }).name);
+
+  // Holiday mode: swap anything needing kit they won't have for the closest exercise for the same muscle.
+  type Lib = DemoFields & { id: string; name: string; muscle: string; equipment: string[]; cues: string | null };
+  const { holiday, away } = await nextHoliday(supabase, user.id, todayIn(profile.time_zone));
+  const kit = away && holiday ? holidayKit(holiday.train) : null;
+  const swaps = new Map<string, Lib>(); // workout_exercise id -> replacement
+  if (kit) {
+    const { data: lib } = await supabase.from("exercises").select("id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues");
+    const library = ((lib ?? []) as Lib[]).map((e) => ({ ...e, equipment: e.equipment ?? [] }));
+    const taken = new Set((plan ?? []).map((p) => (p.exercise as Lib).id));
+    (plan ?? []).forEach((p) => {
+      const ex = p.exercise as Lib;
+      const sw = holidaySwap({ ...ex, equipment: ex.equipment ?? [] }, kit, library, taken) as Lib | null;
+      if (sw) {
+        swaps.set(p.id as string, sw);
+        taken.add(sw.id);
+      }
+    });
+  }
+  const shown = (p: { id: unknown; exercise: unknown }) => swaps.get(p.id as string) ?? (p.exercise as Lib);
+  const names = (plan ?? []).map((p) => shown(p).name);
   // Last time's numbers for each exercise, from the most recent log that has it.
   // intensifier_parts arrives with 0024_intensifier_logs.sql; until that's run, read without it.
   type PrevRow = { exercise_name: string; set_kind: string; set_number: number; weight_kg: number | null; reps: number | null; log_id: string; intensifier_parts?: IntensifierPart[] | null };
@@ -40,13 +63,30 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   });
 
   const exercises: TrackerExercise[] = (plan ?? []).map((p) => {
-    const ex = p.exercise as DemoFields & { name: string; cues: string | null };
-    return { ...(p as unknown as PlanExercise), id: p.id as string, name: ex.name, has_demo: demoSource(ex, workoutxReady()) !== "none", cues: ex.cues, last: lastSets[ex.name] ?? {}, lastParts: lastParts[ex.name] ?? {} };
+    const ex = shown(p);
+    const swapped = swaps.has(p.id as string);
+    return {
+      ...(p as unknown as PlanExercise),
+      ...(swapped ? { exercise_id: ex.id } : {}),
+      id: p.id as string,
+      name: ex.name,
+      has_demo: demoSource(ex, workoutxReady()) !== "none",
+      cues: ex.cues,
+      last: lastSets[ex.name] ?? {},
+      lastParts: lastParts[ex.name] ?? {},
+      swappedFrom: swapped ? (p.exercise as Lib).name : null,
+    };
   });
+  const holidayNote =
+    away && holiday && kit
+      ? swaps.size
+        ? `Holiday mode: ${HOLIDAY_TRAIN[holiday.train].label.toLowerCase()} versions swapped in. Same sets and reps.`
+        : "Holiday mode is on. Nothing here needed swapping."
+      : null;
 
   return (
     <>
-      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} />
+      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} />
       <div className="row" style={{ justifyContent: "center", paddingTop: 4 }}>
         <PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Print this workout" />
       </div>

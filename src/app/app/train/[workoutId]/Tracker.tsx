@@ -17,6 +17,7 @@ export type TrackerExercise = PlanExercise & {
   cues: string | null;
   last: Record<string, string>; // "work1" -> "90 × 10"
   lastParts: Record<string, IntensifierPart[]>; // "work3" -> drops / mini-sets last time
+  swappedFrom?: string | null; // holiday mode: the exercise this replaces
 };
 
 type Part = { weight: string; reps: string };
@@ -27,7 +28,7 @@ const half = (n: number) => Math.round(n * 2) / 2;
 const key = (exId: string, kind: "warmup" | "work", n: number) => `${exId}:${kind}:${n}`;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function Tracker({ workoutId, name, notes, exercises, userId }: { workoutId: string; name: string; notes: string | null; exercises: TrackerExercise[]; userId: string }) {
+export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote }: { workoutId: string; name: string; notes: string | null; exercises: TrackerExercise[]; userId: string; holidayNote?: string | null }) {
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [panel, setPanel] = useState<{ ex: TrackerExercise; set: number } | null>(null);
   const [demoFor, setDemoFor] = useState<TrackerExercise | null>(null);
@@ -158,6 +159,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
         </div>
       </div>
       {notes ? <p className="alert">{notes}</p> : null}
+      {holidayNote ? <p className="alert ok small">{holidayNote}</p> : null}
 
       {exercises.map((e, i) => {
         const linked = e.linked_to_previous || (i + 1 < exercises.length && exercises[i + 1].linked_to_previous);
@@ -170,6 +172,11 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
                   {linked && !e.linked_to_previous ? ` · ${groupName(groupSizeFrom(i))}, no rest between` : ""}
                 </span>
                 <h2>{e.name}</h2>
+                {e.swappedFrom ? (
+                  <div className="st-swapped">
+                    Holiday swap for <s>{e.swappedFrom}</s>
+                  </div>
+                ) : null}
                 <div className="ex-meta" data-tour="ex-meta">
                   {e.work_sets} × {repsText(e)}
                   {effortText(e) ? ` @ ${effortText(e)}` : ""}
