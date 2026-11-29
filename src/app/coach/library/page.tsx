@@ -1,4 +1,5 @@
 import { requireCoach } from "@/lib/auth";
+import { MUSCLES } from "@/lib/options";
 import { demoSource, type DemoFields } from "@/lib/demos";
 import { workoutxReady } from "@/lib/workoutx";
 import { LibraryList, type LibraryExercise } from "./LibraryList";
@@ -32,4 +33,3 @@ export default async function LibraryPage() {
   );
 }
 
-const MUSCLES = ["Quads", "Hamstrings", "Glutes", "Chest", "Back", "Shoulders", "Arms", "Core", "Calves", "Cardio", "Full body"];

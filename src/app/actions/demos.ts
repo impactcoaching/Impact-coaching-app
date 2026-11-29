@@ -7,6 +7,7 @@ import { requireCoach, requireProfile } from "@/lib/auth";
 import { youtubeEmbed, type Demo } from "@/lib/demos";
 import { ALL_EQUIPMENT } from "@/lib/options";
 import { inFolder } from "@/lib/paths";
+import type { Exercise } from "@/lib/training";
 import { bestWorkoutXMatch, searchWorkoutX, workoutxMedia, workoutxReady, WorkoutXError, type WxExercise } from "@/lib/workoutx";
 
 const uuid = z.string().uuid();
@@ -90,6 +91,23 @@ export async function createExercise(_: Result | null, form: FormData): Promise<
   if (error || !data) return { error: "That didn't save. Try again." };
   revalidatePath("/coach/library");
   redirect(`/coach/library/${data.id}`);
+}
+
+/** Add a new exercise straight from the workout builder's picker, without leaving the session. */
+export async function quickAddExercise(input: { name: string; muscle: string; equipment: string[]; demo_url: string }): Promise<{ exercise?: Exercise; error?: string }> {
+  const { supabase } = await requireCoach();
+  const parsed = exerciseForm.safeParse({ name: input.name, muscle: input.muscle, cues: "", demo_url: input.demo_url });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const equipment = (Array.isArray(input.equipment) ? input.equipment : []).map(String).filter((k) => (ALL_EQUIPMENT as string[]).includes(k));
+  const { data, error } = await supabase
+    .from("exercises")
+    .insert({ name: parsed.data.name, muscle: parsed.data.muscle, equipment, demo_url: parsed.data.demo_url || null })
+    .select("id, name, muscle, equipment, demo_url, cues")
+    .single();
+  if (error?.code === "23505") return { error: "There's already an exercise with that name. Try searching for it." };
+  if (error || !data) return { error: "That didn't save. Try again." };
+  revalidatePath("/coach/library");
+  return { exercise: data as Exercise };
 }
 
 export async function saveExercise(_: Result | null, form: FormData): Promise<Result> {
