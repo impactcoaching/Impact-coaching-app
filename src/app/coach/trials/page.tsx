@@ -3,7 +3,7 @@ import { requireCoach } from "@/lib/auth";
 import { StatusControl } from "@/components/StatusControl";
 import { GivePlans } from "./GivePlans";
 import { FOCUS_AREAS } from "@/lib/options";
-import { TRIAL_DAYS, TRIAL_PLACES, bookingUrl, deleteDate, longDate, trialDay, trialOver } from "@/lib/trial";
+import { TRIAL_DAYS, TRIAL_PLACES, deleteDate, longDate, trialDay, trialOver } from "@/lib/trial";
 
 type AutoAssign = { training?: string | null; nutrition?: string | null; training_why?: string | null; nutrition_why?: string | null; error?: string; areas?: string[] | null };
 
@@ -67,11 +67,6 @@ export default async function TrialsPage() {
           {running.length} of {TRIAL_PLACES} places in use
         </span>
       </h1>
-
-      <p className="muted small" style={{ margin: 0 }}>
-        New trials start straight away. Competitors are given the programme for their class, focus and days a week. Non-competitors get one for their goal and days a week, in a gym or home version to match the kit they ticked. Everyone gets a nutrition plan sized from their sign-up answers. Both go live straight away. Anyone with a health flag is left for you: they get no programme or nutrition plan until you tap Give plans anyway. A medical note about food, or no height and weight, means no nutrition plan. Each trial below says why if something was held back, and Give plans now fills in whatever is missing without touching anything they already have. Change anything on their Training and Nutrition pages, the same as any client.
-        {!bookingUrl() ? " No call booking link is set yet, so \"Book a call\" opens Messages. Add your Calendly link in Vercel as NEXT_PUBLIC_BOOKING_URL to change that." : ""}
-      </p>
 
       <div className="card">
         <h2>Running</h2>
