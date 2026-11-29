@@ -5,9 +5,9 @@ import { useRef, useState, useTransition } from "react";
 import { allowPhotos, submitCheckin } from "@/app/actions/checkins";
 import { CYCLE_PHASES, GENERAL, MEASUREMENTS, MODULES, PERIOD_CHANGES, SCALE_MAX, type ModuleKey, type Question } from "@/lib/checkins";
 import { uploadFile } from "@/lib/upload";
+import { NumField } from "@/components/NumField";
 
 type Vals = Record<string, string | number>;
-const num = (v: string) => (v.trim() === "" ? "" : Number(v.replace(",", ".")));
 
 function Field({ q, value, onChange }: { q: Question; value: string | number | undefined; onChange: (v: string | number) => void }) {
   if (q.kind === "scale")
@@ -38,7 +38,7 @@ function Field({ q, value, onChange }: { q: Question; value: string | number | u
           {q.unit ? <span className="hint"> ({q.unit})</span> : null}
           {q.optional ? <span className="hint"> (optional)</span> : null}
         </span>
-        <input className="ctl num" inputMode="decimal" value={value ?? ""} onChange={(e) => onChange(num(e.target.value))} />
+        <NumField className="ctl num" decimal value={typeof value === "number" ? value : null} onValue={(n) => onChange(n ?? "")} />
       </label>
     );
   if (q.kind === "choice")
