@@ -13,6 +13,7 @@ import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
 import { templateChoices } from "@/lib/templates-server";
+import { PdfDownload } from "@/components/PdfDownload";
 
 export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string }> }) {
   const { id } = await params;
@@ -123,6 +124,10 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               </div>
             ) : null}
             {current ? <WorkoutDays key={current.id} workoutId={current.id} initial={workoutDays(current)} first={first} /> : null}
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <PdfDownload href={`/api/pdf?client=${c.id}&kind=programme&programme=${prog.id}`} label="Programme PDF" />
+              {current ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=workout&workout=${current.id}`} label={`${current.name} PDF`} /> : null}
+            </div>
           </div>
 
           {current ? (

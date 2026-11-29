@@ -4,6 +4,7 @@ import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
 import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
+import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
 import { COUNTRIES, EQUIPMENT, EXPERIENCE, GOALS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
@@ -53,6 +54,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <h1>{c.full_name || "No name yet"}</h1>
         </div>
         <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          {c.status !== "signing_up" ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=full`} label="Full plan PDF" /> : null}
           {c.status !== "signing_up" ? (
             <form action={viewAsClient}>
               <input type="hidden" name="id" value={c.id} />

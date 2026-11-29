@@ -7,6 +7,7 @@ import { isoWeekday, todayIn } from "@/lib/nutrition";
 import { dateIn, daysText, workoutDays } from "@/lib/training";
 import { WEEKDAYS, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import { CardioCard } from "./CardioCard";
+import { PdfDownload } from "@/components/PdfDownload";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
@@ -129,6 +130,9 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
             </div>
           ) : null}
           {hasDays ? <h2 style={{ margin: "8px 0 0" }}>All sessions</h2> : null}
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <PdfDownload href={`/api/pdf?client=${user.id}&kind=programme`} label="Programme PDF" />
+          </div>
           {list.map((w) => {
             const n = (w.workout_exercises as unknown as { count: number }[])[0]?.count ?? 0;
             const when = last.get(w.id);

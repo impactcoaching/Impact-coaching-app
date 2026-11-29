@@ -1,0 +1,88 @@
+// PDF of a client's plan: /api/pdf?client=<id>&kind=programme|workout|full[&workout=<id>][&programme=<id>][&theme=light|dark]
+// The coach can download any of his clients' plans (and his own). A client can only download their own,
+// and only what's live for them (row level security enforces that too).
+import path from "node:path";
+import { createElement } from "react";
+import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { needsGpCheck } from "@/lib/trial-server";
+import type { Profile } from "@/lib/auth";
+import { PlanPdf, registerPdfFonts } from "@/lib/pdf/PlanPdf";
+import { loadPdfData } from "@/lib/pdf/load";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const Query = z.object({
+  client: z.string().uuid(),
+  kind: z.enum(["programme", "workout", "full"]),
+  workout: z.string().uuid().nullish(),
+  programme: z.string().uuid().nullish(),
+  theme: z.enum(["light", "dark"]).catch("light"),
+});
+
+const KIND_NAME = { programme: "Programme", workout: "Workout", full: "Full plan" } as const;
+
+function fail(status: number, message: string) {
+  return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+export async function GET(req: Request) {
+  const sp = new URL(req.url).searchParams;
+  const q = Query.safeParse({
+    client: sp.get("client"),
+    kind: sp.get("kind"),
+    workout: sp.get("workout"),
+    programme: sp.get("programme"),
+    theme: sp.get("theme") ?? "light",
+  });
+  if (!q.success) return fail(400, "That link isn't quite right. Please go back and try again.");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return fail(401, "Please sign in first.");
+  const { data: me } = await supabase.from("profiles").select("*").eq("id", user.id).single<Profile>();
+  if (!me) return fail(401, "Please sign in first.");
+
+  const asCoach = me.role === "coach";
+  if (asCoach) {
+    // Only the coach's own clients, or himself.
+    if (q.data.client !== me.id) {
+      const { data: c } = await supabase.from("profiles").select("id").eq("id", q.data.client).eq("role", "client").maybeSingle();
+      if (!c) return fail(404, "Couldn't find that client.");
+    }
+  } else {
+    if (q.data.client !== me.id) return fail(403, "You can only download your own plan.");
+    if (me.status === "signing_up" || me.status === "ended") return fail(403, "Your plan isn't available to download.");
+    if (q.data.kind !== "full" && (await needsGpCheck(supabase, me))) return fail(403, "Your workouts unlock once you've confirmed your GP check in the Train tab.");
+  }
+
+  const data = await loadPdfData(supabase, {
+    kind: q.data.kind,
+    theme: q.data.theme,
+    clientId: q.data.client,
+    asCoach,
+    workoutId: q.data.workout,
+    programmeId: q.data.programme,
+    hideTraining: !asCoach && (await needsGpCheck(supabase, me)),
+  });
+  if (!data) return fail(404, "There's nothing to put in this PDF yet.");
+
+  registerPdfFonts(path.join(process.cwd(), "src/lib/pdf/fonts"));
+  const doc = createElement(PlanPdf, { data }) as unknown as React.ReactElement<DocumentProps>;
+  const pdf = await renderToBuffer(doc);
+
+  const what = q.data.kind === "workout" && data.workout ? data.workout.name : KIND_NAME[q.data.kind];
+  const name = `Impact - ${data.clientName} - ${what}.pdf`;
+  const ascii = name.replace(/[^\w .,()-]+/g, "").replace(/\s+/g, " ");
+  return new Response(new Uint8Array(pdf), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "Cache-Control": "private, no-store",
+    },
+  });
+}

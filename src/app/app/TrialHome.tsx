@@ -1,3 +1,4 @@
+import { HabitsCard } from "@/components/HabitsCard";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/lib/auth";
@@ -34,9 +35,10 @@ export async function TrialHome({ supabase, profile, welcome }: { supabase: Supa
   if (trialOver(profile)) return <TrialEnd supabase={supabase} profile={profile} />;
   const day = trialDay(profile) ?? 1;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
-  const [stats, { data: prog }] = await Promise.all([
+  const [stats, { data: prog }, { data: settings }] = await Promise.all([
     trialStats(supabase, profile.id),
     supabase.from("programmes").select("id, workouts(id, name, position)").eq("client_id", profile.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("client_settings").select("*").eq("client_id", profile.id).maybeSingle(),
   ]);
   const workouts = [...((prog?.workouts as { id: string; name: string; position: number }[] | undefined) ?? [])].sort((a, b) => a.position - b.position);
   const next = workouts.length ? workouts[stats.sessions % workouts.length] : null;
@@ -84,6 +86,8 @@ export async function TrialHome({ supabase, profile, welcome }: { supabase: Supa
           </p>
         )}
       </div>
+
+      <HabitsCard habits={settings?.habits} />
 
       <div className="grid2">
         <Link href="/app/food" className="card" style={{ textDecoration: "none", color: "var(--fg)", gap: 4 }}>
