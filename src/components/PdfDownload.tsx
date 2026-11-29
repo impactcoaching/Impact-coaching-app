@@ -61,7 +61,7 @@ export function PdfDownload({ href, label = "PDF", primary }: { href: string; la
       const type = res.headers.get("Content-Type") ?? "";
       if (!res.ok || !type.includes("pdf")) {
         const text = type.includes("text/plain") ? (await res.text()).slice(0, 200) : "";
-        setState({ step: "error", message: text || "Couldn't make the PDF. Please try again." });
+        setState({ step: "error", message: text || `Couldn't make the PDF (error ${res.status}). Please try again.` });
         return;
       }
       const blob = await res.blob();
