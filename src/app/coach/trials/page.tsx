@@ -97,7 +97,7 @@ export default async function TrialsPage() {
                     {r.country ? ` · ${r.country}` : ""}
                   </span>
                 </div>
-                <div className="daybar" aria-hidden="true">
+                <div className="trialbar" aria-hidden="true">
                   <i style={{ width: `${Math.round((day / TRIAL_DAYS) * 100)}%` }} />
                 </div>
                 {auto.get(r.id)?.length ? <p className="muted small" style={{ margin: 0 }}>Given automatically: {auto.get(r.id)!.join(" · ")}</p> : null}
