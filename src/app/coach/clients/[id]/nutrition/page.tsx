@@ -157,9 +157,14 @@ export default async function NutritionPage({ params, searchParams }: { params: 
 
       <div className="card">
         <h2>Eating out</h2>
+        {outs?.length ? (
+          <p className="muted small" style={{ margin: 0 }}>
+            Menus {first} snapped for help choosing. They got instant picks, so there&apos;s no need to reply. Add a note if you want them to see it on their Food page.
+          </p>
+        ) : null}
         {!outs?.length ? (
           <p className="muted" style={{ margin: 0 }}>
-            When {first} sends a menu photo, it shows here with what was left of their day.
+            When {first} snaps a menu for help choosing, it shows here with what was left of their day.
           </p>
         ) : (
           outs.map((o) => {
@@ -171,7 +176,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
                     {new Date(o.created_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: c.time_zone || "Europe/London" })}
                     {` (${first}'s time)`}
                   </span>
-                  {o.coach_reply ? <span className="chip">Replied</span> : <span className="chip pink">Waiting for you</span>}
+                  {o.coach_reply ? <span className="chip">Note added</span> : null}
                 </div>
                 {r.kcal != null ? (
                   <span className="small">
@@ -187,14 +192,14 @@ export default async function NutritionPage({ params, searchParams }: { params: 
                 ) : null}
                 {o.coach_reply ? (
                   <p className="alert ok small" style={{ margin: 0 }}>
-                    You said: {o.coach_reply}
+                    Your note: {o.coach_reply}
                   </p>
                 ) : (
                   <form action={replyEatingOut} className="stack" style={{ gap: 8 }}>
                     <input type="hidden" name="id" value={o.id} />
-                    <textarea name="reply" className="ctl" rows={2} required placeholder="e.g. Go for the steak with salad, swap chips for extra veg, skip the sauce." />
-                    <button className="btn primary" style={{ alignSelf: "flex-start" }}>
-                      Send reply
+                    <textarea name="reply" className="ctl" rows={2} required placeholder="Optional, e.g. Good pick. Next time try swapping chips for extra veg." />
+                    <button className="btn" style={{ alignSelf: "flex-start" }}>
+                      Add note
                     </button>
                   </form>
                 )}

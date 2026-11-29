@@ -64,7 +64,7 @@ const TOURS: TourDef[] = [
       { target: t("swap"), title: "Swaps", body: "Fancy something different? Swap a food and the amount is worked out to keep the meal on target." },
       { target: t("diary"), title: "Your diary", body: "Everything you've logged today, by meal." },
       { target: t("add-food"), title: "Add food", body: "Search for a food, or tap Scan to read a barcode with your camera. Your recent foods are at the top, and you can add your own." },
-      { target: t("eat-out"), title: "Eating out", body: "Out for a meal? Snap the menu and send it to me, or get a quick suggestion that fits the rest of your day." },
+      { target: t("eat-out"), title: "Eating out", body: "Out for a meal? Snap the menu and get help choosing what fits the rest of your day." },
     ],
   },
   {

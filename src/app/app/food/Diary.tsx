@@ -502,10 +502,11 @@ function EatingOut({
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [busy, start] = useTransition();
-  const waiting = outs.find((o) => !o.coach_reply);
   const [uploaded, setUploaded] = useState<{ file: File; path: string } | null>(null);
   const [picks, setPicks] = useState<{ picks: MenuPick[]; tip?: string } | null>(null);
   const [logged, setLogged] = useState<string[]>([]);
+  // The menu is saved once per photo, so Adam can look back over it later. He isn't expected to reply.
+  const [savedPath, setSavedPath] = useState<string | null>(null);
 
   /** Upload the photo once, and reuse it for suggestions and for Adam. */
   async function upload(): Promise<string | null | { error: string }> {
@@ -520,14 +521,19 @@ function EatingOut({
     return path;
   }
 
-  function suggest() {
+  function help() {
     setMsg(null);
     setPicks(null);
     start(async () => {
       const up = await upload();
       if (up && typeof up === "object") return setMsg({ error: up.error });
       if (!up) return setMsg({ error: "Add a photo of the menu first." });
-      const r = await suggestFromMenu({ photo_path: up, remaining: left ?? {} });
+      if (savedPath !== up) {
+        const saved = await sendEatingOut({ photo_path: up, note: note.trim() || null, remaining: left ?? {} });
+        if (!saved.error) setSavedPath(up);
+      }
+      if (!aiOn) return setMsg({ ok: "Suggestions aren't switched on yet. Your menu's saved, so Adam can look over it at your next check-in." });
+      const r = await suggestFromMenu({ photo_path: up, note: note.trim() || null, remaining: left ?? {} });
       if (r.error || !r.picks) return setMsg({ error: r.error ?? "No suggestions came back." });
       setPicks({ picks: r.picks, tip: r.tip });
     });
@@ -542,23 +548,6 @@ function EatingOut({
     });
   }
 
-  function send() {
-    setMsg(null);
-    start(async () => {
-      const up = await upload();
-      if (up && typeof up === "object") return setMsg({ error: up.error });
-      const path = up;
-      const r = await sendEatingOut({ photo_path: path, note: note.trim() || null, remaining: left ?? {} });
-      if (r.error) setMsg({ error: r.error });
-      else {
-        setMsg({ ok: "Sent to Adam. His reply will show at the top of this page." });
-        setFile(null);
-        setUploaded(null);
-        setNote("");
-      }
-    });
-  }
-
   return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
@@ -566,21 +555,20 @@ function EatingOut({
         <div className="panel-head">
           <div>
             <span className="eyebrow">Eating out</span>
-            <h2>Send Adam the menu</h2>
+            <h2>Get help choosing</h2>
           </div>
           <button className="iconbtn" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
         <p className="muted small" style={{ margin: 0 }}>
-          {aiOn ? "Snap the menu for instant suggestions, or send it to Adam for his pick." : "Snap the menu and Adam will tell you what fits your day best."}
+          Snap the menu and you&apos;ll get the dishes that fit the rest of your day best, with a simple tweak to ask for.
         </p>
         {left ? (
           <p className="alert ok small" style={{ margin: 0 }}>
-            You&apos;ve got <b>{energyText(Math.max(0, left.kcal), kj)}</b> left today · P {Math.max(0, left.protein_g)} g · C {Math.max(0, left.carbs_g)} g · F {Math.max(0, left.fat_g)} g. Adam will see this too.
+            You&apos;ve got <b>{energyText(Math.max(0, left.kcal), kj)}</b> left today · P {Math.max(0, left.protein_g)} g · C {Math.max(0, left.carbs_g)} g · F {Math.max(0, left.fat_g)} g.
           </p>
         ) : null}
-        {waiting ? <p className="alert small" style={{ margin: 0 }}>Adam hasn&apos;t replied to your last one yet.</p> : null}
         <input
           ref={fileRef}
           type="file"
@@ -596,15 +584,13 @@ function EatingOut({
         </button>
         <label className="field">
           <span>
-            Anything Adam should know? <span className="hint">(optional)</span>
+            Anything to go on? <span className="hint">(optional)</span>
           </span>
           <textarea className="ctl" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Italian place, I fancy pasta" />
         </label>
-        {aiOn ? (
-          <button className="btn primary" onClick={suggest} disabled={busy || !file}>
-            {busy && !picks ? "Reading the menu…" : "✨ Suggest what fits my day"}
-          </button>
-        ) : null}
+        <button className="btn primary" onClick={help} disabled={busy || !file}>
+          {busy && !picks ? "Reading the menu…" : "✨ Get help choosing"}
+        </button>
         {picks ? (
           <div className="stack" style={{ gap: 8 }}>
             <span className="muted small">Best fit first. Numbers are estimates for a normal portion, so treat them as a guide.</span>
@@ -633,9 +619,7 @@ function EatingOut({
         ) : null}
         {msg?.error ? <p className="alert error small">{msg.error}</p> : null}
         {msg?.ok ? <p className="alert ok small">{msg.ok}</p> : null}
-        <button className={`btn${aiOn ? "" : " primary"}`} onClick={send} disabled={busy || (!file && !note.trim())}>
-          {busy && !aiOn ? "Sending…" : "Send to Adam"}
-        </button>
+        <span className="muted small">Your menu is saved so Adam can look back over it at your check-in. No need to wait for him.</span>
         <hr className="sep" />
         <button className="btn" onClick={onLog}>
           + Log what you had
