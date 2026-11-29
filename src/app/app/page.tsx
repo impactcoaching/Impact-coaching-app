@@ -15,6 +15,12 @@ import { HabitsToday } from "@/components/home/HabitsToday";
 import { StepsTile } from "@/components/home/StepsTile";
 import { EditHome } from "@/components/home/EditHome";
 import { CheckinTile, CountdownCard, FoodCard, WeekCard, WorkoutCard } from "@/components/home/Cards";
+import { HolidayBanner, HolidayFoodCard, PrepCard } from "@/components/home/StageCards";
+import { RecoveryCard } from "@/components/home/RecoveryCard";
+import { hasConsent } from "@/lib/checkins-server";
+import { nextHoliday, recoveryPlan, stageBasics } from "@/lib/stage-server";
+import { HOLIDAY_DEFAULT_STEPS, recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
+import { addDays } from "@/lib/nutrition";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -26,9 +32,36 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   const until = peak ? daysUntil(peak.week.show_date, today) : null;
   const inPeak = until != null && until >= 0 && until <= 6;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
+
   const on = (id: Parameters<typeof cardOn>[1]) => cardOn(h.choices, id);
   const pending = profile.status === "pending";
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  // Holiday mode, recovery after a show, and My prep for competitors.
+  const [{ holiday, away }, recovery, stage] = await Promise.all([nextHoliday(supabase, user.id, today), recoveryPlan(supabase, user.id), stageBasics(supabase, user.id)]);
+  const showBanner = !!holiday && (away || holiday.starts_on <= addDays(today, 7));
+  const recWeek = recovery?.is_live ? recoveryWeek(recovery, today) : null;
+  const [recWeights, recCheck, cycleOk, prepRows] = await Promise.all([
+    recovery && recWeek
+      ? supabase.from("weight_logs").select("log_date, weight_kg").eq("client_id", user.id).gte("log_date", addDays(recovery.start_date, -7)).lte("log_date", today).order("log_date").then((r) => r.data ?? [])
+      : Promise.resolve([]),
+    recovery && recWeek
+      ? supabase.from("recovery_checks").select("hunger, energy, mood, sleep, period").eq("client_id", user.id).eq("week_start", recoveryWeekStart(recovery, recWeek)).maybeSingle().then((r) => r.data)
+      : Promise.resolve(null),
+    recWeek && stage.intake?.sex === "female" && stage.intake?.cycle_tracking ? hasConsent(supabase, user.id, "cycle_data") : Promise.resolve(false),
+    stage.competes && !pending ? supabase.from("prep_tasks").select("title, weeks_out, done_at").eq("client_id", user.id).then((r) => r.data ?? []) : Promise.resolve(null),
+  ]);
+  const showDate = showDateFor(stage.settings, stage.intake);
+  const out = showDate ? weeksOut(showDate, today) : null;
+  const prep = prepRows
+    ? (() => {
+        const open = prepRows.filter((t) => !t.done_at).sort((a, b) => (b.weeks_out ?? -1) - (a.weeks_out ?? -1));
+        const n = open[0];
+        return { done: prepRows.length - open.length, total: prepRows.length, next: n ? { title: n.title as string, late: n.weeks_out != null && out != null && n.weeks_out >= out } : null };
+      })()
+    : null;
+  const showPrep = !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
+  const holidayFood = away ? holiday!.food : "track";
+  const holidayRest = away && holiday!.train === "rest";
 
   // Countdown to the show or goal date they gave at sign-up (the peak week card takes over in the last weeks).
   const goalDays = h.intake?.goal_date ? daysUntil(h.intake.goal_date, today) : null;
@@ -67,6 +100,19 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </Link>
       ) : null}
 
+      {showBanner ? <HolidayBanner holiday={holiday!} away={away} /> : null}
+      {recovery && recWeek ? (
+        <RecoveryCard
+          plan={recovery}
+          week={recWeek}
+          today={today}
+          weights={recWeights.map((w) => ({ log_date: w.log_date as string, weight_kg: Number(w.weight_kg) }))}
+          check={recCheck ? { hunger: recCheck.hunger, energy: recCheck.energy, mood: recCheck.mood, sleep: recCheck.sleep, period: recCheck.period } : null}
+          askPeriod={cycleOk}
+          readOnly={readOnly}
+        />
+      ) : null}
+
       {pending ? (
         <div className="card">
           <h2>What happens next</h2>
@@ -78,7 +124,10 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
 
       {on("goal") && countdown ? <CountdownCard days={goalDays!} title={countdown.title} sub={countdown.sub} /> : null}
       {h.weighIns === "daily" ? <WeighInCard date={today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
-      {on("food") ? (
+      {showPrep && prep ? <PrepCard done={prep.done} total={prep.total} next={prep.next} /> : null}
+      {on("food") && holidayFood === "simple" ? (
+        <HolidayFoodCard protein={h.food.eaten.protein_g} proteinTarget={h.food.target?.protein_g ?? null} steps={h.steps.today} stepsTarget={h.steps.target ?? HOLIDAY_DEFAULT_STEPS} />
+      ) : on("food") && holidayFood === "track" ? (
         <FoodCard
           style={h.food.style}
           target={h.food.target}
@@ -89,11 +138,11 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           waiting={!h.food.hasPlan}
         />
       ) : null}
-      {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={h.workout.today} done={h.workout.done} restDay={h.workout.restDay} /> : null}
+      {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
       {on("tiles") ? (
         <div className="home-tiles">
           <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} />
-          <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} />
+          <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
         </div>
       ) : null}
       {on("water") ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
@@ -108,6 +157,11 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
             Progress photos
           </Link>
           <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="My plan as a PDF" />
+          {holiday ? null : (
+            <Link href="/app/holiday" className="btn">
+              Going away?
+            </Link>
+          )}
         </div>
       ) : null}
       <div className="stack small" style={{ textAlign: "center", paddingTop: 8, gap: 6, alignItems: "center" }}>

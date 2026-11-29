@@ -7,6 +7,7 @@ const TABS = [
   { key: "habits", label: "Habits", href: (id: string) => `/coach/clients/${id}/habits` },
   { key: "nutrition", label: "Nutrition", href: (id: string) => `/coach/clients/${id}/nutrition` },
   { key: "peak", label: "Peak week", href: (id: string) => `/coach/clients/${id}/peak` },
+  { key: "stage", label: "Stage", href: (id: string) => `/coach/clients/${id}/stage` },
   { key: "checkins", label: "Check-ins", href: (id: string) => `/coach/clients/${id}/checkins` },
   { key: "messages", label: "Messages", href: (id: string) => `/coach/messages/${id}` },
 ];

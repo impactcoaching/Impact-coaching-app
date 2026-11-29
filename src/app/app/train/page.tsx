@@ -8,6 +8,8 @@ import { dateIn, daysText, workoutDays } from "@/lib/training";
 import { WEEKDAYS, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import { CardioCard } from "./CardioCard";
 import { PdfDownload } from "@/components/PdfDownload";
+import { nextHoliday, stageBasics } from "@/lib/stage-server";
+import { HOLIDAY_TRAIN } from "@/lib/stage";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
@@ -41,12 +43,17 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const { data: logs } = await supabase.from("workout_logs").select("id, workout_id, workout_name, started_at, finished_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
   const today = todayIn(profile.time_zone);
   const week = weekOf(today);
-  const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }] = await Promise.all([
+  const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }] = await Promise.all([
     supabase.from("cardio_plans").select("*").eq("client_id", user.id).maybeSingle<CardioPlan>(),
     supabase.from("cardio_sessions").select("*").eq("client_id", user.id).order("position"),
     supabase.from("cardio_logs").select("*").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end).order("log_date"),
     supabase.from("step_logs").select("steps").eq("client_id", user.id).eq("log_date", today).maybeSingle(),
+    stageBasics(supabase, user.id),
+    nextHoliday(supabase, user.id, today),
+    supabase.from("posing_logs").select("minutes").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end),
   ]);
+  const posingTarget = (stage.settings?.posing_sessions as number | null) ?? null;
+  const posingDone = (posing ?? []).length;
   // Finished workouts from the last fortnight, so a client can fix a weight or reps they got wrong.
   const fortnightAgo = Date.now() - 14 * 86400000;
   const recent = (logs ?? []).filter((l) => l.finished_at && new Date(l.started_at).getTime() >= fortnightAgo).slice(0, 5);
@@ -77,6 +84,34 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </h1>
       {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and Adam can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
+      {away && holiday ? (
+        <Link href="/app/holiday" className="st-banner">
+          <b>Holiday mode · {HOLIDAY_TRAIN[holiday.train].label}</b>
+          <small>
+            {holiday.train === "rest"
+              ? "Rest week. Walk lots, sleep well."
+              : holiday.train === "full"
+                ? "Your usual sessions."
+                : "Exercises that need kit you won't have are swapped in each workout. Same sets and reps."}
+          </small>
+        </Link>
+      ) : null}
+      {stage.competes && profile.status !== "trial" ? (
+        <Link href="/app/posing" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+            <span className="eyebrow">Posing</span>
+            <span className="muted small num">{posingTarget ? `${posingDone} of ${posingTarget} this week` : `${posingDone} this week`}</span>
+          </div>
+          {posingTarget ? (
+            <div className="mbar-track">
+              <i style={{ width: `${Math.min(100, (posingDone / posingTarget) * 100)}%` }} />
+            </div>
+          ) : null}
+          <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+            Practise your poses ›
+          </span>
+        </Link>
+      ) : null}
       {!prog ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
