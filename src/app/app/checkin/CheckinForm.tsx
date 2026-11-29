@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { allowPhotos, submitCheckin } from "@/app/actions/checkins";
 import { CYCLE_PHASES, GENERAL, MEASUREMENTS, MODULES, PERIOD_CHANGES, SCALE_MAX, type ModuleKey, type Question } from "@/lib/checkins";
@@ -124,6 +125,8 @@ export function CheckinForm({
 
   function send() {
     setMsg(null);
+    // Close the iPhone keyboard first, or the home-screen app can leave the bottom tabs off screen.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (Object.values(photos).some((p) => p.uploading)) return setMsg({ error: "Wait for the photos to finish uploading." });
     const w = weight.trim() ? Number(weight.replace(",", ".")) : null;
     if (w != null && (Number.isNaN(w) || w < 25 || w > 400)) return setMsg({ error: "Check your weight. It's in kg." });
@@ -161,7 +164,7 @@ export function CheckinForm({
         setCycleDay("");
         setCycleNote("");
         setPhotos({});
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0 });
       }
     });
   }
@@ -173,9 +176,14 @@ export function CheckinForm({
         <p className="muted" style={{ margin: 0 }}>
           Thanks. Adam will go through it and reply here, usually within a day or two.
         </p>
-        <button className="btn" onClick={() => setMsg(null)}>
-          Done
-        </button>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          <Link href="/app" className="btn primary">
+            Back to home
+          </Link>
+          <Link href="/app/messages" className="btn">
+            Message Adam
+          </Link>
+        </div>
       </div>
     );
 
