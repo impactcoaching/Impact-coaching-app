@@ -23,7 +23,7 @@ export default async function CoachDashboard() {
         <span>here&apos;s today</span>
       </h1>
       <div className="grid2">
-        <div className="card">
+        <Link href="/coach/clients" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Active clients</span>
           <h2 className="num" style={{ fontSize: 44 }}>
             {active.length}
@@ -31,11 +31,11 @@ export default async function CoachDashboard() {
               of 50 places
             </span>
           </h2>
-        </div>
-        <div className="card">
+        </Link>
+        <Link href="/coach/clients" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">New sign-ups to review</span>
           <h2 className="num" style={{ fontSize: 44 }}>{pending.length}</h2>
-        </div>
+        </Link>
         <Link href="/coach/trials" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Free trials</span>
           <h2 className="num" style={{ fontSize: 44 }}>{trials.length}</h2>
