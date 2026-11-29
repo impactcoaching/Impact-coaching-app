@@ -1,6 +1,7 @@
 -- 0027: one main goal plus up to two areas to work on most (Adam, 29 Nov 2026).
--- New goal "tone" (Tone up and shape): the Build muscle programme with nutrition at maintenance.
+-- New goal "leaner" (Get leaner): the Build muscle programme with a gentle 10% calorie cut (at most 300 kcal).
 -- Non-competitors' picked areas get one extra set on each of their exercises (never more than 5 sets).
+-- Arms also adds the Arm blaster, an extra arm session on any day (two new Library templates, gym and home).
 -- Needs 0026. Safe to run more than once. Run the whole file in one go.
 
 alter table public.client_intake add column if not exists focus_areas text[] not null default '{}';
@@ -126,32 +127,29 @@ begin
         end loop;
         pos := pos + 1;
       end loop;
-      -- Most programmes have little direct arm work, so arms as an area adds a curl on back days and a triceps
-      -- move on chest or shoulder days, just before the abs. Cable versions in a full gym, dumbbells at home.
+      -- Arms as an area adds the Arm blaster: one extra arm session, on any day (gym or home version).
       if 'Arms' = any(boost) then
-        for new_w in select wk.id from public.workouts wk where wk.programme_id = new_prog loop
-          for x in select * from jsonb_array_elements(jsonb_build_array(
-              case when exists (select 1 from public.workout_exercises we join public.exercises e on e.id = we.exercise_id
-                  where we.workout_id = new_w and e.muscle = 'Back')
-                then to_jsonb(case when nc like '%, home' then 'Dumbbell curl' else 'Cable curl' end) end,
-              case when exists (select 1 from public.workout_exercises we join public.exercises e on e.id = we.exercise_id
-                  where we.workout_id = new_w and e.muscle in ('Chest', 'Shoulders'))
-                then to_jsonb(case when nc like '%, home' then 'Overhead dumbbell extension' else 'Rope pushdown' end) end)) loop
-            continue when x = 'null'::jsonb;
-            continue when exists (select 1 from public.workout_exercises we join public.exercises e on e.id = we.exercise_id
-              where we.workout_id = new_w and lower(e.name) = lower(x #>> '{}'));
-            select id into ex_id from public.exercises where lower(name) = lower(x #>> '{}') limit 1;
+        dt := null;
+        select body into dt from public.templates where kind = 'training'
+          and name = case when nc like '%, home' then 'Arm blaster, home' else 'Arm blaster' end limit 1;
+        w := dt->'workouts'->0;
+        if w is not null then
+          insert into public.workouts (programme_id, client_id, name, position, weekdays)
+            values (new_prog, me, 'Arm blaster (extra, any day)', pos, '{}') returning id into new_w;
+          xpos := 0;
+          for x in select * from jsonb_array_elements(coalesce(w->'exercises', '[]'::jsonb)) loop
+            select id into ex_id from public.exercises where lower(name) = lower(x->>'exercise') limit 1;
             continue when ex_id is null;
-            xpos := coalesce(
-              (select min(we.position) from public.workout_exercises we join public.exercises e on e.id = we.exercise_id
-                where we.workout_id = new_w and e.muscle = 'Core'),
-              (select max(we.position) + 1 from public.workout_exercises we where we.workout_id = new_w), 0);
-            update public.workout_exercises set position = position + 1 where workout_id = new_w and position >= xpos;
             insert into public.workout_exercises (workout_id, client_id, exercise_id, position, linked_to_previous, warmup_sets, work_sets,
-                reps_type, reps_min, reps_max, tempo, effort_type, effort_value, rest_seconds, intensifier_on)
-              values (new_w, me, ex_id, xpos, false, 0, 3, 'range', 10, 15, '2-1-1-1', 'RIR', '1', 60, 'last');
+                reps_type, reps_min, reps_max, tempo, effort_type, effort_value, rest_seconds, intensifier, intensifier_on, film_set, notes)
+              values (new_w, me, ex_id, xpos, xpos > 0 and coalesce((x->>'linked_to_previous')::boolean, false),
+                coalesce((x->>'warmup_sets')::int, 0), coalesce((x->>'work_sets')::int, 3), coalesce(x->>'reps_type', 'range'),
+                (x->>'reps_min')::int, (x->>'reps_max')::int, x->>'tempo', coalesce(x->>'effort_type', 'RIR'), x->>'effort_value',
+                coalesce((x->>'rest_seconds')::int, 90), nullif(x->'intensifier', 'null'::jsonb), coalesce(x->>'intensifier_on', 'last'),
+                (x->>'film_set')::int, x->>'notes');
+            xpos := xpos + 1;
           end loop;
-        end loop;
+        end if;
       end if;
       got_training := t.name;
   elsif training_why is null then
@@ -176,6 +174,7 @@ begin
     want := case
       when i.goal = 'fat_loss' then greatest(tdee * 0.85, tdee - 500)
       when i.goal = 'competition' then greatest(tdee * 0.9, tdee - 500)
+      when i.goal = 'leaner' then greatest(tdee * 0.9, tdee - 300)
       when i.goal = 'muscle' then tdee * 1.1
       else tdee end;
     band := least(4000, greatest(1400, (round(want / 200) * 200)::int));
@@ -235,3 +234,11 @@ end;
 $$;
 
 revoke all on function public.assign_trial(uuid, boolean) from public, anon, authenticated;
+
+-- Arm blaster: an extra arm session (gym and home). Given to anyone who picks Arms, and in Library for anyone else.
+delete from public.templates where kind = 'training' and name in ('Arm blaster', 'Arm blaster, home');
+insert into public.templates (kind, name, summary, goal, level, location, audience, competitor, tags, body) values
+('training', 'Arm blaster', 'One extra session for biceps and triceps, on any day. Supersets and drop sets.', 'Arms', 'Intermediate', 'Gym', 'any', 'any', '{arms,add-on}',
+$${"notes": "An extra session just for arms, on any day that suits you. Biceps and triceps take turns so one rests while the other works. Add a rep each week until you reach the top of the range, then add a little weight.", "workouts": [{"name": "Arm blaster", "weekdays": [], "exercises": [{"exercise": "EZ-bar curl", "linked_to_previous": false, "warmup_sets": 1, "work_sets": 3, "reps_type": "range", "reps_min": 8, "reps_max": 10, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 90, "intensifier_on": "last", "notes": "Elbows stay by your sides, no swinging"}, {"exercise": "Close-grip bench press", "linked_to_previous": false, "warmup_sets": 1, "work_sets": 3, "reps_type": "range", "reps_min": 8, "reps_max": 10, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 120, "intensifier_on": "last", "notes": "Hands just inside shoulder width, elbows tucked"}, {"exercise": "Incline dumbbell curl", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 3, "reps_type": "range", "reps_min": 10, "reps_max": 12, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 0, "intensifier_on": "last", "notes": "Arms hang straight down, full stretch at the bottom"}, {"exercise": "Overhead cable extension", "linked_to_previous": true, "warmup_sets": 0, "work_sets": 3, "reps_type": "range", "reps_min": 10, "reps_max": 12, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 75, "intensifier_on": "last", "notes": "Big stretch behind the head"}, {"exercise": "Bayesian cable curl", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 2, "reps_type": "range", "reps_min": 12, "reps_max": 15, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 60, "intensifier_on": "last", "intensifier": {"type": "drop", "drops": 2, "pct": 20}}, {"exercise": "Rope pushdown", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 2, "reps_type": "range", "reps_min": 12, "reps_max": 15, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 60, "intensifier_on": "last", "intensifier": {"type": "drop", "drops": 2, "pct": 20}, "notes": "Pull the rope apart at the bottom"}, {"exercise": "Hammer curl", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 2, "reps_type": "range", "reps_min": 10, "reps_max": 12, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "0", "rest_seconds": 60, "intensifier_on": "last", "intensifier": {"type": "rp", "mini": 2, "rest": 15}}]}]}$$::jsonb),
+('training', 'Arm blaster, home', 'One extra session for biceps and triceps with dumbbells, on any day.', 'Arms', 'Beginner', 'Home', 'any', 'any', '{arms,add-on}',
+$${"notes": "An extra session just for arms, on any day that suits you. Biceps and triceps take turns so one rests while the other works. Add a rep each week until you reach the top of the range, then add a little weight.", "workouts": [{"name": "Arm blaster", "weekdays": [], "exercises": [{"exercise": "Dumbbell curl", "linked_to_previous": false, "warmup_sets": 1, "work_sets": 3, "reps_type": "range", "reps_min": 10, "reps_max": 12, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 75, "intensifier_on": "last", "notes": "Elbows stay by your sides, no swinging"}, {"exercise": "Dumbbell skull crusher", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 3, "reps_type": "range", "reps_min": 10, "reps_max": 12, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 90, "intensifier_on": "last", "notes": "Lower to just behind your head, elbows pointing up"}, {"exercise": "Incline dumbbell curl", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 3, "reps_type": "range", "reps_min": 10, "reps_max": 12, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 0, "intensifier_on": "last", "notes": "Arms hang straight down, full stretch at the bottom"}, {"exercise": "Overhead dumbbell extension", "linked_to_previous": true, "warmup_sets": 0, "work_sets": 3, "reps_type": "range", "reps_min": 10, "reps_max": 12, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 75, "intensifier_on": "last", "notes": "Big stretch behind the head"}, {"exercise": "Hammer curl", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 2, "reps_type": "range", "reps_min": 12, "reps_max": 15, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 60, "intensifier_on": "last", "intensifier": {"type": "drop", "drops": 2, "pct": 20}}, {"exercise": "Dumbbell kickback", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 2, "reps_type": "range", "reps_min": 12, "reps_max": 15, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "1", "rest_seconds": 60, "intensifier_on": "last", "intensifier": {"type": "drop", "drops": 2, "pct": 20}, "notes": "Upper arm stays still, squeeze at the top"}, {"exercise": "Diamond push-up", "linked_to_previous": false, "warmup_sets": 0, "work_sets": 2, "reps_type": "range", "reps_min": 8, "reps_max": 15, "tempo": "2-0-1-1", "effort_type": "RIR", "effort_value": "0", "rest_seconds": 60, "intensifier_on": "last", "notes": "As many good reps as you can. Knees down is fine"}]}]}$$::jsonb);

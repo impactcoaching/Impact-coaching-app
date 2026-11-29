@@ -31,7 +31,7 @@ const schema = z.object({
   sex: z.enum(["female", "male"], { message: "Please choose female or male" }),
   country: z.string().min(2).max(10),
   time_zone: z.string().max(60).optional(),
-  goal: z.enum(["fat_loss", "tone", "muscle", "competition", "health", "performance"], { message: "Pick a goal" }),
+  goal: z.enum(["fat_loss", "leaner", "muscle", "competition", "health", "performance"], { message: "Pick a goal" }),
   goal_detail: optText(),
   goal_date: optDate,
   competes: z.enum(["yes", "no"]).default("no"),

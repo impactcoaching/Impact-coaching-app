@@ -66,14 +66,14 @@ export const GYM_PRESETS: Record<"big" | "small" | "home" | "none", { label: str
 /** Main goal, one only. "health" is no longer offered at sign-up (it joined "performance") but older clients may have it. */
 export const GOALS = [
   { value: "fat_loss", label: "Lose fat", hint: "Drop body fat and keep your muscle" },
-  { value: "tone", label: "Tone up and shape", hint: "Firmer and more shape, weight about the same" },
+  { value: "leaner", label: "Get leaner", hint: "Lose a little fat and look more defined" },
   { value: "muscle", label: "Build muscle", hint: "Add size and fill out" },
   { value: "performance", label: "Get stronger and fitter", hint: "Lift more and feel fitter day to day" },
   { value: "competition", label: "Compete on stage", hint: "Bikini, wellness, physique and more" },
   { value: "health", label: "Get fitter and healthier", hint: "", retired: true },
 ] as const;
 
-/** Optional areas a non-competitor wants to work on most (up to two). Their exercises get one extra set. */
+/** Optional areas a non-competitor wants to work on most (up to two). Their exercises get one extra set; Arms also adds the Arm blaster. */
 export const FOCUS_AREAS = [
   { value: "glutes_legs", label: "Glutes and legs" },
   { value: "back_shoulders", label: "Back and shoulders" },
