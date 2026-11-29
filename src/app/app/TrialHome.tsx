@@ -1,4 +1,7 @@
-import { HabitsCard } from "@/components/HabitsCard";
+import { loadHome } from "@/lib/home-server";
+import { WeighInCard } from "@/components/home/WeighInCard";
+import { WaterCard } from "@/components/home/WaterCard";
+import { HabitsToday } from "@/components/home/HabitsToday";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/lib/auth";
@@ -31,14 +34,14 @@ function BookButton({ primary = true, label = "Book a 15 minute call" }: { prima
   );
 }
 
-export async function TrialHome({ supabase, profile, welcome }: { supabase: SupabaseClient; profile: Profile; welcome?: string }) {
+export async function TrialHome({ supabase, profile, welcome, readOnly = false }: { supabase: SupabaseClient; profile: Profile; welcome?: string; readOnly?: boolean }) {
   if (trialOver(profile)) return <TrialEnd supabase={supabase} profile={profile} />;
   const day = trialDay(profile) ?? 1;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
-  const [stats, { data: prog }, { data: settings }] = await Promise.all([
+  const [stats, { data: prog }, h] = await Promise.all([
     trialStats(supabase, profile.id),
     supabase.from("programmes").select("id, workouts(id, name, position)").eq("client_id", profile.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("client_settings").select("*").eq("client_id", profile.id).maybeSingle(),
+    loadHome(supabase as Parameters<typeof loadHome>[0], profile),
   ]);
   const workouts = [...((prog?.workouts as { id: string; name: string; position: number }[] | undefined) ?? [])].sort((a, b) => a.position - b.position);
   const next = workouts.length ? workouts[stats.sessions % workouts.length] : null;
@@ -87,7 +90,9 @@ export async function TrialHome({ supabase, profile, welcome }: { supabase: Supa
         )}
       </div>
 
-      <HabitsCard habits={settings?.habits} />
+      {h.weighIns === "daily" ? <WeighInCard date={h.today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
+      <WaterCard date={h.today} ml={h.water.ml} target={h.water.target} peak={false} readOnly={readOnly} />
+      <HabitsToday date={h.today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} />
 
       <div className="grid2">
         <Link href="/app/food" className="card" style={{ textDecoration: "none", color: "var(--fg)", gap: 4 }}>

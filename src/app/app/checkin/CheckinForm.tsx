@@ -81,6 +81,7 @@ export function CheckinForm({
   custom,
   photosAllowed,
   lastWeight,
+  weekAverage,
 }: {
   userId: string;
   module: ModuleKey;
@@ -90,8 +91,9 @@ export function CheckinForm({
   custom: string[];
   photosAllowed: boolean;
   lastWeight: number | null;
+  weekAverage?: number | null;
 }) {
-  const [weight, setWeight] = useState("");
+  const [weight, setWeight] = useState(weekAverage != null ? weekAverage.toFixed(1) : "");
   const [answers, setAnswers] = useState<Vals>({});
   const [mod, setMod] = useState<Vals>({});
   const [meas, setMeas] = useState<Record<string, string>>({});
@@ -193,7 +195,7 @@ export function CheckinForm({
         <h2>Weight</h2>
         <label className="field">
           <span>
-            This morning, after the loo, before food (kg) <span className="hint">(optional)</span>
+            {weekAverage != null ? "Your 7 day average from your weigh-ins (kg). Change it if you like." : "This morning, after the loo, before food (kg)"} <span className="hint">(optional)</span>
           </span>
           <input className="ctl num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={lastWeight ? `Last time ${lastWeight}` : ""} />
         </label>

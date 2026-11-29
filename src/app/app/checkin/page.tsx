@@ -3,17 +3,23 @@ import { requireClientView } from "@/lib/auth";
 import { GENERAL, MODULES, minutesFor, posesFor, WEEKDAY_NAMES } from "@/lib/checkins";
 import { hasConsent, moduleFor } from "@/lib/checkins-server";
 import { CheckinForm } from "./CheckinForm";
+import { addDays, todayIn } from "@/lib/nutrition";
+import { average } from "@/lib/home";
 
 export default async function CheckinPage() {
   const { supabase, user, profile } = await requireClientView();
-  const [module, { data: settings }, { data: intake }, photosAllowed, cycleConsent, { data: past }] = await Promise.all([
+  const today = todayIn(profile.time_zone);
+  const [module, { data: settings }, { data: intake }, photosAllowed, cycleConsent, { data: past }, { data: weighIns }] = await Promise.all([
     moduleFor(supabase, user.id),
     supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle(),
     supabase.from("client_intake").select("competes, division, sex, cycle_tracking").eq("client_id", user.id).maybeSingle(),
     hasConsent(supabase, user.id, "progress_photos"),
     hasConsent(supabase, user.id, "cycle_data"),
     supabase.from("checkins").select("id, created_at, weight_kg, coach_reply, reply_video_path, replied_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(8),
+    supabase.from("weight_logs").select("weight_kg").eq("client_id", user.id).gte("log_date", addDays(today, -6)).lte("log_date", today),
   ]);
+  // The weight box starts with their 7 day average from Home weigh-ins, when they have some.
+  const avg7 = average((weighIns ?? []).map((w) => Number(w.weight_kg)));
 
   const videos = (past ?? []).map((c) => c.reply_video_path).filter((p): p is string => !!p);
   const signed: Record<string, string> = {};
@@ -61,6 +67,7 @@ export default async function CheckinPage() {
         custom={custom}
         photosAllowed={photosAllowed}
         lastWeight={past?.find((c) => c.weight_kg != null)?.weight_kg ?? null}
+        weekAverage={avg7 != null ? Math.round(avg7 * 10) / 10 : null}
       />
       )}
 

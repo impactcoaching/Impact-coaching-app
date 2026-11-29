@@ -6,6 +6,7 @@ import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
 import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
+import { CoachWeight } from "@/components/home/CoachWeight";
 import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
 const label = <T extends { value: string; label: string }>(list: readonly T[], v: string | null) => list.find((x) => x.value === v)?.label ?? v ?? "–";
@@ -85,6 +86,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               {intake.screening_details ? <p style={{ margin: "8px 0 0" }}>“{intake.screening_details}”</p> : null}
             </div>
           ) : null}
+
+          <CoachWeight supabase={supabase} clientId={c.id} timeZone={c.time_zone} />
 
           <div className="grid2">
             <section className="card">
