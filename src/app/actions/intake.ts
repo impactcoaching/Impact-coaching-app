@@ -129,6 +129,8 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   if (consentError) return { error: "Something went wrong saving your consent. Please try again." };
 
   if (d.start === "trial") {
+    // Height and weight size their nutrition plan, so a trial needs them (the form asks for them too).
+    if (d.height_cm == null || d.start_weight_kg == null) return { error: "Please add your height and weight, so your nutrition plan fits you" };
     const { error: placeError } = await supabase.from("profiles").update({ country: d.country, time_zone: d.time_zone ?? null }).eq("id", user.id);
     if (placeError) return { error: "Something went wrong. Please try again." };
     // Starts the 14 days. Everyone gets a programme (class, or goal for non-competitors) and a nutrition plan, unless their health

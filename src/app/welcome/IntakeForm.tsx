@@ -204,12 +204,12 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
           <h2>Your training</h2>
           <div className="grid2">
             <label className="field">
-              <span>Height (cm) <span className="hint">(optional)</span></span>
-              <input className="ctl num" name="height_cm" inputMode="decimal" type="number" min={100} max={250} step="0.1" />
+              <span>Height (cm){trial ? null : <span className="hint"> (optional)</span>}</span>
+              <input className="ctl num" name="height_cm" required={trial} inputMode="decimal" type="number" min={100} max={250} step="0.1" />
             </label>
             <label className="field">
-              <span>Weight today (kg) <span className="hint">(optional)</span></span>
-              <input className="ctl num" name="start_weight_kg" inputMode="decimal" type="number" min={30} max={300} step="0.1" />
+              <span>Weight today (kg){trial ? null : <span className="hint"> (optional)</span>}</span>
+              <input className="ctl num" name="start_weight_kg" required={trial} inputMode="decimal" type="number" min={30} max={300} step="0.1" />
             </label>
             <label className="field">
               Days a week you can train
