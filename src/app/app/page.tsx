@@ -5,6 +5,8 @@ import { todayIn } from "@/lib/nutrition";
 import { daysUntil, shortDate } from "@/lib/peak";
 import { currentPeakWeek } from "@/lib/peak-server";
 import { TrialHome } from "./TrialHome";
+import { HabitsCard } from "@/components/HabitsCard";
+import { PdfDownload } from "@/components/PdfDownload";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
@@ -14,6 +16,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   const peak = profile.status === "active" ? await currentPeakWeek(supabase, user.id, today) : null;
   const until = peak ? daysUntil(peak.week.show_date, today) : null;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
+  const { data: settings } = await supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle();
   return (
     <>
       <span className="eyebrow">Home</span>
@@ -33,6 +36,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           <span className="small">See today&apos;s plan from Adam →</span>
         </Link>
       ) : null}
+      <HabitsCard habits={settings?.habits} />
       {profile.status === "pending" ? (
         <div className="card">
           <h2>What happens next</h2>
@@ -46,9 +50,12 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           <p className="muted" style={{ margin: 0 }}>
             Your goal, show or goal date countdown, weight trend and today&apos;s plan will show here.
           </p>
-          <Link href="/app/progress" className="btn" style={{ alignSelf: "flex-start" }}>
-            Progress photos
-          </Link>
+          <div className="row">
+            <Link href="/app/progress" className="btn">
+              Progress photos
+            </Link>
+            <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="My plan as a PDF" left />
+          </div>
         </div>
       )}
       <div className="stack small" style={{ textAlign: "center", paddingTop: 8, gap: 6, alignItems: "center" }}>

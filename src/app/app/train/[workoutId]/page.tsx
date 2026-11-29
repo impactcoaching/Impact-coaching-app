@@ -5,6 +5,7 @@ import type { PlanExercise } from "@/lib/training";
 import { demoSource, type DemoFields } from "@/lib/demos";
 import { workoutxReady } from "@/lib/workoutx";
 import { Tracker, type TrackerExercise } from "./Tracker";
+import { PdfDownload } from "@/components/PdfDownload";
 
 export default async function WorkoutPage({ params }: { params: Promise<{ workoutId: string }> }) {
   const { workoutId } = await params;
@@ -41,5 +42,12 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
     return { ...(p as unknown as PlanExercise), id: p.id as string, name: ex.name, has_demo: demoSource(ex, workoutxReady()) !== "none", cues: ex.cues, last: lastSets[ex.name] ?? {} };
   });
 
-  return <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} />;
+  return (
+    <>
+      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} />
+      <div className="row" style={{ justifyContent: "center", paddingTop: 4 }}>
+        <PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Print this workout" up />
+      </div>
+    </>
+  );
 }
