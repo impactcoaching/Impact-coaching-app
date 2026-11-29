@@ -51,6 +51,7 @@ export type PdfData = {
   week?: PdfWeekDay[];
   weekNote?: string | null;
   habits?: string[];
+  supplements?: { name: string; detail: string; notes?: string }[];
   checkinDay?: string | null;
 };
 
@@ -458,6 +459,23 @@ function WeekPage({ st, d }: { st: S; d: PdfData }) {
             <View key={i} style={s.habit}>
               <View style={s.habitBox} />
               <Text style={s.habitText}>{h}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {d.supplements?.length ? (
+        <View style={s.section} wrap={false}>
+          <View style={s.sectionHead}>
+            <Text style={s.h2}>Supplements</Text>
+          </View>
+          {d.supplements.map((x, i) => (
+            <View key={i} style={s.habit}>
+              <View style={s.habitBox} />
+              <Text style={s.habitText}>
+                <Text style={{ fontWeight: 700 }}>{x.name}</Text>
+                {x.detail ? `  ${x.detail}` : ""}
+                {x.notes ? `. ${x.notes}` : ""}
+              </Text>
             </View>
           ))}
         </View>

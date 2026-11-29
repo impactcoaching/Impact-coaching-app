@@ -1,3 +1,4 @@
+import { readSupplements } from "@/lib/supplements";
 import type { requireProfile, Profile } from "@/lib/auth";
 import { addDays, isoWeekday, pickDayType, sum, todayIn, type DayType } from "@/lib/nutrition";
 import { dateIn, workoutDays } from "@/lib/training";
@@ -116,5 +117,6 @@ export async function loadHome(supabase: Supa, profile: Profile) {
     checkin: { ...checkin, day: checkinDay, inDays },
     week: weekDays,
     habits: { all: habits, pinned: habits.filter((h) => h.pinned), values },
+    supplements: readSupplements(settings),
   };
 }
