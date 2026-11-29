@@ -151,6 +151,13 @@ export function Diary({
     const base = t!.meals[mi].items[ii];
     return swaps[`${mi}:${ii}`] ?? base;
   };
+  /** The meal that fits the time of day on their phone, for the quick Log food button. */
+  const mealNow = () => {
+    if (!sections.length) return DEFAULT_MEALS[0];
+    if (date !== today || sections !== DEFAULT_MEALS) return sections[0];
+    const h = new Date().getHours();
+    return h < 11 ? "Breakfast" : h < 15 ? "Lunch" : h < 21 ? "Dinner" : "Snacks";
+  };
   const loggedMeal = (name: string) => logs.some((l) => l.meal === name);
 
   return (
@@ -207,6 +214,9 @@ export function Diary({
           <span className="small">
             <b>{loggedDays.length} of the last 7 days</b> logged{loggedDays.length >= 7 ? ". Brilliant, that's a full week." : "."}
           </span>
+          <button className="btn primary block" onClick={() => setPicker({ meal: mealNow() })}>
+            + Log food
+          </button>
         </div>
       ) : planNotes ? (
         <p className="alert">{planNotes}</p>
@@ -468,7 +478,7 @@ export function Diary({
                   </div>
                 ),
               )}
-              <button className="link small" data-tour="add-food" style={{ alignSelf: "flex-start" }} onClick={() => setPicker({ meal })}>
+              <button className="mini pink" data-tour="add-food" style={{ alignSelf: "flex-start" }} onClick={() => setPicker({ meal })}>
                 + Add food
               </button>
             </div>
