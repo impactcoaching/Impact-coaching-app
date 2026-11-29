@@ -21,6 +21,8 @@ const TOURS: TourDef[] = [
     steps: [
       { title: "Quick look round?", body: "Five tabs along the bottom. Here's what each one does. It takes about 30 seconds." },
       { target: '.tabbar a[href="/app"]', title: "Home", body: "Your week at a glance: what's on today, your countdown and anything from me." },
+      { target: t("home-weigh"), title: "Weigh-in", body: "Pop your weight in each morning, after the loo and before food. The 7 day average is the number to watch, not the day to day." },
+      { target: ".home-pen", title: "Make it yours", body: "Choose which cards show on Home. Switch them on and off any time." },
       { target: '.tabbar a[href="/app/train"]', title: "Train", body: "Your programme. Log your sets as you go and send me clips to check your form." },
       { target: '.tabbar a[href="/app/food"]', title: "Nutrition", body: "Your targets and food diary, plus help when you're eating out." },
       { target: '.tabbar a[href="/app/checkin"]', title: "Check-in", body: "Your weekly check-in. Score your week, add photos, and I'll reply." },

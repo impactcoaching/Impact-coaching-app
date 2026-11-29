@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { requireClientView } from "@/lib/auth";
+import { loadHome } from "@/lib/home-server";
+import { HabitsToday } from "@/components/home/HabitsToday";
+
+export default async function HabitsPage() {
+  const { supabase, profile, readOnly } = await requireClientView();
+  const h = await loadHome(supabase, profile);
+  return (
+    <>
+      <Link href="/app" className="small">
+        ← Home
+      </Link>
+      <span className="eyebrow">Habits</span>
+      <h1>
+        Habits<span>from Adam</span>
+      </h1>
+      {h.habits.all.length ? (
+        <HabitsToday date={h.today} habits={h.habits.all} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} />
+      ) : (
+        <div className="card">
+          <p className="muted" style={{ margin: 0 }}>
+            Adam hasn&apos;t set any habits for you yet.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
