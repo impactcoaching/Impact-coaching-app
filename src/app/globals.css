@@ -692,3 +692,8 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .habit-grid td.miss { color: var(--warn); }
 .coach-weights { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
 .coach-weights span { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+
+/* Days logged this week, before a nutrition plan */
+.logdots { display: flex; gap: 6px; }
+.logdots span { flex: 1; text-align: center; padding: 6px 0; border-radius: 10px; border: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--muted); }
+.logdots span.on { border-color: rgba(255, 46, 136, 0.6); background: var(--pink-soft); color: var(--pink-hi); }

@@ -133,7 +133,7 @@ export function FoodCard({
   } else {
     body = (
       <p className="muted small" style={{ margin: 0 }}>
-        {waiting ? "Adam is putting your nutrition plan together. Log your food in the meantime." : `${fmt(eaten.kcal)} kcal logged so far today.`}
+        {waiting ? `Log what you normally eat, so Adam can see where your calories are now. ${fmt(eaten.kcal)} kcal so far today.` : `${fmt(eaten.kcal)} kcal logged so far today.`}
       </p>
     );
   }
