@@ -54,7 +54,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
             <Link href="/app/progress" className="btn">
               Progress photos
             </Link>
-            <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="My plan as a PDF" left />
+            <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="My plan as a PDF" />
           </div>
         </div>
       )}
