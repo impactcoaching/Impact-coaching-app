@@ -37,6 +37,9 @@ export default async function ClientPeak() {
   if (!peak)
     return (
       <>
+        <Link href="/app" className="small">
+          ← Home
+        </Link>
         <span className="eyebrow">Peak week</span>
         <h1>
           Peak week<span>not set yet</span>
@@ -53,6 +56,9 @@ export default async function ClientPeak() {
   const until = daysUntil(week.show_date, today);
   return (
     <>
+      <Link href="/app" className="small">
+        ← Home
+      </Link>
       <span className="eyebrow">Peak week · show {shortDate(week.show_date)}</span>
       <h1>
         {until > 0 ? `${until} day${until === 1 ? "" : "s"}` : until === 0 ? "Show day" : "Well done"}
