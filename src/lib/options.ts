@@ -16,22 +16,41 @@ export const EQUIPMENT = {
   legext: "Leg extension",
   legcurl: "Leg curl",
   hipthrust: "Hip thrust machine",
-  abductor: "Hip abduction",
+  abductor: "Hip abductor and adductor",
+  glutekick: "Glute kickback machine",
+  calf: "Calf raise machine",
   chestpress: "Chest press",
   pecdeck: "Pec deck",
   shpress: "Shoulder press",
   pulldown: "Lat pulldown",
+  rowmachine: "Seated row machine",
+  assist: "Assisted pull-up machine",
   backext: "Back extension bench",
   cable: "Cable stack",
   bands: "Resistance bands",
   treadmill: "Treadmill",
   stairs: "Stair climber",
-  bike: "Bike",
+  bike: "Exercise bike",
   rower: "Rower",
+  crosstrainer: "Cross trainer",
 } as const;
 
 export type EquipmentKey = keyof typeof EQUIPMENT;
 export const ALL_EQUIPMENT = Object.keys(EQUIPMENT) as EquipmentKey[];
+
+/** The kit list in groups, so it's quick to tick on a phone. Every key appears once. */
+export const EQUIPMENT_GROUPS: { label: string; keys: EquipmentKey[] }[] = [
+  { label: "Free weights and benches", keys: ["db", "barbell", "kb", "rack", "bench", "adjbench", "bands"] },
+  { label: "Leg and glute machines", keys: ["legpress", "hacksquat", "pendulum", "smith", "legext", "legcurl", "hipthrust", "abductor", "glutekick", "calf", "backext"] },
+  { label: "Upper body machines", keys: ["chestpress", "pecdeck", "shpress", "pulldown", "rowmachine", "assist"] },
+  { label: "Cables and bars", keys: ["cable", "pullup", "dip"] },
+  { label: "Cardio", keys: ["treadmill", "stairs", "bike", "rower", "crosstrainer"] },
+];
+
+/** Kit an exercise needs that a gym doesn't have. An adjustable bench lies flat, so it covers a flat bench. */
+export function missingKit(needs: readonly string[], kit: readonly string[]): string[] {
+  return needs.filter((k) => !kit.includes(k) && !(k === "bench" && kit.includes("adjbench")));
+}
 
 export const GYM_PRESETS: Record<"big" | "small" | "home" | "none", { label: string; hint: string; kit: EquipmentKey[] }> = {
   big: { label: "Big commercial gym", hint: "Most machines, cables and free weights", kit: ALL_EQUIPMENT },

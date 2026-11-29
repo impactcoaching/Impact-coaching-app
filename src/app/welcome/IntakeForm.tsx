@@ -8,6 +8,7 @@ import {
   COUNTRIES,
   DIVISIONS,
   EQUIPMENT,
+  EQUIPMENT_GROUPS,
   EXPERIENCE,
   FEDERATIONS,
   GOALS,
@@ -272,20 +273,25 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
             <legend className="small" style={{ fontWeight: 600, marginBottom: 8 }}>
               Untick anything your gym doesn&apos;t have ({kit.length} ticked)
             </legend>
-            <div className="choices">
-              {(Object.keys(EQUIPMENT) as EquipmentKey[]).map((k) => (
-                <label key={k} className="check">
-                  <input
-                    type="checkbox"
-                    name="equipment"
-                    value={k}
-                    checked={kit.includes(k)}
-                    onChange={(e) => setKit((cur) => (e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))}
-                  />
-                  {EQUIPMENT[k]}
-                </label>
-              ))}
-            </div>
+            {EQUIPMENT_GROUPS.map((g) => (
+              <div key={g.label} className="kitgroup">
+                <p className="kitgroup-head">{g.label}</p>
+                <div className="choices">
+                  {g.keys.map((k) => (
+                    <label key={k} className="check">
+                      <input
+                        type="checkbox"
+                        name="equipment"
+                        value={k}
+                        checked={kit.includes(k)}
+                        onChange={(e) => setKit((cur) => (e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))}
+                      />
+                      {EQUIPMENT[k]}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
           </fieldset>
           <p className="muted small" style={{ margin: 0 }}>
             Got kit that isn&apos;t listed? You&apos;ll be able to add it with a photo once you&apos;re in the app.
