@@ -86,9 +86,9 @@ begin
   if training_why is null and not have_t and i.sex is not null then
     -- The areas they want to work on most get one extra set on each of their exercises (up to 5 sets).
     boost := array(select mus from unnest(coalesce(i.focus_areas, '{}')) area, unnest(case area
-        when 'glutes_legs' then array['Glutes', 'Quads', 'Hamstrings', 'Calves']
-        when 'back_shoulders' then array['Back', 'Shoulders']
-        when 'arms' then array['Arms'] when 'chest' then array['Chest'] when 'abs' then array['Core']
+        when 'shoulders' then array['Shoulders'] when 'chest' then array['Chest'] when 'back' then array['Back']
+        when 'arms' then array['Arms'] when 'abs' then array['Core'] when 'glutes' then array['Glutes']
+        when 'legs' then array['Quads', 'Hamstrings'] when 'calves' then array['Calves']
         else '{}'::text[] end) mus);
     days := least(6, greatest(3, coalesce(i.days_per_week, 3)));
     select coalesce(equipment, '{}') into kit from public.gyms where client_id = me order by is_main desc, created_at limit 1;

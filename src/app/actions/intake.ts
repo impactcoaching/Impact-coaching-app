@@ -68,9 +68,9 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   const d = parsed.data;
 
   const equipment = form.getAll("equipment").map(String).filter((k) => (ALL_EQUIPMENT as string[]).includes(k));
-  // Up to two areas for non-competitors; "all" means no preference, so it's saved as none.
+  // Up to two areas for non-competitors, from the body figure.
   const areaKeys = FOCUS_AREAS.map((a) => a.value as string);
-  const focusAreas = [...new Set(form.getAll("focus_areas").map(String))].filter((k) => areaKeys.includes(k) && k !== "all").slice(0, MAX_FOCUS_AREAS);
+  const focusAreas = [...new Set(form.getAll("focus_areas").map(String))].filter((k) => areaKeys.includes(k)).slice(0, MAX_FOCUS_AREAS);
   const screening: Record<string, boolean> = {};
   for (const s of SCREENING) {
     const v = form.get(`screen_${s.key}`);

@@ -73,14 +73,17 @@ export const GOALS = [
   { value: "health", label: "Get fitter and healthier", hint: "", retired: true },
 ] as const;
 
-/** Optional areas a non-competitor wants to work on most (up to two). Their exercises get one extra set; Arms also adds the Arm blaster. */
+/** Optional areas a non-competitor wants to improve most (up to two), picked on the body figure at sign-up.
+ *  Their exercises get one extra set; Arms also adds the Arm blaster. Muscle mapping lives in 0027_focus_areas.sql. */
 export const FOCUS_AREAS = [
-  { value: "glutes_legs", label: "Glutes and legs" },
-  { value: "back_shoulders", label: "Back and shoulders" },
-  { value: "arms", label: "Arms" },
+  { value: "shoulders", label: "Shoulders" },
   { value: "chest", label: "Chest" },
+  { value: "back", label: "Back" },
+  { value: "arms", label: "Arms" },
   { value: "abs", label: "Abs" },
-  { value: "all", label: "All over, no preference" },
+  { value: "glutes", label: "Glutes" },
+  { value: "legs", label: "Thighs" },
+  { value: "calves", label: "Calves" },
 ] as const;
 export const MAX_FOCUS_AREAS = 2;
 

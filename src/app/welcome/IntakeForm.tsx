@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { saveIntake } from "@/app/actions/intake";
+import { BodyPicker } from "./BodyPicker";
 import {
   CLASS_FOCUS,
   COUNTRIES,
@@ -11,7 +12,6 @@ import {
   EQUIPMENT_GROUPS,
   EXPERIENCE,
   FEDERATIONS,
-  FOCUS_AREAS,
   GOALS,
   GYM_PRESETS,
   MAX_FOCUS_AREAS,
@@ -35,9 +35,7 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
   const [sex, setSex] = useState("");
   const [division, setDivision] = useState("");
   const [areas, setAreas] = useState<string[]>([]);
-  // "All over" means no preference, so it can't sit alongside a pick.
-  const toggleArea = (v: string) =>
-    setAreas((cur) => (cur.includes(v) ? cur.filter((a) => a !== v) : v === "all" ? ["all"] : [...cur.filter((a) => a !== "all"), v].slice(0, MAX_FOCUS_AREAS)));
+  const toggleArea = (v: string) => setAreas((cur) => (cur.includes(v) ? cur.filter((a) => a !== v) : cur.length >= MAX_FOCUS_AREAS ? cur : [...cur, v]));
   const formRef = useRef<HTMLFormElement>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -150,23 +148,12 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
           {goal && goal !== "competition" && competes !== "yes" ? (
             <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
               <legend className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
-                Any areas to work on most? <span className="hint">(optional)</span>
+                Where do you want to improve most? <span className="hint">(optional)</span>
               </legend>
               <p className="muted small" style={{ margin: 0 }}>
-                Pick up to two and your programme gives them a bit more work.
+                Tap up to two areas and your programme gives them more work.
               </p>
-              <div className="choices" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                {FOCUS_AREAS.map((a) => {
-                  const on = areas.includes(a.value);
-                  const full = !on && a.value !== "all" && areas.filter((x) => x !== "all").length >= MAX_FOCUS_AREAS;
-                  return (
-                    <label key={a.value} className="choice" style={full ? { opacity: 0.45 } : undefined}>
-                      <input type="checkbox" name="focus_areas" value={a.value} checked={on} disabled={full} onChange={() => toggleArea(a.value)} />
-                      {a.label}
-                    </label>
-                  );
-                })}
-              </div>
+              <BodyPicker sex={sex} picked={areas} onToggle={toggleArea} />
             </fieldset>
           ) : null}
           <label className="field">
