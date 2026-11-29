@@ -6,6 +6,8 @@ import { aiEnabled } from "@/lib/ai";
 import { peakDate, peakLabel } from "@/lib/peak";
 import { addDays, isDate, menuWeekFor, menuWeeks, pickDayType, showsKj, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { Diary, type LogRow } from "./Diary";
+import { SupplementsList } from "@/components/SupplementsList";
+import { readSupplements } from "@/lib/supplements";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -25,7 +27,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const date = isDate(sp.d) ? sp.d : today;
   const kj = showsKj(profile.country);
 
-  const [{ data: plan }, { data: foods }, { data: logs }, { data: day }, { data: recentLogs }, { data: outs }, { data: intake }] = await Promise.all([
+  const [{ data: plan }, { data: foods }, { data: logs }, { data: day }, { data: recentLogs }, { data: outs }, { data: intake }, { data: settings }] = await Promise.all([
     supabase.from("nutrition_plans").select("id, style, notes, created_at").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${user.id}`).order("name"),
     supabase.from("food_logs").select("*").eq("client_id", user.id).eq("log_date", date).order("created_at"),
@@ -33,6 +35,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("food_logs").select("food_id").eq("client_id", user.id).not("food_id", "is", null).order("created_at", { ascending: false }).limit(60),
     supabase.from("eating_out").select("id, note, coach_reply, replied_at, created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(3),
     supabase.from("client_intake").select("*").eq("client_id", user.id).maybeSingle(),
+    supabase.from("client_settings").select("supplements").eq("client_id", user.id).maybeSingle(),
   ]);
   // Before there's a plan, show how many of the last 7 days they've logged.
   const { data: weekLogs } = plan
@@ -111,6 +114,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}
     />
+      {profile.status !== "trial" ? <SupplementsList items={readSupplements(settings)} /> : null}
     </>
   );
 }

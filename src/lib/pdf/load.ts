@@ -1,5 +1,6 @@
 // Gathers a client's plan from the database and shapes it for the PDF layout in PlanPdf.tsx.
 // Row level security still applies: a client only ever reads their own live plan.
+import { readSupplements, supplementDetail } from "@/lib/supplements";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientNote } from "@/lib/notes";
 import { effortText, groupName, intensifierText, repsText, setLabels, workoutDays, daysText, type Intensifier, type PlanExercise } from "@/lib/training";
@@ -209,7 +210,8 @@ export async function loadPdfData(supabase: SupabaseClient, req: PdfRequest): Pr
     supabase.from("client_settings").select("*").eq("client_id", req.clientId).maybeSingle(),
   ]);
   const habits: string[] = Array.isArray(settings?.habits) ? settings.habits : [];
-  if (!p && !nut && !car && !habits.length) return null;
+  const supplements = readSupplements(settings).map((x) => ({ name: x.name, detail: supplementDetail(x), notes: x.notes }));
+  if (!p && !nut && !car && !habits.length && !supplements.length) return null;
   const week = DAY_NAMES.map((day, i) => {
     const d = i + 1;
     const training = (p?.rows ?? []).filter((w) => workoutDays(w).includes(d)).map((w) => w.name);
@@ -226,6 +228,7 @@ export async function loadPdfData(supabase: SupabaseClient, req: PdfRequest): Pr
     week,
     weekNote: p && !anyTrainingDays ? "Your sessions don't have set days, so fit them in on whichever days suit you." : null,
     habits,
+    supplements,
     checkinDay: settings?.checkin_day ? FULL_DAYS[settings.checkin_day - 1] : null,
   };
 }

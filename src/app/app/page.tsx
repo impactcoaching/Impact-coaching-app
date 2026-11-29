@@ -12,6 +12,8 @@ import { showsKj } from "@/lib/nutrition";
 import { WeighInCard } from "@/components/home/WeighInCard";
 import { WaterCard } from "@/components/home/WaterCard";
 import { HabitsToday } from "@/components/home/HabitsToday";
+import { SupplementsToday } from "@/components/home/SupplementsToday";
+import { dosesPerDay } from "@/lib/supplements";
 import { StepsTile } from "@/components/home/StepsTile";
 import { EditHome } from "@/components/home/EditHome";
 import { CheckinTile, CountdownCard, FoodCard, WeekCard, WorkoutCard } from "@/components/home/Cards";
@@ -62,6 +64,13 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   const showPrep = !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
   const holidayFood = away ? holiday!.food : "track";
   const holidayRest = away && holiday!.train === "rest";
+  // Supplements to tick today. Training/rest day ones only show on those days, when the programme has set days.
+  const trainingToday = !holidayRest && (!!h.workout.today || h.workout.done);
+  const restToday = holidayRest || h.workout.restDay;
+  const known = trainingToday || restToday;
+  const suppsToday = h.supplements.filter(
+    (s) => dosesPerDay(s) > 0 && (!known || (s.often !== "training" || trainingToday) && (s.often !== "rest" || restToday)),
+  );
 
   // Countdown to the show or goal date they gave at sign-up (the peak week card takes over in the last weeks).
   const goalDays = h.intake?.goal_date ? daysUntil(h.intake.goal_date, today) : null;
@@ -147,6 +156,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       ) : null}
       {on("water") ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
       {on("habits") ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
+      {on("supps") ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
       {on("week") ? <WeekCard days={h.week} todayIndex={h.todayIndex} /> : null}
 
       <EditHome choices={h.choices} variant="wide" readOnly={readOnly} />

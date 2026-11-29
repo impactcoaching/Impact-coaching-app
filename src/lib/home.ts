@@ -9,6 +9,7 @@ export const HOME_CARDS = [
   { id: "tiles", name: "Steps and check-in", hint: "Steps so far and when your check-in is due", on: true },
   { id: "water", name: "Water", hint: "How much you've drunk today", on: true },
   { id: "habits", name: "Habits", hint: "Tick off the habits Adam pinned", on: true },
+  { id: "supps", name: "Supplements", hint: "Tick off the supplements Adam set", on: true },
   { id: "week", name: "This week", hint: "Your week at a glance", on: false },
 ] as const;
 export type HomeCardId = (typeof HOME_CARDS)[number]["id"];
