@@ -117,7 +117,7 @@ export function suggestModule(goal: string | null, competes: boolean, division: 
     return ["Men's physique", "Classic physique", "Bodybuilding"].includes(division ?? "") ? "prep_male" : "prep_female";
   }
   if (goal === "fat_loss") return "fat_loss";
-  if (goal === "muscle" || goal === "performance") return "off_season";
+  if (goal === "muscle" || goal === "performance" || goal === "tone") return "off_season";
   return "general";
 }
 

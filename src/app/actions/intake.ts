@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
-import { ALL_EQUIPMENT, CLASS_FOCUS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
+import { ALL_EQUIPMENT, CLASS_FOCUS, FOCUS_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
 
 export type IntakeState = { error?: string } | undefined;
 
@@ -31,7 +31,7 @@ const schema = z.object({
   sex: z.enum(["female", "male"], { message: "Please choose female or male" }),
   country: z.string().min(2).max(10),
   time_zone: z.string().max(60).optional(),
-  goal: z.enum(["fat_loss", "muscle", "competition", "health", "performance"], { message: "Pick a goal" }),
+  goal: z.enum(["fat_loss", "tone", "muscle", "competition", "health", "performance"], { message: "Pick a goal" }),
   goal_detail: optText(),
   goal_date: optDate,
   competes: z.enum(["yes", "no"]).default("no"),
@@ -68,6 +68,9 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   const d = parsed.data;
 
   const equipment = form.getAll("equipment").map(String).filter((k) => (ALL_EQUIPMENT as string[]).includes(k));
+  // Up to two areas for non-competitors; "all" means no preference, so it's saved as none.
+  const areaKeys = FOCUS_AREAS.map((a) => a.value as string);
+  const focusAreas = [...new Set(form.getAll("focus_areas").map(String))].filter((k) => areaKeys.includes(k) && k !== "all").slice(0, MAX_FOCUS_AREAS);
   const screening: Record<string, boolean> = {};
   for (const s of SCREENING) {
     const v = form.get(`screen_${s.key}`);
@@ -88,6 +91,7 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     federation: d.competes === "yes" ? (d.federation ?? null) : null,
     division: d.competes === "yes" ? (d.division ?? null) : null,
     focus: d.competes === "yes" && (CLASS_FOCUS[programmeClass(d.division, d.sex) ?? ""] ?? []).includes(d.focus ?? "") ? d.focus : null,
+    focus_areas: d.competes === "yes" ? [] : focusAreas,
     height_cm: d.height_cm ?? null,
     start_weight_kg: d.start_weight_kg ?? null,
     days_per_week: d.days_per_week ?? null,
@@ -102,10 +106,11 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     screening_details: d.screening_details ?? null,
   };
   let { error: intakeError } = await supabase.from("client_intake").upsert(intake);
-  // Before 0020_trial_auto_assign.sql there's no focus column: save the rest without it.
+  // Before 0020/0026 (focus) or 0027 (focus_areas) there's no column for them: save the rest without.
   if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") {
-    const { focus: _f, ...rest } = intake;
+    const { focus: _f, focus_areas: _a, ...rest } = intake;
     void _f;
+    void _a;
     ({ error: intakeError } = await supabase.from("client_intake").upsert(rest));
   }
   if (intakeError) return { error: "Something went wrong saving your answers. Please try again." };

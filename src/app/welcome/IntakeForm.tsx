@@ -11,8 +11,10 @@ import {
   EQUIPMENT_GROUPS,
   EXPERIENCE,
   FEDERATIONS,
+  FOCUS_AREAS,
   GOALS,
   GYM_PRESETS,
+  MAX_FOCUS_AREAS,
   NUTRITION_STYLES,
   SCREENING,
   programmeClass,
@@ -32,6 +34,10 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
   const [tz, setTz] = useState("");
   const [sex, setSex] = useState("");
   const [division, setDivision] = useState("");
+  const [areas, setAreas] = useState<string[]>([]);
+  // "All over" means no preference, so it can't sit alongside a pick.
+  const toggleArea = (v: string) =>
+    setAreas((cur) => (cur.includes(v) ? cur.filter((a) => a !== v) : v === "all" ? ["all"] : [...cur.filter((a) => a !== "all"), v].slice(0, MAX_FOCUS_AREAS)));
   const formRef = useRef<HTMLFormElement>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -128,15 +134,41 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
 
         {/* 2. Goal */}
         <section className="card" data-step="1" hidden={step !== 1}>
-          <h2>What&apos;s the goal?</h2>
-          <div className="choices" role="radiogroup" aria-label="Goal">
-            {GOALS.map((g) => (
+          <h2>What&apos;s the main goal?</h2>
+          <p className="muted small" style={{ margin: 0 }}>
+            Pick the one that matters most right now. You can say more below.
+          </p>
+          <div className="choices" role="radiogroup" aria-label="Goal" style={{ gridTemplateColumns: "1fr" }}>
+            {GOALS.filter((g) => !("retired" in g)).map((g) => (
               <label key={g.value} className="choice">
                 <input type="radio" name="goal" value={g.value} required onChange={() => { setGoal(g.value); if (g.value === "competition") setCompetes("yes"); }} />
                 {g.label}
+                <small>{g.hint}</small>
               </label>
             ))}
           </div>
+          {goal && goal !== "competition" && competes !== "yes" ? (
+            <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+              <legend className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
+                Any areas to work on most? <span className="hint">(optional)</span>
+              </legend>
+              <p className="muted small" style={{ margin: 0 }}>
+                Pick up to two and your programme gives them a bit more work.
+              </p>
+              <div className="choices" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                {FOCUS_AREAS.map((a) => {
+                  const on = areas.includes(a.value);
+                  const full = !on && a.value !== "all" && areas.filter((x) => x !== "all").length >= MAX_FOCUS_AREAS;
+                  return (
+                    <label key={a.value} className="choice" style={full ? { opacity: 0.45 } : undefined}>
+                      <input type="checkbox" name="focus_areas" value={a.value} checked={on} disabled={full} onChange={() => toggleArea(a.value)} />
+                      {a.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
           <label className="field">
             <span>Tell Adam a bit more <span className="hint">(optional)</span></span>
             <textarea className="ctl" name="goal_detail" placeholder="For example: drop 8 kg for my sister's wedding, or my first bikini show next spring" />

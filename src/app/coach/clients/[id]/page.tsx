@@ -6,7 +6,7 @@ import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
 import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
-import { COUNTRIES, EQUIPMENT, EXPERIENCE, GOALS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
+import { COUNTRIES, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
 const label = <T extends { value: string; label: string }>(list: readonly T[], v: string | null) => list.find((x) => x.value === v)?.label ?? v ?? "–";
 const fmtDate = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "–");
@@ -112,6 +112,17 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <dl className="facts">
                 <dt>Goal</dt>
                 <dd>{label(GOALS, intake.goal)}</dd>
+                {intake.focus_areas?.length ? (
+                  <>
+                    <dt>Areas to work on</dt>
+                    <dd>{(intake.focus_areas as string[]).map((v) => label(FOCUS_AREAS, v)).join(", ")}</dd>
+                  </>
+                ) : intake.focus ? (
+                  <>
+                    <dt>Area to bring up</dt>
+                    <dd>{intake.focus}</dd>
+                  </>
+                ) : null}
                 <dt>In their words</dt>
                 <dd>{intake.goal_detail ?? "–"}</dd>
                 <dt>Working towards</dt>
