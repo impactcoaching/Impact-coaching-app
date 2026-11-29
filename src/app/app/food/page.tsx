@@ -32,7 +32,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("nutrition_days").select("*").eq("client_id", user.id).eq("log_date", date).maybeSingle(),
     supabase.from("food_logs").select("food_id").eq("client_id", user.id).not("food_id", "is", null).order("created_at", { ascending: false }).limit(60),
     supabase.from("eating_out").select("id, note, coach_reply, replied_at, created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(3),
-    supabase.from("client_intake").select("dietary_needs").eq("client_id", user.id).maybeSingle(),
+    supabase.from("client_intake").select("*").eq("client_id", user.id).maybeSingle(),
   ]);
 
   const { data: dayRows } = plan
@@ -102,6 +102,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       aiOn={aiEnabled() && profile.status !== "trial"}
       trial={profile.status === "trial"}
       dietaryNeeds={(intake?.dietary_needs as string | null | undefined) ?? null}
+      eats={(intake?.eats as string | null | undefined) ?? null}
+      allergies={(intake?.allergies as string[] | null | undefined) ?? []}
     />
     </>
   );

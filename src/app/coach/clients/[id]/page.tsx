@@ -6,7 +6,7 @@ import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
 import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
-import { COUNTRIES, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
+import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
 const label = <T extends { value: string; label: string }>(list: readonly T[], v: string | null) => list.find((x) => x.value === v)?.label ?? v ?? "–";
 const fmtDate = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "–");
@@ -149,7 +149,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <dl className="facts">
                 <dt>Prefers</dt>
                 <dd>{label(NUTRITION_STYLES, intake.nutrition_style)}</dd>
-                <dt>Needs and dislikes</dt>
+                <dt>Eats</dt>
+                <dd>{EATS.find((e) => e.value === intake.eats)?.label ?? "Not said"}</dd>
+                <dt>Allergies</dt>
+                <dd>{(intake.allergies as string[] | null)?.length ? (intake.allergies as string[]).map((a) => ALLERGIES.find((x) => x.value === a)?.label ?? a).join(", ") : "None ticked"}</dd>
+                <dt>Anything else</dt>
                 <dd>{intake.dietary_needs ?? "None mentioned"}</dd>
                 <dt>Cycle tracking</dt>
                 <dd>{intake.cycle_tracking ? "On" : "Off"}</dd>

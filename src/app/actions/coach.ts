@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCoach } from "@/lib/auth";
+import { ALLERGIES } from "@/lib/options";
 
 const schema = z.object({
   id: z.string().uuid(),
@@ -85,4 +86,29 @@ export async function givePlansNow(_prev: GivePlansResult, form: FormData): Prom
   const given = [r.training, r.nutrition].filter(Boolean).join(" and ");
   if (!given) return { error: r.nutrition_why === "no_stats" ? "No nutrition plan: they left their height or weight blank. Add it on their profile, then try again." : "Nothing new to give: they already have what's available." };
   return { done: `Given: ${given}.` };
+}
+
+const dietSchema = z.object({
+  id: z.string().uuid(),
+  eats: z.enum(["everything", "pescatarian", "vegetarian", "vegan"]),
+  dietary_needs: z.string().trim().max(2000),
+});
+
+/** Adam sets or corrects a client's dietary requirements (how they eat, allergies, anything else). */
+export async function saveDietaryRequirements(_prev: StatusResult, form: FormData): Promise<StatusResult> {
+  const { supabase } = await requireCoach();
+  const parsed = dietSchema.safeParse({ id: form.get("id"), eats: form.get("eats"), dietary_needs: form.get("dietary_needs") ?? "" });
+  if (!parsed.success) return { error: "Something went wrong. Please refresh and try again." };
+  const keys = ALLERGIES.map((a) => a.value as string);
+  const allergies = [...new Set(form.getAll("allergies").map(String))].filter((k) => keys.includes(k));
+  const { id, eats, dietary_needs } = parsed.data;
+  const { data, error } = await supabase
+    .from("client_intake")
+    .update({ eats, allergies, dietary_needs: dietary_needs || null })
+    .eq("client_id", id)
+    .select("client_id");
+  if (error) return { error: error.code === "42703" || error.code === "PGRST204" ? "Run SQL 0030 first, then try again." : `Couldn't save: ${error.message}` };
+  if (!data?.length) return { error: "This client hasn't finished signing up yet." };
+  revalidatePath(`/coach/clients/${id}`, "layout");
+  return {};
 }

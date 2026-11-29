@@ -42,7 +42,7 @@ export function FoodPicker({
   /** Work out a starting amount for the chosen food (used for swaps). */
   startGrams?: (f: Food) => number;
   /** When swapping a plan food: suggest good alternatives for it. */
-  swapFrom?: { food: Food; grams: number; diet: Diet };
+  swapFrom?: { food: Food; grams: number; diet: Diet; allergies?: string[] };
   onPick: (food: Food, grams: number) => Promise<{ error?: string } | void> | void;
   onClose: () => void;
   onSaved?: (food: Food) => void;
@@ -59,7 +59,7 @@ export function FoodPicker({
   const [match, setMatch] = useState<"macro" | "kcal">("macro");
 
   const ideas = useMemo(
-    () => (swapFrom ? suggestSwaps(swapFrom.food, swapFrom.grams, foods, { diet: swapFrom.diet, country, match }) : []),
+    () => (swapFrom ? suggestSwaps(swapFrom.food, swapFrom.grams, foods, { diet: swapFrom.diet, country, match, allergies: swapFrom.allergies }) : []),
     [swapFrom, foods, country, match],
   );
 
@@ -266,7 +266,7 @@ export function FoodPicker({
                       ))}
                     </div>
                     <span className="muted small">
-                      Picked from foods that suit your plan. Grams are worked out so your {match === "macro" ? swapMacroWord(swapFrom.food) : "calories"} stay the same. Raw
+                      Picked from foods that suit your plan and dietary requirements. Grams are worked out so your {match === "macro" ? swapMacroWord(swapFrom.food) : "calories"} stay the same. Raw
                       weight unless it says cooked.
                     </span>
                   </>

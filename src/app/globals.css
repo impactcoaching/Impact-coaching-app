@@ -87,6 +87,7 @@ input[type="date"].ctl::-webkit-date-and-time-value { text-align: left; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.choices.tight { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 .choice { position: relative; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3);
   border-radius: 12px; padding: 11px 12px; font-weight: 600; cursor: pointer; }
 .choice small { font-weight: 400; color: var(--muted); font-size: 12px; }

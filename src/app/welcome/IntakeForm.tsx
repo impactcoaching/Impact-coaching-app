@@ -5,7 +5,9 @@ import Link from "next/link";
 import { saveIntake } from "@/app/actions/intake";
 import { BodyPicker } from "./BodyPicker";
 import {
+  ALLERGIES,
   CLASS_FOCUS,
+  EATS,
   COUNTRIES,
   DIVISIONS,
   EQUIPMENT,
@@ -35,6 +37,7 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
   const [sex, setSex] = useState("");
   const [division, setDivision] = useState("");
   const [areas, setAreas] = useState<string[]>([]);
+  const [allergies, setAllergies] = useState<string[]>([]);
   const toggleArea = (v: string) => setAreas((cur) => (cur.includes(v) ? cur.filter((a) => a !== v) : cur.length >= MAX_FOCUS_AREAS ? cur : [...cur, v]));
   const formRef = useRef<HTMLFormElement>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -333,9 +336,53 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
               ))}
             </div>
           </fieldset>
+          <h3 style={{ marginTop: 6 }}>Dietary requirements</h3>
+          <p className="muted small" style={{ margin: 0 }}>
+            So your plan and food swaps only ever show things you can eat.
+          </p>
+          <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="small" style={{ fontWeight: 600, marginBottom: 8 }}>
+              How do you eat?
+            </legend>
+            <div className="choices">
+              {EATS.map((e) => (
+                <label key={e.value} className="choice">
+                  <input type="radio" name="eats" value={e.value} required defaultChecked={e.value === "everything"} />
+                  {e.label}
+                  <small>{e.sub}</small>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="small" style={{ fontWeight: 600, marginBottom: 8 }}>
+              Allergies or intolerances <span className="muted" style={{ fontWeight: 400 }}>(tap any that apply)</span>
+            </legend>
+            <div className="choices tight">
+              {ALLERGIES.map((a) => (
+                <label key={a.value} className="choice">
+                  <input
+                    type="checkbox"
+                    name="allergies"
+                    value={a.value}
+                    checked={allergies.includes(a.value)}
+                    onChange={(ev) => setAllergies((cur) => (ev.target.checked ? [...cur, a.value] : cur.filter((x) => x !== a.value)))}
+                  />
+                  {a.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {allergies.length > 0 ? (
+            <p className="alert small" style={{ margin: 0 }}>
+              Thanks. Adam will check your food plan himself before it goes live, so it&apos;s safe for you.
+            </p>
+          ) : null}
           <label className="field">
-            <span>Allergies, intolerances, or foods you don&apos;t eat <span className="hint">(optional)</span></span>
-            <textarea className="ctl" name="dietary_needs" placeholder="For example: vegetarian, no dairy, hate mushrooms" />
+            <span>
+              Anything else? <span className="hint">(optional)</span>
+            </span>
+            <textarea className="ctl" name="dietary_needs" placeholder="For example: no pork, hate mushrooms, low FODMAP" />
           </label>
           {sex === "female" ? (
           <label className="check">
