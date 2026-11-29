@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { saveWorkout } from "@/app/actions/training";
-import { EQUIPMENT, type EquipmentKey } from "@/lib/options";
+import { EQUIPMENT, missingKit, type EquipmentKey } from "@/lib/options";
 import {
   INTENSIFIERS,
   blankPlanExercise,
@@ -70,7 +70,7 @@ export function Builder({
 
   const byId = useMemo(() => new Map(library.map((x) => [x.id, x])), [library]);
   const labels = setLabels(list);
-  const missing = (ex: Exercise | undefined) => (ex && gymKit ? ex.equipment.filter((k) => !gymKit.includes(k)) : []);
+  const missing = (ex: Exercise | undefined) => (ex && gymKit ? missingKit(ex.equipment, gymKit) : []);
 
   function update(i: number, patch: Partial<PlanExercise>) {
     setList((cur) => cur.map((e, j) => (j === i ? { ...e, ...patch } : e)));

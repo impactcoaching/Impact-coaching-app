@@ -7,7 +7,7 @@ import { z } from "zod";
 import { z as z4 } from "zod/v4";
 import { requireCoach, requireProfile } from "@/lib/auth";
 import { aiEnabled, draftWithAi } from "@/lib/ai";
-import { COUNTRIES } from "@/lib/options";
+import { COUNTRIES, missingKit } from "@/lib/options";
 
 const countryName = (c: string | null | undefined) => (c && c !== "other" ? (COUNTRIES.find((x) => x.value === c)?.label ?? null) : null);
 
@@ -89,7 +89,7 @@ export async function draftProgramme(_prev: AiFormResult, form: FormData): Promi
     supabase.from("exercises").select("id, name, muscle, equipment").order("muscle").order("name"),
   ]);
   const kit = gym?.equipment as string[] | null | undefined;
-  const usable = (library ?? []).filter((e) => !kit || (e.equipment as string[]).every((k) => kit.includes(k)));
+  const usable = (library ?? []).filter((e) => !kit || missingKit(e.equipment as string[], kit).length === 0);
   if (!usable.length) return { error: "No exercises in the library match this client's gym kit." };
   const ids = new Set(usable.map((e) => e.id as string));
 
