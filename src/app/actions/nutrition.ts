@@ -91,7 +91,7 @@ const planInput = z.object({
   planId: uuid,
   style: z.enum(["macros", "plan", "portions"]),
   notes: z.string().max(2000).nullable(),
-  dayTypes: z.array(dayTypeInput).min(1).max(7),
+  dayTypes: z.array(dayTypeInput).min(1).max(12),
 });
 
 export async function saveNutritionPlan(input: z.input<typeof planInput>): Promise<{ error?: string }> {
@@ -113,8 +113,9 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
   if (gone.length) await supabase.from("day_types").delete().in("id", gone);
 
   for (const [position, d] of dayTypes.entries()) {
-    const { meals, id, ...fields } = d;
-    const row = { ...fields, position, plan_id: planId, client_id: clientId };
+    const { meals, id, week, ...fields } = d;
+    // Only send the menu week when there is one, so plans save before SQL 0029 has been run.
+    const row = { ...fields, ...(week ? { week } : {}), position, plan_id: planId, client_id: clientId };
     let dayId = id;
     if (dayId && (existing ?? []).some((e) => e.id === dayId)) {
       const { error } = await supabase.from("day_types").update(row).eq("id", dayId);

@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientNote } from "@/lib/notes";
 import { effortText, groupName, intensifierText, repsText, setLabels, workoutDays, daysText, type Intensifier, type PlanExercise } from "@/lib/training";
-import { forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
+import { dayTypeLabel, forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
 import { intensityText, sessionMinutes, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import type { PdfCardio, PdfData, PdfDayType, PdfNutrition, PdfProgramme, PdfTheme, PdfWorkout } from "./PlanPdf";
 
@@ -82,6 +82,7 @@ async function loadProgramme(supabase: SupabaseClient, prog: { id: string; name:
 type DayRow = {
   name: string;
   weekdays: number[];
+  week?: number | null;
   kcal: number | null;
   protein_g: number | null;
   carbs_g: number | null;
@@ -122,7 +123,7 @@ async function loadNutrition(supabase: SupabaseClient, clientId: string, asCoach
     if (d.sodium_mg) targets.push({ label: "Sodium", value: `${n(d.sodium_mg)} mg` });
     const portions = PORTIONS.filter((p) => d[p.key]).map((p) => ({ label: `${p.label} of ${p.what}`, value: String(Number(d[p.key])) }));
     return {
-      name: d.name,
+      name: dayTypeLabel(d),
       days: d.weekdays?.length ? daysText(d.weekdays) : "Any day",
       targets: targets.slice(0, 6),
       portions,

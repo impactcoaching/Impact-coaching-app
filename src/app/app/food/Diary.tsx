@@ -13,6 +13,8 @@ import {
   PORTIONS,
   addDays,
   dayLabel,
+  dayTypeLabel,
+  dayTypesForWeek,
   energyText,
   forGrams,
   planDiet,
@@ -64,6 +66,7 @@ export function Diary({
   planNotes,
   dayTypes,
   current,
+  menu = null,
   logs,
   water: initialWater,
   portions: initialPortions,
@@ -83,6 +86,8 @@ export function Diary({
   planNotes: string | null;
   dayTypes: DayType[];
   current: DayType | null;
+  /** This week's menu in a plan that rotates weekly. */
+  menu?: { week: number; of: number } | null;
   logs: LogRow[];
   water: number;
   portions: Record<string, number>;
@@ -185,15 +190,44 @@ export function Diary({
       ) : null}
 
       <div className="card" data-tour="targets">
+        {menu ? (
+          <span className="muted small">
+            <b style={{ color: "var(--pink-hi)" }}>
+              Week {menu.week} menu
+            </b>{" "}
+            of {menu.of}. Your meals change each Monday, with the same targets. Fancy another week's menu today? Pick it below.
+          </span>
+        ) : null}
         {dayTypes.length > 1 ? (
           <label className="field">
             <span>Today is a</span>
             <select className="ctl" value={t?.id ?? ""} onChange={(e) => run(() => saveDay({ date, day_type_id: e.target.value || null }))}>
-              {dayTypes.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
+              {menu ? (
+                <>
+                  <optgroup label={`This week (week ${menu.week})`}>
+                    {dayTypesForWeek(dayTypes, menu.week).map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Other weeks">
+                    {dayTypes
+                      .filter((d) => d.week && d.week !== menu.week)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {dayTypeLabel(d)}
+                        </option>
+                      ))}
+                  </optgroup>
+                </>
+              ) : (
+                dayTypes.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))
+              )}
             </select>
           </label>
         ) : t ? (
