@@ -32,6 +32,8 @@ export type DayType = {
   id?: string;
   name: string;
   weekdays: number[]; // 1 = Monday … 7 = Sunday
+  /** Which week of a rotating menu this day type belongs to (1, 2, 3…). Empty = every week. */
+  week?: number | null;
   kcal: number | null;
   protein_g: number | null;
   carbs_g: number | null;
@@ -252,7 +254,43 @@ export function dayLabel(date: string, today: string) {
   return new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
-/** The day type to use for a date: the one the client picked, else the one set for that weekday, else the first. */
-export function pickDayType<T extends { id?: string; weekdays: number[] }>(list: T[], date: string, chosen: string | null | undefined) {
-  return list.find((d) => d.id === chosen) ?? list.find((d) => d.weekdays.includes(isoWeekday(date))) ?? list[0] ?? null;
+/** How many weekly menus a plan rotates through (1 = the same every week). */
+export const menuWeeks = (list: { week?: number | null }[]) => Math.max(1, ...list.map((d) => Number(d.week) || 0));
+
+/** The Monday on or before a date. */
+export const mondayOf = (date: string) => addDays(date, 1 - isoWeekday(date));
+
+/**
+ * Which menu week a date falls in. Week 1 is the week the plan started, and it moves on every Monday:
+ * 1, 2, 3, then back to 1.
+ */
+export function menuWeekFor(list: { week?: number | null }[], start: string | null | undefined, date: string) {
+  const n = menuWeeks(list);
+  if (n <= 1) return 1;
+  const from = mondayOf(isDate(start ?? undefined) ? start! : date);
+  const weeks = Math.round((Date.parse(mondayOf(date)) - Date.parse(from)) / (7 * 86400000));
+  return (((weeks % n) + n) % n) + 1;
+}
+
+/** The day types for that menu week (plus any set for every week). */
+export function dayTypesForWeek<T extends { week?: number | null }>(list: T[], week: number) {
+  const these = list.filter((d) => !d.week || d.week === week);
+  return these.length ? these : list;
+}
+
+/** A day type's name, with its menu week when the plan rotates. */
+export const dayTypeLabel = (d: { name: string; week?: number | null }) => (d.week ? `${d.name}, week ${d.week}` : d.name);
+
+/**
+ * The day type to use for a date: the one the client picked, else the one set for that weekday in this
+ * week's menu, else the first of this week's menu.
+ */
+export function pickDayType<T extends { id?: string; weekdays: number[]; week?: number | null }>(
+  list: T[],
+  date: string,
+  chosen: string | null | undefined,
+  start?: string | null,
+) {
+  const pool = dayTypesForWeek(list, menuWeekFor(list, start, date));
+  return list.find((d) => d.id === chosen) ?? pool.find((d) => d.weekdays.includes(isoWeekday(date))) ?? pool[0] ?? null;
 }

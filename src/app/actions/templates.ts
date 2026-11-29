@@ -337,8 +337,12 @@ async function copyNutrition(supabase: Supa, body: NutritionBody, clientId: stri
     return { error: msg, missing };
   };
   for (const [i, d] of day_types.entries()) {
-    const { meals, ...fields } = d;
-    const { data: day, error: dErr } = await supabase.from("day_types").insert({ ...fields, plan_id: plan.id, client_id: clientId, position: i }).select("id").single();
+    const { meals, week, ...fields } = d;
+    const { data: day, error: dErr } = await supabase
+      .from("day_types")
+      .insert({ ...fields, ...(week ? { week } : {}), plan_id: plan.id, client_id: clientId, position: i })
+      .select("id")
+      .single();
     if (dErr || !day) return fail("Couldn't copy the day types. Please try again.");
     for (const [mi, m] of meals.entries()) {
       const { data: meal, error: mErr } = await supabase.from("plan_meals").insert({ day_type_id: day.id, client_id: clientId, name: m.name, notes: m.notes, position: mi }).select("id").single();

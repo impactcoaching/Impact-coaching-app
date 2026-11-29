@@ -30,6 +30,7 @@ export type TemplateMeal = { name: string; notes: string | null; items: Template
 export type TemplateDay = {
   name: string;
   weekdays: number[];
+  week?: number | null; // menu week in a rotating plan
   kcal: number | null;
   protein_g: number | null;
   carbs_g: number | null;
@@ -140,6 +141,7 @@ export function nutritionBody(raw: unknown): NutritionBody {
     day_types: arr<Record<string, unknown>>(b.day_types).map((d, i) => ({
       name: s(d.name) ?? `Day type ${i + 1}`,
       weekdays: days(d.weekdays),
+      week: n(d.week),
       kcal: n(d.kcal),
       protein_g: n(d.protein_g),
       carbs_g: n(d.carbs_g),

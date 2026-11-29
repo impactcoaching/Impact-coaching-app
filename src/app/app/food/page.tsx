@@ -4,7 +4,7 @@ import { requireClientView } from "@/lib/auth";
 import { currentPeakWeek } from "@/lib/peak-server";
 import { aiEnabled } from "@/lib/ai";
 import { peakDate, peakLabel } from "@/lib/peak";
-import { isDate, pickDayType, showsKj, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
+import { isDate, menuWeekFor, menuWeeks, pickDayType, showsKj, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { Diary, type LogRow } from "./Diary";
 
 type DayRow = Omit<DayType, "meals"> & {
@@ -26,7 +26,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const kj = showsKj(profile.country);
 
   const [{ data: plan }, { data: foods }, { data: logs }, { data: day }, { data: recentLogs }, { data: outs }, { data: intake }] = await Promise.all([
-    supabase.from("nutrition_plans").select("id, style, notes").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("nutrition_plans").select("id, style, notes, created_at").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${user.id}`).order("name"),
     supabase.from("food_logs").select("*").eq("client_id", user.id).eq("log_date", date).order("created_at"),
     supabase.from("nutrition_days").select("*").eq("client_id", user.id).eq("log_date", date).maybeSingle(),
@@ -60,7 +60,10 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           }),
       })),
   }));
-  const current = pickDayType(dayTypes, date, day?.day_type_id);
+  const planStart = (plan?.created_at as string | undefined)?.slice(0, 10) ?? null;
+  const current = pickDayType(dayTypes, date, day?.day_type_id, planStart);
+  const weeks = menuWeeks(dayTypes);
+  const menuWeek = menuWeekFor(dayTypes, planStart, date);
 
   // Foods: the library plus any plan foods, and the most recent ones first.
   const all = new Map(((foods ?? []) as Food[]).map((f) => [f.id, f]));
@@ -89,6 +92,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       planNotes={clientNote(plan?.notes)}
       dayTypes={dayTypes}
       current={current}
+      menu={weeks > 1 ? { week: menuWeek, of: weeks } : null}
       logs={(logs ?? []) as LogRow[]}
       water={day?.water_ml ?? 0}
       portions={(day?.portions as Record<string, number> | null) ?? {}}

@@ -1,11 +1,12 @@
-"""Nutrition plan templates: 4 styles x 14 sizes (1,400 to 4,000 kcal).
-python3 nutrition.py 0019 -> ../0019_nutrition_plans/ (one SQL file per style), ../0019_nutrition_plans.sql and
+"""Nutrition plan templates: 4 styles x 14 sizes (1,400 to 4,000 kcal), each with three weekly menus
+(nutrition_weeks.py) that rotate every Monday (Adam, 29 Nov: simple meals, one protein, carb and fat source plus veg).
+python3 nutrition.py 0029 -> ../0019_nutrition_plans/ (one SQL file per style), ../0019_nutrition_plans.sql and
 ../nutrition_plans_review.md.
 Adam (28 Nov): balanced, high protein, vegetarian, vegan. Keep it simple. Training days have a post-workout meal.
 Include the Strom Sports Nutrition and Per4m Nutrition ranges. Water and sodium are never set (coach only)."""
 import json, os, sys
 
-num = sys.argv[1] if len(sys.argv) > 1 else "0019"
+num = sys.argv[1] if len(sys.argv) > 1 else "0029"
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = json.load(open(os.path.join(HERE, "foods_library.json")))  # name -> kcal, protein, carbs, fat, fibre per 100 g
 
@@ -24,12 +25,14 @@ NEW = {
     "Strom Cream of Rice": ((327, 6.6, 72.0, 1.0, 3.0), "Strom", 25, "1 scoop", "stromsports.com"),
 }
 F = {**LIB, **{k: list(v[0]) for k, v in NEW.items()}}
+F["Tempeh"] = [192, 20.0, 7.5, 10.5, 5.0]  # added by 0028_food_swaps.sql
+exec(open(os.path.join(HERE, "nutrition_weeks.py")).read())  # WEEKS: style -> [week 1, week 2, week 3] meals
 
 FIXED = {"Per4m Protein Bar", "Soy sauce"}  # whole bars and seasonings, never scaled
 # Protein foods and veg grow more slowly than the rest, so big plans add mostly carbs and fats, not 300 g of protein.
 SLOW = {"Chicken breast, grilled", "Salmon fillet, raw", "Beef mince, 5% fat, raw", "Egg whites, liquid", "Egg, whole", "Greek yoghurt, 0% fat",
         "Skyr, plain", "Cottage cheese, low fat", "Tofu, firm", "Halloumi", "Mozzarella, light", "Per4m Advanced Whey Protein", "Per4m Isolate Zero",
-        "Per4m Plant Protein", "Strom NiHPRO Protein Isolate", "Soya yoghurt, plain", "Broccoli", "Green beans", "Spinach", "Mixed salad leaves",
+        "Per4m Plant Protein", "Strom NiHPRO Protein Isolate", "Soya yoghurt, plain", "Tempeh", "Broccoli", "Green beans", "Spinach", "Mixed salad leaves",
         "Tomato", "Frozen mixed veg", "Mushrooms", "Onion", "Edamame beans, frozen"}
 EGGS = {"Egg, whole"}                  # whole eggs, 50 g each
 
@@ -106,7 +109,7 @@ STYLES = {
         },
     },
 }
-VEGAN_OK = {"Per4m Plant Protein", "Soya yoghurt, plain", "Soya milk, unsweetened", "Edamame beans, frozen", "Cream of rice, dry"}
+VEGAN_OK = {"Tempeh", "Per4m Plant Protein", "Soya yoghurt, plain", "Soya milk, unsweetened", "Edamame beans, frozen", "Cream of rice, dry"}
 NOT_VEG = {"Per4m Protein Bar"}  # contains bovine collagen
 SIZES = list(range(1400, 4001, 200))
 SECOND_SNACK_FROM = 2800
@@ -127,8 +130,8 @@ def rnd(f, g):
     return max(5, round(g / step) * step)
 
 
-def day(style, kcal, training):
-    meals = STYLES[style]["meals"]
+def day(style, kcal, training, meals=None):
+    meals = meals or STYLES[style]["meals"]
     order = ["Breakfast", "Lunch", "Post-workout" if training else "Snack", "Dinner"] + (["Snack 2"] if kcal >= SECOND_SNACK_FROM else [])
     chosen = [(m, meals[m]) for m in order]
     ks = (kcal / 2000) ** 0.4
@@ -151,16 +154,18 @@ def q(s):
 
 
 DOLLAR = "$" + "$"
-NOTE = ("Eat roughly the same each day and don't stress about being exact. Hit your protein first. "
+NOTE = ("You have three weekly menus that change each Monday, all with the same targets. Don't stress about being exact. Hit your protein first. "
         "Training days swap the afternoon snack for a post-workout meal with more carbs. "
         "Weigh your food for the first week or two if you can, then hand portions are fine. Fill up on veg as much as you like.")
 md = ["# Nutrition plans\n"]
 parts, checks = [], []
 for style, cfg in STYLES.items():
-    used = {f for its, _n in cfg["meals"].values() for f, _g in its}
+    used = {f for w in WEEKS[style] for its, _n in w.values() for f, _g in its}
     if style == "Vegan":
         bad = [f for f in used if f not in VEGAN_OK and f not in {"Oats, rolled", "Frozen mixed berries", "Chia seeds", "Lentils, cooked", "Quinoa, cooked", "Spinach", "Tomato",
-                                                                "Avocado", "Hummus", "Banana", "Almonds", "Tofu, firm", "Basmati rice, cooked", "Broccoli", "Soy sauce", "Rice cakes", "Peanut butter"}]
+                                                                "Avocado", "Hummus", "Banana", "Almonds", "Tofu, firm", "Basmati rice, cooked", "Broccoli", "Soy sauce", "Rice cakes", "Peanut butter",
+                                                                "Wholemeal bread", "Wrap, white", "Mixed salad leaves", "Apple", "Brown rice, cooked", "Carrots", "Weet-Bix / Weetabix",
+                                                                "Blueberries", "Sweet potato, raw", "Raspberries", "Walnuts", "Strom Cream of Rice", "Pasta, dry", "Olive oil"}]
         assert not bad, bad
     if style == "Vegetarian":
         assert not (used & NOT_VEG) and not any(w in f.lower() for f in used for w in ("chicken", "beef", "salmon", "tuna", "turkey", "cod", "prawn", "ham", "bacon")), used
@@ -168,12 +173,15 @@ for style, cfg in STYLES.items():
     md.append(f"\n## {style}\n\n{cfg['summary']}\n")
     for kcal in SIZES:
         dts, totals = [], {}
-        for training in (True, False):
-            meals, t = day(style, kcal, training)
+        for week, wmeals in enumerate(WEEKS[style], 1):
+          for training in (True, False):
+            meals, t = day(style, kcal, training, wmeals)
             checks.append((style, kcal, training, round(t[0]), round(t[1] * 4 / t[0] * 100), round(t[3] * 9 / t[0] * 100)))
-            totals[training] = t
+            if week == 1:
+                totals[training] = t
             dts.append({
                 "name": "Training day" if training else "Rest day",
+                "week": week,
                 "weekdays": [1, 2, 4, 5] if training else [3, 6, 7],
                 "kcal": kcal, "protein_g": round(t[1]), "carbs_g": round(t[2]), "fat_g": round(t[3]), "fibre_g": max(25, round(t[4])),
                 "sodium_mg": None, "water_ml": None, **portions(t, kcal),
@@ -183,12 +191,12 @@ for style, cfg in STYLES.items():
         name = f"{style}, {kcal:,} kcal"
         body = {"style": "plan", "notes": NOTE, "day_types": dts}
         tags = "{" + ",".join(json.dumps(x) for x in [style.lower(), "trial", f"{kcal} kcal"]) + "}"
-        summary = f"{kcal:,} kcal ({round(kcal * 4.184):,} kJ). {cfg['summary']} Training and rest days, 3 meals and a snack."
+        summary = f"{kcal:,} kcal ({round(kcal * 4.184):,} kJ). {cfg['summary']} Three weekly menus that rotate each Monday, training and rest days, 3 meals and a snack."
         goal = "Muscle gain" if style == "High protein" else "General health"
         rows.append(f"({q(name)}, {q(summary)}, {q(goal)}, {q(tags)}, {DOLLAR}{json.dumps(body, ensure_ascii=False, separators=(',', ':'))}{DOLLAR}::jsonb)")
         tr = totals[True]
         md.append(f"| {kcal:,} kcal | P {round(tr[1])} g · C {round(tr[2])} g · F {round(tr[3])} g | " +
-                  " · ".join(f"{m}: " + ", ".join(f"{f} {g} g" for f, g in its) for m, its, _n in day(style, kcal, True)[0]) + " |")
+                  " · ".join(f"{m}: " + ", ".join(f"{f} {g} g" for f, g in its) for m, its, _n in day(style, kcal, True, WEEKS[style][0])[0]) + " |")
     parts.append((style, f"""
 -- {style}: {len(rows)} plans, {SIZES[0]:,} to {SIZES[-1]:,} kcal.
 delete from public.templates where kind = 'nutrition' and name like {q(style + ', %kcal')};
@@ -213,7 +221,7 @@ open(os.path.join(HERE, "..", f"{num}_nutrition_plans.sql"), "w").write(
     f"-- {num}: {len(parts) * len(SIZES)} nutrition plan templates ({', '.join(STYLES)}), {SIZES[0]:,} to {SIZES[-1]:,} kcal.\n"
     f"-- Loads into Library, Nutrition plans. Safe to run twice. Water and sodium are left for the coach.\n" + new_sql + "".join(p for _s, p in parts))
 open(os.path.join(HERE, "..", "nutrition_plans_review.md"), "w").write("\n".join(md) + "\n")
-json.dump(checks, open("/tmp/claude-0/nut_checks.json", "w"))
+json.dump(checks, open(os.environ.get("CHECKS", "/dev/null"), "w"))
 off = max(abs(c[3] - c[1]) / c[1] for c in checks)
 print(len(parts) * len(SIZES), "plans. worst kcal miss", f"{off:.1%}", "protein %", min(c[4] for c in checks), "-", max(c[4] for c in checks),
       "fat %", min(c[5] for c in checks), "-", max(c[5] for c in checks))

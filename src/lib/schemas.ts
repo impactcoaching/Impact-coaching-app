@@ -38,6 +38,8 @@ export const dayTypeInput = z.object({
   id: uuid.optional(),
   name: z.string().trim().min(1).max(40),
   weekdays: z.array(z.number().int().min(1).max(7)).max(7),
+  /** Menu week in a rotating plan (SQL 0029). Empty = every week. */
+  week: z.number().int().min(1).max(4).nullable().optional(),
   kcal: int(10000),
   protein_g: int(1000),
   carbs_g: int(2000),

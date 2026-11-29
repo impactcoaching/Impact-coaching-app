@@ -8,6 +8,7 @@ import {
   STYLES,
   WEEKDAYS,
   blankDayType,
+  dayTypeLabel,
   energyText,
   forGrams,
   kcalFromMacros,
@@ -64,16 +65,21 @@ export function PlanBuilder({
     setMsg(null);
   }
   function toggleDay(n: number) {
-    // A weekday belongs to one day type only.
+    // A weekday belongs to one day type only (within the same menu week).
+    const wk = days[active]?.week ?? null;
     setDays((cur) =>
       cur.map((x, i) =>
-        i === active ? { ...x, weekdays: x.weekdays.includes(n) ? x.weekdays.filter((w) => w !== n) : [...x.weekdays, n].sort() } : { ...x, weekdays: x.weekdays.filter((w) => w !== n) },
+        i === active
+          ? { ...x, weekdays: x.weekdays.includes(n) ? x.weekdays.filter((w) => w !== n) : [...x.weekdays, n].sort() }
+          : (x.week ?? null) === wk || !wk || !x.week
+            ? { ...x, weekdays: x.weekdays.filter((w) => w !== n) }
+            : x,
       ),
     );
     setDirty(true);
   }
   function addDay(copy: boolean) {
-    if (days.length >= 7) return;
+    if (days.length >= 12) return;
     const base = copy ? { ...d, id: undefined, name: `${d.name} copy`, weekdays: [], meals: d.meals.map((m) => ({ ...m, id: undefined, items: [...m.items] })) } : blankDayType(`Day ${days.length + 1}`);
     setDays((cur) => [...cur, base]);
     setActive(days.length);
@@ -161,10 +167,10 @@ export function PlanBuilder({
       <div className="wtabs">
         {days.map((x, i) => (
           <a key={i} href="#" aria-current={i === active ? "page" : undefined} onClick={(e) => (e.preventDefault(), setActive(i))}>
-            {x.name || "Untitled"}
+            {x.name ? dayTypeLabel(x) : "Untitled"}
           </a>
         ))}
-        {days.length < 7 ? (
+        {days.length < 12 ? (
           <>
             <button className="link" onClick={() => addDay(false)}>
               + Day type
@@ -198,6 +204,21 @@ export function PlanBuilder({
             ))}
           </div>
           <span className="muted small">{clientFirst} can switch the day type in their diary if their week changes.</span>
+        </div>
+        <div>
+          <label className="field" style={{ maxWidth: 260 }}>
+            <span>
+              Menu week <span className="hint">(for menus that change each Monday)</span>
+            </span>
+            <select className="ctl" value={d.week ?? ""} onChange={(e) => patch({ week: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Every week</option>
+              {[1, 2, 3, 4].map((w) => (
+                <option key={w} value={w}>
+                  Week {w}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div className="bx-grid">

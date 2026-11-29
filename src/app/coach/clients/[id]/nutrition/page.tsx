@@ -229,7 +229,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
                 const rows = (logs ?? []).filter((l) => l.log_date === dte);
                 const t = sum(rows);
                 const nd = (dayRows ?? []).find((x) => x.log_date === dte);
-                const dt = pickDayType(dayTypes, dte, nd?.day_type_id);
+                const dt = pickDayType(dayTypes, dte, nd?.day_type_id, (plan?.created_at as string | undefined)?.slice(0, 10));
                 const cell = (v: number, target: number | null | undefined, unit: string) => (
                   <td className="num">
                     {rows.length || unit === "L" ? `${v}${unit === "L" ? "" : ` ${unit}`}` : "–"}
