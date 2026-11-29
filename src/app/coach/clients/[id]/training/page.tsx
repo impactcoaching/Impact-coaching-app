@@ -7,7 +7,7 @@ import type { Exercise, PlanExercise } from "@/lib/training";
 import { Builder } from "./Builder";
 import { ProgrammeEdit } from "./ProgrammeEdit";
 import { WorkoutDays } from "./WorkoutDays";
-import { workoutDays } from "@/lib/training";
+import { partsText, workoutDays, type IntensifierPart } from "@/lib/training";
 import { WEEKDAYS } from "@/lib/cardio";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
@@ -24,16 +24,23 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   if (!c) notFound();
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
 
+  // Drops and mini-sets come with 0024_intensifier_logs.sql; read without them until it's run.
+  const recentLogs = (parts: boolean) =>
+    supabase
+      .from("workout_logs")
+      .select(
+        parts
+          ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, intensifier_parts, video_path)"
+          : "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path)",
+      )
+      .eq("client_id", id)
+      .order("started_at", { ascending: false })
+      .limit(5);
   const [{ data: prog }, { data: gym }, { data: library }, { data: logs }, templates, { count: earlierLive }] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     supabase.from("exercises").select("id, name, muscle, equipment, demo_url, cues").order("muscle").order("name"),
-    supabase
-      .from("workout_logs")
-      .select("id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path)")
-      .eq("client_id", id)
-      .order("started_at", { ascending: false })
-      .limit(5),
+    recentLogs(true).then((r) => (r.error ? recentLogs(false) : r)),
     templateChoices(supabase, "training"),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
@@ -196,7 +203,12 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                         <tr key={name}>
                           <td>{name}</td>
                           <td className="num muted">
-                            {sets.map((s) => `${s.weight_kg ?? "BW"}×${s.reps ?? "–"}${s.intensifier_done ? "+" : ""}`).join(", ")}
+                            {sets
+                              .map((s) => {
+                                const extra = partsText((s as { intensifier_parts?: IntensifierPart[] | null }).intensifier_parts);
+                                return `${s.weight_kg ?? "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}`;
+                              })
+                              .join(", ")}
                           </td>
                           <td>
                             {sets

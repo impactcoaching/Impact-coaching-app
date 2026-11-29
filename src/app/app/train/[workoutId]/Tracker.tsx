@@ -7,7 +7,7 @@ import Link from "next/link";
 import { finishWorkout } from "@/app/actions/training";
 import { createClient } from "@/lib/supabase/client";
 import { DemoPlayer } from "@/components/DemoPlayer";
-import { effortText, groupName, intensifierSteps, intensifierText, repsText, setLabels, INTENSIFIERS, type PlanExercise } from "@/lib/training";
+import { effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 
 export type TrackerExercise = PlanExercise & {
   id: string;
@@ -16,9 +16,14 @@ export type TrackerExercise = PlanExercise & {
   has_demo: boolean;
   cues: string | null;
   last: Record<string, string>; // "work1" -> "90 × 10"
+  lastParts: Record<string, IntensifierPart[]>; // "work3" -> drops / mini-sets last time
 };
 
-type Row = { weight: string; reps: string; done: boolean; int: boolean; video: string | null; uploading?: boolean };
+type Part = { weight: string; reps: string };
+type Row = { weight: string; reps: string; done: boolean; int: boolean; parts: Part[]; video: string | null; uploading?: boolean };
+const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
+/** Round to the nearest 0.5 kg for a suggested drop weight. */
+const half = (n: number) => Math.round(n * 2) / 2;
 const key = (exId: string, kind: "warmup" | "work", n: number) => `${exId}:${kind}:${n}`;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -49,7 +54,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
     }
   }, [rest, restLeft]);
 
-  const row = (k: string): Row => rows[k] ?? { weight: "", reps: "", done: false, int: false, video: null };
+  const row = (k: string): Row => rows[k] ?? { weight: "", reps: "", done: false, int: false, parts: [], video: null };
   const set = (k: string, patch: Partial<Row>) => setRows((cur) => ({ ...cur, [k]: { ...row(k), ...patch } }));
 
   const total = useMemo(() => exercises.reduce((a, e) => a + e.warmup_sets + e.work_sets, 0), [exercises]);
@@ -101,7 +106,9 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
       (["warmup", "work"] as const).flatMap((kind) =>
         Array.from({ length: kind === "warmup" ? e.warmup_sets : e.work_sets }, (_, j) => {
           const r = row(key(e.id, kind, j + 1));
-          if (!r.done && !r.weight && !r.reps) return [];
+          const parts: IntensifierPart[] = r.parts.map((p) => ({ weight_kg: num(p.weight), reps: num(p.reps) === null ? null : Math.round(num(p.reps)!) }));
+          const anyPart = parts.some((p) => p.weight_kg !== null || p.reps !== null);
+          if (!r.done && !r.weight && !r.reps && !r.int && !anyPart) return [];
           return [
             {
               workout_exercise_id: e.id,
@@ -110,7 +117,8 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
               set_number: j + 1,
               weight_kg: r.weight === "" ? null : Number(r.weight),
               reps: r.reps === "" ? null : Math.round(Number(r.reps)),
-              intensifier_done: r.int,
+              intensifier_done: r.int || anyPart,
+              intensifier_parts: anyPart ? parts : null,
               video_path: r.video,
             },
           ];
@@ -132,6 +140,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
     while (i + n < exercises.length && exercises[i + n].linked_to_previous) n++;
     return n;
   };
+  const loggedText = (r: Row) => partsText(r.parts.map((p) => ({ weight_kg: num(p.weight), reps: num(p.reps) })));
   const intOn = (e: TrackerExercise, n: number) => !!e.intensifier && (e.intensifier_on === "all" || e.intensifier.type === "cluster" || n === e.work_sets);
 
   return (
@@ -206,6 +215,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
                           <button data-tour="int" className={`mini ${r.int ? "done" : "pink"}`} onClick={() => setPanel({ ex: e, set: n })}>
                             ⚡ {INTENSIFIERS[e.intensifier!.type].label}
                             {r.int ? " ✓" : ""}
+                            {r.int && loggedText(r) ? <span className="num" style={{ fontWeight: 500 }}> · {loggedText(r)}</span> : null}
                           </button>
                         ) : null}
                         {film ? (
@@ -263,36 +273,127 @@ export function Tracker({ workoutId, name, notes, exercises, userId }: { workout
       {demoFor ? <DemoPlayer exerciseId={demoFor.exercise_id} name={demoFor.name} cues={demoFor.cues} onClose={() => setDemoFor(null)} /> : null}
 
       {panel && panel.ex.intensifier ? createPortal(
-        <>
-          <div className="scrim" onClick={() => setPanel(null)} />
-          <aside className="panel" role="dialog" aria-label="Intensifier">
-            <div className="panel-head">
-              <div>
-                <span className="eyebrow">Set {panel.set} · {panel.ex.name}</span>
-                <h2>{INTENSIFIERS[panel.ex.intensifier.type].label}</h2>
-              </div>
-              <button className="iconbtn" onClick={() => setPanel(null)} aria-label="Close">✕</button>
-            </div>
-            <p className="muted" style={{ margin: 0 }}>{intensifierText(panel.ex.intensifier, panel.ex.intensifier_on)}</p>
-            <ol style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 8 }}>
-              {intensifierSteps(panel.ex.intensifier).map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
-            <button
-              className="btn primary"
-              onClick={() => {
-                const k = key(panel.ex.id, "work", panel.set);
-                set(k, { int: !row(k).int });
-                setPanel(null);
-              }}
-            >
-              {row(key(panel.ex.id, "work", panel.set)).int ? "Mark as not done" : "Done it"}
-            </button>
-          </aside>
-        </>,
+        <IntensifierSheet
+          ex={panel.ex}
+          set={panel.set}
+          row={row(key(panel.ex.id, "work", panel.set))}
+          onSave={(patch) => {
+            set(key(panel.ex.id, "work", panel.set), patch);
+            setPanel(null);
+          }}
+          onClose={() => setPanel(null)}
+        />,
         document.body,
       ) : null}
+    </>
+  );
+}
+
+/**
+ * The intensifier sheet. On a phone it rises from the bottom and only takes the room it needs,
+ * so the workout stays in view behind it. Clients log the weight and reps of each drop,
+ * mini-set or cluster, with last time's numbers alongside.
+ */
+function IntensifierSheet({ ex, set: n, row: r, onSave, onClose }: { ex: TrackerExercise; set: number; row: Row; onSave: (patch: Partial<Row>) => void; onClose: () => void }) {
+  const int = ex.intensifier!;
+  const spec = intensifierParts(int);
+  const last = ex.lastParts[`work${n}`] ?? [];
+  const lastMain = ex.last[`work${n}`]?.split(" × ");
+  const [parts, setParts] = useState<Part[]>(() => spec.map((_, j) => r.parts[j] ?? { weight: "", reps: "" }));
+  const [showHow, setShowHow] = useState(false);
+  const mainKg = num(r.weight) ?? (lastMain && lastMain[0] !== "BW" ? num(lastMain[0]) : null);
+
+  // A sensible starting weight for each part: drops come off the one before, the rest stay at the set weight.
+  const suggest = (j: number): string => {
+    if (!spec[j].weight) return "";
+    if (last[j]?.weight_kg != null) return String(last[j].weight_kg);
+    if (mainKg == null) return "kg";
+    if (int.type === "drop") return String(dropKg(j));
+    return String(mainKg);
+  };
+  const dropKg = (j: number): number => {
+    const base = j === 0 ? mainKg! : num(parts[j - 1].weight) ?? dropKg(j - 1);
+    return half(base * (1 - (int.type === "drop" ? int.pct : 0) / 100));
+  };
+  // Reps typed but no weight: keep the suggested weight, as the set row does with last time's numbers.
+  const withWeights = () => parts.map((p, j) => (p.reps && !p.weight && spec[j].weight && num(suggest(j)) !== null ? { ...p, weight: suggest(j) } : p));
+  const edit = (j: number, patch: Partial<Part>) => setParts((cur) => cur.map((p, i) => (i === j ? { ...p, ...patch } : p)));
+  const filled = parts.some((p) => p.weight || p.reps);
+  // Closing keeps anything typed, so a stray tap outside the sheet doesn't lose numbers.
+  const close = () => (filled ? onSave({ parts }) : onClose());
+
+  return (
+    <>
+      <div className="scrim" onClick={close} />
+      <aside className="panel sheet" role="dialog" aria-label={INTENSIFIERS[int.type].label}>
+        <div className="sheet-grab" aria-hidden="true" />
+        <div className="panel-head">
+          <div>
+            <span className="eyebrow">
+              Set {n} · {ex.name}
+            </span>
+            <h2>{INTENSIFIERS[int.type].label}</h2>
+          </div>
+          <button className="iconbtn" onClick={close} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        <p className="muted small" style={{ margin: 0 }}>
+          {intensifierText(int, ex.intensifier_on)}.{" "}
+          <button type="button" className="linkbtn" onClick={() => setShowHow((v) => !v)} aria-expanded={showHow}>
+            {showHow ? "Hide how" : "How to do it"}
+          </button>
+        </p>
+        {showHow ? (
+          <ol className="small" style={{ margin: 0, paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
+            {intensifierSteps(int).map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        ) : null}
+
+        <div className="int-log">
+          <div className="int-row int-main small">
+            <span>Main set</span>
+            <span className="num">{r.weight || r.reps ? `${r.weight || "BW"} kg × ${r.reps || "–"}` : "Log it on the set row"}</span>
+          </div>
+          <div className="int-row small muted" aria-hidden="true">
+            <span />
+            <span style={{ textAlign: "center" }}>kg</span>
+            <span style={{ textAlign: "center" }}>Reps</span>
+          </div>
+          {spec.map((p, j) => {
+            const prev = last[j];
+            return (
+              <div key={p.label} className="int-row">
+                <span className="int-label">{p.label}</span>
+                {p.weight ? (
+                  <input className="ctl num" inputMode="decimal" placeholder={suggest(j)} value={parts[j].weight} onChange={(v) => edit(j, { weight: v.target.value })} aria-label={`${p.label} weight`} />
+                ) : (
+                  <span className="muted small" style={{ textAlign: "center" }}>
+                    same
+                  </span>
+                )}
+                <input className="ctl num" inputMode="numeric" placeholder={prev?.reps != null ? String(prev.reps) : "reps"} value={parts[j].reps} onChange={(v) => edit(j, { reps: v.target.value })} aria-label={`${p.label} reps`} />
+                {prev && (prev.weight_kg != null || prev.reps != null) ? (
+                  <span className="prev">Last time {prev.weight_kg != null ? `${prev.weight_kg} × ${prev.reps ?? "–"}` : `${prev.reps} reps`}</span>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="row" style={{ gap: 8 }}>
+          {r.int ? (
+            <button className="btn" style={{ flex: 1 }} onClick={() => onSave({ int: false, parts: spec.map(() => ({ weight: "", reps: "" })) })}>
+              Not done
+            </button>
+          ) : null}
+          <button className="btn primary" style={{ flex: 2 }} onClick={() => onSave({ int: true, parts: withWeights() })}>
+            {filled ? "Save" : "Done it"}
+          </button>
+        </div>
+      </aside>
     </>
   );
 }

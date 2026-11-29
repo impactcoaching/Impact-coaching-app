@@ -131,6 +131,11 @@ const setLog = z.object({
   weight_kg: z.number().min(0).max(1000).nullable(),
   reps: z.number().int().min(0).max(1000).nullable(),
   intensifier_done: z.boolean(),
+  intensifier_parts: z
+    .array(z.object({ weight_kg: z.number().min(0).max(1000).nullable(), reps: z.number().int().min(0).max(1000).nullable() }))
+    .max(12)
+    .nullable()
+    .optional(),
   video_path: z.string().max(300).nullable(),
 });
 
@@ -158,7 +163,12 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   if (error?.code === "42501") return { error: "Your free trial has finished, so new workouts can't be saved. See coaching options on your home screen." };
   if (error || !log) return { error: "Couldn't save your workout. Please try again." };
   if (sets.length) {
-    const { error: setError } = await supabase.from("set_logs").insert(sets.map((s) => ({ ...s, log_id: log.id, client_id: user.id })));
+    const rows = sets.map((s) => ({ ...s, intensifier_parts: s.intensifier_parts ?? null, log_id: log.id, client_id: user.id }));
+    let { error: setError } = await supabase.from("set_logs").insert(rows);
+    // Before 0024_intensifier_logs.sql is run there's no column for the drops, so save the sets without them.
+    if (setError && (setError.code === "PGRST204" || setError.code === "42703")) {
+      ({ error: setError } = await supabase.from("set_logs").insert(rows.map(({ intensifier_parts: _p, ...r }) => r)));
+    }
     if (setError) {
       await supabase.from("workout_logs").delete().eq("id", log.id);
       return { error: "Couldn't save your sets. Please try again." };
