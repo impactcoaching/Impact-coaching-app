@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
-import { ALL_EQUIPMENT, CLASS_FOCUS, FOCUS_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
+import { ALLERGIES, ALL_EQUIPMENT, CLASS_FOCUS, EATS, FOCUS_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
 
 export type IntakeState = { error?: string } | undefined;
 
@@ -48,6 +48,7 @@ const schema = z.object({
   gym_preset: z.enum(["big", "small", "home", "none"]).default("none"),
   nutrition_style: optText(20),
   dietary_needs: optText(),
+  eats: z.enum(EATS.map((e) => e.value) as [string, ...string[]]).default("everything"),
   cycle_tracking: z.enum(["on"]).optional(),
   screening_details: optText(),
   consent_privacy: z.literal("on", { message: "Please agree to the privacy policy to carry on" }),
@@ -71,6 +72,8 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   // Up to two areas for non-competitors, from the body figure.
   const areaKeys = FOCUS_AREAS.map((a) => a.value as string);
   const focusAreas = [...new Set(form.getAll("focus_areas").map(String))].filter((k) => areaKeys.includes(k)).slice(0, MAX_FOCUS_AREAS);
+  const allergyKeys = ALLERGIES.map((a) => a.value as string);
+  const allergies = [...new Set(form.getAll("allergies").map(String))].filter((k) => allergyKeys.includes(k));
   const screening: Record<string, boolean> = {};
   for (const s of SCREENING) {
     const v = form.get(`screen_${s.key}`);
@@ -100,18 +103,30 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     injuries: d.injuries ?? null,
     nutrition_style: d.nutrition_style ?? null,
     dietary_needs: d.dietary_needs ?? null,
+    eats: d.eats,
+    allergies,
     cycle_tracking: d.sex === "female" && d.cycle_tracking === "on",
     screening,
     screening_flag: screeningFlag,
     screening_details: d.screening_details ?? null,
   };
   let { error: intakeError } = await supabase.from("client_intake").upsert(intake);
-  // Before 0020/0026 (focus) or 0027 (focus_areas) there's no column for them: save the rest without.
+  // Before 0030 (eats, allergies) or 0020/0026/0027 (focus, focus_areas) those columns are missing: save the rest without.
   if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") {
-    const { focus: _f, focus_areas: _a, ...rest } = intake;
-    void _f;
-    void _a;
-    ({ error: intakeError } = await supabase.from("client_intake").upsert(rest));
+    const { eats: _e, allergies: _al, ...noDiet } = intake;
+    void _e;
+    void _al;
+    // Keep what they told us in the text, so nothing is lost.
+    const said = [EATS.find((e) => e.value === d.eats && e.value !== "everything")?.label, allergies.length ? `Allergies: ${allergies.join(", ")}` : null, d.dietary_needs]
+      .filter(Boolean)
+      .join(". ");
+    ({ error: intakeError } = await supabase.from("client_intake").upsert({ ...noDiet, dietary_needs: said || null }));
+    if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") {
+      const { focus: _f, focus_areas: _a, ...rest } = noDiet;
+      void _f;
+      void _a;
+      ({ error: intakeError } = await supabase.from("client_intake").upsert({ ...rest, dietary_needs: said || null }));
+    }
   }
   if (intakeError) return { error: "Something went wrong saving your answers. Please try again." };
 

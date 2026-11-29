@@ -19,11 +19,13 @@ export type Food = {
   food_group?: FoodGroup | null;
   diet?: Diet | null;
   countries?: string[] | null;
+  /** Allergies and intolerances the food matters for (SQL 0030), e.g. dairy, gluten, nuts. */
+  allergens?: string[] | null;
 };
 
 export type FoodGroup = "protein" | "dairy" | "milk" | "cheese" | "shake" | "legume" | "carb" | "fruit" | "veg" | "fat" | "sauce" | "drink" | "other";
-/** The strictest diet a food suits. "any" means it has meat or fish in it. */
-export type Diet = "vegan" | "vegetarian" | "any";
+/** The strictest diet a food suits. "pescatarian" = fish or shellfish, "any" = meat. */
+export type Diet = "vegan" | "vegetarian" | "pescatarian" | "any";
 
 /** A food found on Open Food Facts that isn't saved in our library yet. */
 export type FoundFood = Omit<Food, "id" | "owner_id"> & { id: null; owner_id: null };
@@ -160,18 +162,27 @@ export const swapMacroWord = (f: Food) => MACRO_WORD[swapMacro(f)];
 /** Groups that can stand in for each other when a group has few swaps of its own (e.g. tofu and lentils). */
 const RELATED: Partial<Record<FoodGroup, FoodGroup[]>> = { protein: ["legume", "dairy"], legume: ["protein"], dairy: ["protein", "cheese"], cheese: ["dairy"] };
 
-const DIET_OK: Record<Diet, Diet[]> = { any: ["vegan", "vegetarian", "any"], vegetarian: ["vegan", "vegetarian"], vegan: ["vegan"] };
+const DIET_OK: Record<Diet, Diet[]> = {
+  any: ["vegan", "vegetarian", "pescatarian", "any"],
+  pescatarian: ["vegan", "vegetarian", "pescatarian"],
+  vegetarian: ["vegan", "vegetarian"],
+  vegan: ["vegan"],
+};
 
 /**
- * The diet a client's plan follows: what their sign-up says, else worked out from the plan's own foods
- * (no meat or fish anywhere means vegetarian, nothing animal means vegan).
+ * The diet a client's plan follows: how they said they eat, else what they wrote, else worked out from
+ * the plan's own foods (no meat means pescatarian, no fish either means vegetarian, nothing animal means vegan).
  */
-export function planDiet(dietaryNeeds: string | null | undefined, planFoods: (Food | undefined)[]): Diet {
+export function planDiet(eats: string | null | undefined, dietaryNeeds: string | null | undefined, planFoods: (Food | undefined)[]): Diet {
+  if (eats === "vegan" || eats === "vegetarian" || eats === "pescatarian") return eats;
+  if (eats === "everything") return "any";
   const said = (dietaryNeeds ?? "").toLowerCase();
   if (/vegan|plant.based/.test(said)) return "vegan";
-  if (/vegetarian|veggie|no meat|pescatarian/.test(said)) return "vegetarian";
+  if (/pescatarian/.test(said)) return "pescatarian";
+  if (/vegetarian|veggie|no meat/.test(said)) return "vegetarian";
   const tags = planFoods.map((f) => f?.diet).filter((d): d is Diet => !!d);
   if (!tags.length || tags.includes("any")) return "any";
+  if (tags.includes("pescatarian")) return "pescatarian";
   return tags.every((d) => d === "vegan") ? "vegan" : "vegetarian";
 }
 
@@ -185,7 +196,7 @@ export function suggestSwaps(
   from: Food,
   grams: number,
   foods: Food[],
-  opts: { diet: Diet; country: string | null; match: "macro" | "kcal"; max?: number },
+  opts: { diet: Diet; country: string | null; match: "macro" | "kcal"; allergies?: string[]; max?: number },
 ): SwapIdea[] {
   const ok = DIET_OK[opts.diet];
   const fromKcal = (Number(from.kcal) * grams) / 100;
@@ -200,6 +211,7 @@ export function suggestSwaps(
   for (const f of foods) {
     if (f.id === from.id || !f.food_group || f.food_group === "other" || !f.diet || !ok.includes(f.diet)) continue;
     if (f.countries?.length && (!opts.country || !f.countries.includes(opts.country))) continue;
+    if (opts.allergies?.length && f.allergens?.some((a) => opts.allergies!.includes(a))) continue;
     const near = !!group && f.food_group !== group;
     if (group ? near && !RELATED[group]?.includes(f.food_group) : mainMacro(f) !== main || ["sauce", "drink"].includes(f.food_group)) continue;
     const key = base(f.name);

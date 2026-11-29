@@ -76,6 +76,8 @@ export function Diary({
   aiOn,
   trial = false,
   dietaryNeeds = null,
+  eats = null,
+  allergies = [],
 }: {
   userId: string;
   date: string;
@@ -97,6 +99,8 @@ export function Diary({
   aiOn: boolean;
   trial?: boolean;
   dietaryNeeds?: string | null;
+  eats?: string | null;
+  allergies?: string[];
 }) {
   const [foods, setFoods] = useState(initialFoods);
   const [water, setWater] = useState(initialWater);
@@ -111,8 +115,8 @@ export function Diary({
 
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
   const diet = useMemo(
-    () => planDiet(dietaryNeeds, dayTypes.flatMap((d) => d.meals.flatMap((m) => m.items.map((it) => byId.get(it.food_id))))),
-    [dietaryNeeds, dayTypes, byId],
+    () => planDiet(eats, dietaryNeeds, dayTypes.flatMap((d) => d.meals.flatMap((m) => m.items.map((it) => byId.get(it.food_id))))),
+    [eats, dietaryNeeds, dayTypes, byId],
   );
   const totals = sum(logs);
   const t = current;
@@ -493,7 +497,7 @@ export function Diary({
           swapFrom={(() => {
             const it = itemFor(swap.meal, swap.item);
             const from = byId.get(it.food_id);
-            return from ? { food: from, grams: it.grams, diet } : undefined;
+            return from ? { food: from, grams: it.grams, diet, allergies } : undefined;
           })()}
           onSaved={remember}
           onClose={() => setSwap(null)}

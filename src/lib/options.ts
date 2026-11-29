@@ -134,6 +134,30 @@ export const NUTRITION_STYLES = [
   { value: "unsure", label: "Not sure, Adam can decide" },
 ] as const;
 
+/** How a client eats (sign-up, Dietary requirements). Picks their plan style and what Swap suggests. */
+export const EATS = [
+  { value: "everything", label: "Everything", sub: "Meat, fish, the lot" },
+  { value: "pescatarian", label: "Pescatarian", sub: "Fish, no meat" },
+  { value: "vegetarian", label: "Vegetarian", sub: "No meat or fish" },
+  { value: "vegan", label: "Vegan", sub: "No animal products" },
+] as const;
+export type Eats = (typeof EATS)[number]["value"];
+
+/** Allergies and intolerances clients can tap. Swap never suggests a food tagged with one they picked. */
+export const ALLERGIES = [
+  { value: "dairy", label: "Dairy" },
+  { value: "lactose", label: "Lactose" },
+  { value: "gluten", label: "Gluten" },
+  { value: "coeliac", label: "Coeliac" },
+  { value: "nuts", label: "Nuts" },
+  { value: "peanuts", label: "Peanuts" },
+  { value: "eggs", label: "Eggs" },
+  { value: "shellfish", label: "Shellfish" },
+  { value: "fish", label: "Fish" },
+  { value: "soya", label: "Soya" },
+] as const;
+export type Allergy = (typeof ALLERGIES)[number]["value"];
+
 export const COUNTRIES = [
   { value: "UK", label: "United Kingdom" },
   { value: "NZ", label: "New Zealand" },

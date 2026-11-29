@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
 import { createNutritionPlan, replyEatingOut, setNutritionLive } from "@/app/actions/nutrition";
-import { NUTRITION_STYLES } from "@/lib/options";
+import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
+import { DietaryEdit } from "@/components/DietaryEdit";
 import { STYLES, addDays, dayLabel, energyText, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { PlanBuilder } from "./PlanBuilder";
 import { AiDraft } from "@/components/AiDraft";
@@ -32,7 +33,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   const from = addDays(today, -6);
 
   const [{ data: intake }, { data: plan }, { data: foods }, { data: logs }, { data: dayRows }, { data: outs }, templates, { count: earlierLive }] = await Promise.all([
-    supabase.from("client_intake").select("nutrition_style, dietary_needs").eq("client_id", id).maybeSingle(),
+    supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("nutrition_plans").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${id}`).order("name"),
     supabase.from("food_logs").select("log_date, kcal, protein_g, carbs_g, fat_g, fibre_g, sodium_mg, eating_out").eq("client_id", id).gte("log_date", from).lte("log_date", today),
@@ -90,6 +91,18 @@ export default async function NutritionPage({ params, searchParams }: { params: 
       {intake ? (
         <p className="muted small" style={{ margin: 0 }}>
           At sign-up {first} asked for: <b>{intakeStyle?.label ?? "no preference"}</b>
+          {intake.eats && intake.eats !== "everything" ? (
+            <>
+              {" "}
+              · Eats: <b>{EATS.find((e) => e.value === intake.eats)?.label}</b>
+            </>
+          ) : null}
+          {intake.allergies?.length ? (
+            <>
+              {" "}
+              · Allergies: <b>{(intake.allergies as string[]).map((a) => ALLERGIES.find((x) => x.value === a)?.label ?? a).join(", ")}</b>
+            </>
+          ) : null}
           {intake.dietary_needs ? (
             <>
               {" "}
@@ -97,6 +110,9 @@ export default async function NutritionPage({ params, searchParams }: { params: 
             </>
           ) : null}
         </p>
+      ) : null}
+      {intake ? (
+        <DietaryEdit clientId={c.id} eats={(intake.eats as string | null) ?? null} allergies={(intake.allergies as string[] | null) ?? []} other={intake.dietary_needs ?? null} />
       ) : null}
 
       {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check the targets, set sodium and water if you use them, then make it live.</p> : null}
