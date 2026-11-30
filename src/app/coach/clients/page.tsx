@@ -23,9 +23,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <span className="eyebrow">Clients</span>
-      <h1>
-        Clients<span>{rows.length} current</span>
-      </h1>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
+        <h1>
+          Clients<span>{rows.length} current</span>
+        </h1>
+        <Link href="/coach/clients/new" className="btn primary">
+          Add client
+        </Link>
+      </div>
       {deleted ? (
         <div className="alert ok" role="status">
           Client deleted. Their account, data, photos and videos have all been removed.
@@ -34,7 +39,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       <div className="card">
         {rows.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
-            {ended.length ? "No current clients." : "No clients yet."} Send people the sign-up link: your web address followed by /join.
+            {ended.length ? "No current clients." : "No clients yet."}
           </p>
         ) : (
           <ClientTable rows={rows} away={awayFor} />

@@ -42,6 +42,7 @@ where id = (select id from auth.users where email = 'YOUR EMAIL');
 - Consent is stored as a history (one row per consent given or withdrawn), never edited.
 - Health screening answers that need a follow-up are flagged on the coach's client page.
 - Never commit `.env.local` or any Supabase service key.
+- `SUPABASE_SERVICE_ROLE_KEY` (Vercel, server only) is used for one job: the coach adding a client (Clients > Add client) and that client setting their password from the invite link. Invite links work once, for 7 days; only a hash of the link is stored.
 
 ## Checks
 
