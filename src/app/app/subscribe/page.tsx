@@ -173,7 +173,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
           </label>
           <button className="btn primary block">{sub?.trial_used ? `Restart for £${SELF_GUIDED.monthly} a month` : `Start my ${SELF_GUIDED.freeDays} free days`}</button>
           <span className="muted small" style={{ textAlign: "center" }}>
-            {sub?.trial_used ? "" : `Then £${SELF_GUIDED.monthly} a month. `}Cancel any time. You&apos;ll pay on Stripe&apos;s secure page, and card details never touch this app.
+            {sub?.trial_used ? "" : `Then £${SELF_GUIDED.monthly} a month. `}Cancel any time. Got a code? Add it on the next page. You&apos;ll pay on Stripe&apos;s secure page, and card details never touch this app.
           </span>
         </form>
       )}

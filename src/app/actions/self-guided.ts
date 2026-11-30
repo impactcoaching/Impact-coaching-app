@@ -26,6 +26,8 @@ export async function startCheckout(form: FormData) {
       client_reference_id: user.id,
       ...(sub?.stripe_customer_id ? { customer: sub.stripe_customer_id } : { customer_email: user.email }),
       payment_method_collection: "always",
+      // A "Promotion code" box on Stripe's page, for codes Adam makes in Stripe (e.g. a free month for testers).
+      allow_promotion_codes: true,
       subscription_data: {
         metadata: { client_id: user.id },
         // 7 free days, once per person.
