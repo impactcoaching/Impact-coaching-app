@@ -4,7 +4,7 @@ import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
 import { PhotoCompare, type Photo } from "@/components/PhotoCompare";
 import { markCheckinSeen, saveClientSettings } from "@/app/actions/checkins";
-import { GENERAL, MEASUREMENTS, MODULES, POSE_TEMPLATES, SCALE_MAX, WEEKDAY_NAMES, flagsFor, posesFor, suggestModule, type ModuleKey, type Question } from "@/lib/checkins";
+import { GENERAL, MEASUREMENTS, MODULES, SCALE_MAX, WEEKDAY_NAMES, flagsFor, posesFor, suggestModule, type ModuleKey, type Question } from "@/lib/checkins";
 import { ReplyForm } from "./ReplyForm";
 import { addDays } from "@/lib/nutrition";
 import { countedMinutes } from "@/lib/cardio";
@@ -75,7 +75,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   const prev = checkins[idx + 1] ?? null;
 
   const module: ModuleKey = (settings?.checkin_module as ModuleKey) ?? suggestModule(intake?.goal ?? null, !!intake?.competes, intake?.division ?? null);
-  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.sex ?? null);
+  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.federation ?? null);
 
   const sign = async (bucket: string, paths: string[]) => {
     const out: Record<string, string> = {};
@@ -326,7 +326,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
             <span>
               Photo poses, one per line{" "}
               <span className="hint">
-                ({intake?.competes && intake?.division ? `${intake.federation ?? ""} ${intake.division}`.trim() : "not competing"}; the starting list comes from their division)
+                ({intake?.competes && intake?.division ? `${intake.federation ?? ""} ${intake.division}`.trim() : "not competing"}; the standard list follows their federation and class)
               </span>
             </span>
             <textarea name="poses" className="ctl" rows={Math.min(12, poses.length + 1)} defaultValue={poses.join("\n")} />
@@ -334,7 +334,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
           {settings?.poses ? (
             <label className="check small">
               <input type="checkbox" name="use_template" />
-              Go back to the standard list for {intake?.division && POSE_TEMPLATES[intake.division] ? intake.division : "their goal"}
+              Go back to the standard list for {intake?.competes && intake?.division ? `${intake.federation ?? ""} ${intake.division}`.trim() : "their goal"}
             </label>
           ) : null}
           {intake?.sex === "female" ? (

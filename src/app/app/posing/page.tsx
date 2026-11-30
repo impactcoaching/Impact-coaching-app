@@ -66,7 +66,7 @@ export default async function PosingPage() {
         userId={user.id}
         today={today}
         weekDates={week.dates}
-        poses={practicePoses(settings?.poses as string[] | null, intake?.division ?? null, intake?.sex ?? null)}
+        poses={practicePoses(settings?.poses as string[] | null, intake?.division ?? null, intake?.federation ?? null)}
         hold={(settings?.posing_hold_s as number | null) ?? 20}
         target={{ sessions: (settings?.posing_sessions as number | null) ?? null, minutes: (settings?.posing_minutes as number | null) ?? null }}
         logs={(logs ?? []).map((l) => ({ id: l.id as string, date: l.log_date as string, minutes: Number(l.minutes) }))}

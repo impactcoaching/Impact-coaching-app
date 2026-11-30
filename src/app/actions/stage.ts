@@ -1,5 +1,6 @@
 "use server";
 
+import { DIVISIONS, FEDERATIONS } from "@/lib/options";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCoach, requireProfile } from "@/lib/auth";
@@ -107,6 +108,16 @@ export async function saveShowDate(_prev: Result | null, form: FormData): Promis
   if (!clientId.success || (show && !isDate(show))) return { error: "Pick a date." };
   const { error } = await supabase.from("client_settings").upsert({ client_id: clientId.data, show_date: show || null }, { onConflict: "client_id" });
   if (error) return { error: "Couldn't save. Has SQL 0032 been run?" };
+  // Federation and class drive their stage poses. Only saved when the form sends them.
+  if (form.has("federation")) {
+    const federation = String(form.get("federation") ?? "");
+    const division = String(form.get("division") ?? "");
+    if ((federation && !(FEDERATIONS as readonly string[]).includes(federation)) || (division && !(DIVISIONS as readonly string[]).includes(division))) return { error: "Pick a federation and class from the list." };
+    const patch = { federation: federation || null, division: division || null, ...(division ? { competes: true } : {}) };
+    const { data, error: e2 } = await supabase.from("client_intake").update(patch).eq("client_id", clientId.data).select("client_id");
+    if (e2) return { error: "Couldn't save the federation and class." };
+    if (!data?.length) return { error: "Show date saved. Federation and class need their sign-up details first." };
+  }
   refreshClient(clientId.data);
   return { ok: "Saved" };
 }

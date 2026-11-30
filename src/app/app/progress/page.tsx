@@ -11,7 +11,7 @@ export default async function ProgressPage() {
   const [{ data: rows }, { data: settings }, { data: intake }, allowed] = await Promise.all([
     supabase.from("progress_photos").select("id, pose, taken_on, path").eq("client_id", user.id).order("taken_on", { ascending: false }).limit(300),
     supabase.from("client_settings").select("poses").eq("client_id", user.id).maybeSingle(),
-    supabase.from("client_intake").select("competes, division, sex").eq("client_id", user.id).maybeSingle(),
+    supabase.from("client_intake").select("competes, federation, division").eq("client_id", user.id).maybeSingle(),
     hasConsent(supabase, user.id, "progress_photos"),
   ]);
   const paths = (rows ?? []).map((r) => r.path);
@@ -21,7 +21,7 @@ export default async function ProgressPage() {
     data?.forEach((d) => d.path && d.signedUrl && (signed[d.path] = d.signedUrl));
   }
   const photos: Photo[] = (rows ?? []).filter((r) => signed[r.path]).map((r) => ({ id: r.id, pose: r.pose, taken_on: r.taken_on, url: signed[r.path] }));
-  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.sex ?? null);
+  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.federation ?? null);
 
   return (
     <>

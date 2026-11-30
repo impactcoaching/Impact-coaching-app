@@ -123,8 +123,8 @@ export async function saveClientSettings(form: FormData) {
     .map((s) => s.trim())
     .filter(Boolean);
   const day = Number(form.get("checkin_day"));
-  const { data: intake } = await supabase.from("client_intake").select("competes, division, sex").eq("client_id", String(form.get("client_id") ?? "")).maybeSingle();
-  const standard = templatePoses(!!intake?.competes, intake?.division ?? null, intake?.sex ?? null);
+  const { data: intake } = await supabase.from("client_intake").select("competes, federation, division").eq("client_id", String(form.get("client_id") ?? "")).maybeSingle();
+  const standard = templatePoses(!!intake?.competes, intake?.division ?? null, intake?.federation ?? null);
   const sameAsStandard = poses.length === standard.length && poses.every((p, i) => p === standard[i]);
   const parsed = settingsInput.safeParse({
     client_id: form.get("client_id"),

@@ -1,4 +1,5 @@
 // Check-in questions, goal modules and photo pose templates.
+import { stagePoses } from "@/lib/poses";
 
 export type Scale = { key: string; label: string; low: string; high: string; optional?: boolean };
 export type NumberQ = { key: string; label: string; unit?: string; step?: number; optional?: boolean };
@@ -123,36 +124,16 @@ export function suggestModule(goal: string | null, competes: boolean, division: 
 }
 
 const RELAXED = ["Relaxed front", "Relaxed side", "Relaxed back"];
-/** Every stage class is judged in quarter turns first (front, then turning right). */
-const QUARTER_TURNS = ["Quarter turn: front", "Quarter turn: left side", "Quarter turn: back", "Quarter turn: right side"];
-const MANDATORIES = ["Front double biceps", "Front lat spread", "Side chest", "Back double biceps", "Back lat spread", "Side triceps", "Abdominals and thigh"];
 
-/**
- * Stage photo poses for each class: the quarter turns, then the class's own poses
- * (IFBB-style naming, which UKBFF, NPC, PCA and most federations follow). Federations
- * differ a little, so Adam can edit the list for each client.
- */
-export const POSE_TEMPLATES: Record<string, string[]> = {
-  Bikini: [...QUARTER_TURNS, "Bikini front pose", "Bikini back pose"],
-  Wellness: [...QUARTER_TURNS, "Wellness front pose", "Wellness back pose"],
-  Figure: QUARTER_TURNS,
-  Fitness: QUARTER_TURNS,
-  "Men's physique": [...QUARTER_TURNS, "Physique front pose", "Physique back pose"],
-  "Women's physique": [...QUARTER_TURNS, "Front double biceps", "Side chest", "Back double biceps", "Side triceps", "Abdominals and thigh"],
-  "Classic physique": [...QUARTER_TURNS, "Front double biceps", "Side chest", "Back double biceps", "Abdominals and thigh", "Front vacuum", "Favourite classic pose"],
-  Bodybuilding: [...QUARTER_TURNS, ...MANDATORIES],
-};
-
-/** The standard list: competitors get their class's stage poses (men's bodybuilding adds most muscular); everyone else relaxed front, side and back. */
-export function templatePoses(competes: boolean, division: string | null, sex?: string | null): string[] {
-  const stage = competes && division ? POSE_TEMPLATES[division] ?? [] : [];
-  if (!stage.length) return RELAXED;
-  return division === "Bodybuilding" && sex !== "female" ? [...stage, "Most muscular"] : stage;
+/** The standard list: competitors get their federation's poses for their class (see poses.ts); everyone else relaxed front, side and back. */
+export function templatePoses(competes: boolean, division: string | null, federation?: string | null): string[] {
+  const stage = competes ? stagePoses(federation, division) : [];
+  return stage.length ? stage : RELAXED;
 }
 
-export function posesFor(custom: string[] | null | undefined, competes: boolean, division: string | null, sex?: string | null): string[] {
+export function posesFor(custom: string[] | null | undefined, competes: boolean, division: string | null, federation?: string | null): string[] {
   if (custom && custom.length) return custom;
-  return templatePoses(competes, division, sex);
+  return templatePoses(competes, division, federation);
 }
 
 export function scoreLabel(v: unknown) {
