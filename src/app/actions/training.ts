@@ -121,6 +121,15 @@ export async function markLogSeen(form: FormData) {
   if (data) revalidatePath(`/coach/clients/${data.client_id}/training`);
 }
 
+/** Adam keeps a set video past the 8-week tidy-up, or lets it go again. */
+export async function keepSetVideo(form: FormData) {
+  const { supabase } = await requireCoach();
+  const path = z.string().min(3).max(300).parse(form.get("path"));
+  const keep = form.get("keep") === "1";
+  const { data } = await supabase.from("set_logs").update({ video_keep: keep }).eq("video_path", path).select("client_id");
+  if (data?.[0]) revalidatePath(trainingPath(data[0].client_id as string));
+}
+
 // ---------- client ----------
 
 const setLog = z.object({
@@ -155,6 +164,7 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   if (!w) return { error: "This session isn't in your programme any more." };
   // Videos must be in the client's own folder.
   if (sets.some((s) => s.video_path && !inFolder(s.video_path, user.id))) return { error: "That video couldn't be attached." };
+  if (sets.filter((s) => s.video_path).length > 6) return { error: "You can send up to 6 videos in one workout." };
   const { data: log, error } = await supabase
     .from("workout_logs")
     .insert({ client_id: user.id, workout_id: workoutId, workout_name: w.name, started_at: startedAt, finished_at: new Date().toISOString(), client_note: note })
