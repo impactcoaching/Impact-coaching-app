@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { adminClient } from "@/lib/supabase/admin";
 import { ALLERGIES, ALL_EQUIPMENT, CLASS_FOCUS, EATS, FOCUS_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
 
 export type IntakeState = { error?: string } | undefined;
@@ -173,7 +173,7 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   // Someone Adam added himself is already his client, so they skip the review list.
   // Only the server key can set this; if it's missing they simply wait for "Accept as a client".
   if (user.app_metadata?.added_by_coach) {
-    const admin = createAdminClient();
+    const admin = adminClient();
     if (admin) {
       const { error: activeErr } = await admin.from("profiles").update({ status: "active" }).eq("id", user.id).eq("status", "pending");
       if (activeErr) console.error("intake activate", activeErr);

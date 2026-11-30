@@ -5,7 +5,7 @@ import { ClientTabs } from "@/components/ClientTabs";
 import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
 import { NewInviteLink } from "@/components/NewInviteLink";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { adminClient } from "@/lib/supabase/admin";
 import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
 import { CoachWeight } from "@/components/home/CoachWeight";
@@ -47,7 +47,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   // A client Adam added who hasn't finished signing up can be sent a fresh link.
   let invite: { started: boolean } | null = null;
   if (c.status === "signing_up") {
-    const meta = (await createAdminClient()?.auth.admin.getUserById(c.id))?.data?.user?.app_metadata;
+    const meta = (await adminClient()?.auth.admin.getUserById(c.id))?.data?.user?.app_metadata;
     if (meta?.added_by_coach) invite = { started: Boolean(meta.invite_used_at) };
   }
   const yes = intake ? SCREENING.filter((s) => (intake.screening as Record<string, boolean>)[s.key]) : [];

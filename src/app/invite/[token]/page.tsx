@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, splitToken } from "@/lib/invite";
 import { InviteForm } from "./InviteForm";
 
@@ -9,7 +9,7 @@ export const metadata = { title: "Your Impact Coaching app", robots: { index: fa
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const parts = splitToken(decodeURIComponent(token));
-  const admin = createAdminClient();
+  const admin = adminClient();
   const user = parts && admin ? (await admin.auth.admin.getUserById(parts.userId)).data?.user : null;
   const ok = Boolean(parts && user?.email && inviteMatches(parts.secret, user.app_metadata));
   const first = String(user?.user_metadata?.full_name ?? "").split(" ")[0] || "there";

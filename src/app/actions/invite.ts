@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCoach } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, inviteUrl, newInvite, splitToken } from "@/lib/invite";
 
 const NO_KEY = "This needs one setting in Vercel first: SUPABASE_SERVICE_ROLE_KEY. Add it, redeploy, then try again.";
@@ -22,7 +22,7 @@ export async function addClient(_prev: AddClientResult, form: FormData): Promise
   await requireCoach();
   const parsed = addSchema.safeParse({ full_name: form.get("full_name"), email: form.get("email") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const admin = createAdminClient();
+  const admin = adminClient();
   if (!admin) return { error: NO_KEY };
   const { full_name, email } = parsed.data;
 
@@ -54,7 +54,7 @@ export async function newInviteLink(_prev: InviteLinkResult, form: FormData): Pr
   const { supabase } = await requireCoach();
   const id = z.string().uuid().safeParse(form.get("id"));
   if (!id.success) return { error: "Something went wrong. Please refresh and try again." };
-  const admin = createAdminClient();
+  const admin = adminClient();
   if (!admin) return { error: NO_KEY };
   const { data: p } = await supabase.from("profiles").select("role, status").eq("id", id.data).maybeSingle();
   if (!p || p.role !== "client" || p.status !== "signing_up") return { error: "They've already finished signing up, so they can sign in as normal." };
@@ -78,7 +78,7 @@ export async function acceptInvite(_prev: AcceptInviteResult, form: FormData): P
   const parsed = acceptSchema.safeParse({ token: form.get("token"), password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const parts = splitToken(parsed.data.token);
-  const admin = createAdminClient();
+  const admin = adminClient();
   if (!parts || !admin) return { error: "This link isn't working. Please ask Adam for a new one." };
   const { data } = await admin.auth.admin.getUserById(parts.userId);
   const user = data?.user;
