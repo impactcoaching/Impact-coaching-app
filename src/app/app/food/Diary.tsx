@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { deleteFoodLog, logFoods, saveDay, sendEatingOut, updateFoodLog } from "@/app/actions/nutrition";
+import { deleteFoodLog, deleteSavedMeal, logFoods, saveDay, saveMeal, sendEatingOut, updateFoodLog } from "@/app/actions/nutrition";
 import { logRestaurantEstimate, suggestFromMenu, type MenuPick } from "@/app/actions/ai";
 import { FoodPicker } from "@/components/FoodPicker";
 import { createClient } from "@/lib/supabase/client";
@@ -27,7 +27,8 @@ import {
   type Totals,
 } from "@/lib/nutrition";
 
-export type LogRow = Totals & { id: string; meal: string; name: string; grams: number | null; eating_out: boolean };
+export type LogRow = Totals & { id: string; meal: string; name: string; grams: number | null; eating_out: boolean; food_id?: string | null };
+export type SavedMeal = { id: string; name: string; items: { food_id: string; grams: number }[] };
 type Out = { id: string; note: string | null; coach_reply: string | null; replied_at: string | null; created_at: string };
 
 const EATING_OUT = "Eating out";
@@ -79,6 +80,8 @@ export function Diary({
   eats = null,
   allergies = [],
   loggedDays = [],
+  saved = [],
+  yesterday = {},
 }: {
   userId: string;
   date: string;
@@ -104,6 +107,10 @@ export function Diary({
   allergies?: string[];
   /** Days logged in the last 7, shown while there's no plan yet. */
   loggedDays?: string[];
+  /** The client's saved meals, newest first. */
+  saved?: SavedMeal[];
+  /** Yesterday's foods by meal, for "Same as yesterday". */
+  yesterday?: Record<string, SavedMeal["items"]>;
 }) {
   const [foods, setFoods] = useState(initialFoods);
   const [water, setWater] = useState(initialWater);
@@ -118,6 +125,9 @@ export function Diary({
   const mealsKey = `impact-meals:${userId}`;
   const [myMeals, setMyMeals] = useState<string[]>([]);
   const [newMeal, setNewMeal] = useState<string | null>(null);
+  const [saveFor, setSaveFor] = useState<{ meal: string; name: string } | null>(null);
+  const [savedFor, setSavedFor] = useState<string | null>(null);
+  const [justSaved, setJustSaved] = useState<string | null>(null);
   useEffect(() => {
     try {
       const v = JSON.parse(localStorage.getItem(mealsKey) ?? "[]");
@@ -187,6 +197,13 @@ export function Diary({
     const base = t!.meals[mi].items[ii];
     return swaps[`${mi}:${ii}`] ?? base;
   };
+  /** A starting name for a saved meal: its first two foods, e.g. "Greek yoghurt and Granola". */
+  const mealName = (rows: LogRow[]) =>
+    rows
+      .slice(0, 2)
+      .map((r) => r.name.replace(/\s*\(.*\)$/, ""))
+      .join(" and ")
+      .slice(0, 60);
   const loggedMeal = (name: string) => logs.some((l) => l.meal === name);
 
   return (
@@ -512,8 +529,58 @@ export function Diary({
                   <button className="link small" style={{ color: "var(--muted)" }} onClick={() => saveMyMeals(myMeals.filter((m) => m !== meal))} aria-label={`Remove ${meal}`}>
                     Remove meal
                   </button>
+                ) : rows.some((r) => r.food_id && r.grams) && saveFor?.meal !== meal ? (
+                  justSaved === meal ? (
+                    <span className="small muted">Saved ✓</span>
+                  ) : (
+                    <button className="link small" onClick={() => setSaveFor({ meal, name: mealName(rows) })}>
+                      ☆ Save as a meal
+                    </button>
+                  )
                 ) : null}
               </div>
+              {saveFor?.meal === meal ? (
+                <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
+                  <label className="field" style={{ flex: 1, margin: 0 }}>
+                    <span>Name this meal</span>
+                    <input className="ctl" value={saveFor.name} maxLength={60} autoFocus onChange={(e) => setSaveFor({ meal, name: e.target.value })} />
+                  </label>
+                  <button
+                    className="btn primary small"
+                    disabled={busy || !saveFor.name.trim()}
+                    onClick={() =>
+                      run(async () => {
+                        const items = rows.filter((r) => r.food_id && r.grams).map((r) => ({ food_id: r.food_id as string, grams: Number(r.grams) }));
+                        const r = await saveMeal({ name: saveFor.name, items });
+                        if (!r.error) {
+                          setSaveFor(null);
+                          setJustSaved(meal);
+                        }
+                        return r;
+                      })
+                    }
+                  >
+                    Save
+                  </button>
+                  <button className="btn small" onClick={() => setSaveFor(null)}>
+                    Cancel
+                  </button>
+                </div>
+              ) : null}
+              {saved.length || (!rows.length && yesterday[meal]?.length) ? (
+                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                  {saved.length ? (
+                    <button className="mini pink" onClick={() => setSavedFor(meal)}>
+                      ★ Saved meals
+                    </button>
+                  ) : null}
+                  {!rows.length && yesterday[meal]?.length ? (
+                    <button className="mini" disabled={busy} onClick={() => run(() => logFoods({ date, meal, entries: yesterday[meal].slice(0, 30) }))}>
+                      ↺ Same as yesterday
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -597,6 +664,25 @@ export function Diary({
             setSwaps((cur) => ({ ...cur, [`${swap.meal}:${swap.item}`]: { food_id: f.id, grams: g } }));
             setSwap(null);
           }}
+        />
+      ) : null}
+
+      {savedFor ? (
+        <SavedMeals
+          meal={savedFor}
+          saved={saved}
+          byId={byId}
+          kj={kj}
+          busy={busy}
+          onLog={(m) =>
+            run(async () => {
+              const r = await logFoods({ date, meal: savedFor, entries: m.items });
+              if (!r.error) setSavedFor(null);
+              return r;
+            })
+          }
+          onDelete={(m) => run(() => deleteSavedMeal(m.id))}
+          onClose={() => setSavedFor(null)}
         />
       ) : null}
 
@@ -764,6 +850,73 @@ function EatingOut({
         <hr className="sep" />
         <button className="btn" onClick={onLog}>
           + Log what you had
+        </button>
+      </aside>
+    </>,
+    document.body,
+  );
+}
+
+function SavedMeals({
+  meal,
+  saved,
+  byId,
+  kj,
+  busy,
+  onLog,
+  onDelete,
+  onClose,
+}: {
+  meal: string;
+  saved: SavedMeal[];
+  byId: Map<string, Food>;
+  kj: boolean;
+  busy: boolean;
+  onLog: (m: SavedMeal) => void;
+  onDelete: (m: SavedMeal) => void;
+  onClose: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  return createPortal(
+    <>
+      <div className="scrim" onClick={onClose} />
+      <aside className="panel" role="dialog" aria-label="Saved meals">
+        <div className="panel-head">
+          <div>
+            <span className="eyebrow">Add to {meal}</span>
+            <h2>Your saved meals</h2>
+          </div>
+          <button className="iconbtn" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {saved.map((m) => {
+          const t = sum(m.items.map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));
+          return (
+            <div key={m.id} className="bx">
+              <div className="bx-head">
+                <div>
+                  <b>{m.name}</b>
+                  <div className="muted small">
+                    {m.items.length} {m.items.length === 1 ? "food" : "foods"} · {energyText(t.kcal, kj)} · P {Math.round(t.protein_g)} · C {Math.round(t.carbs_g)} · F {Math.round(t.fat_g)}
+                  </div>
+                </div>
+                {editing ? (
+                  <button className="mini" disabled={busy} onClick={() => onDelete(m)} aria-label={`Delete ${m.name}`}>
+                    Delete
+                  </button>
+                ) : (
+                  <button className="mini pink" disabled={busy} onClick={() => onLog(m)}>
+                    Log it
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        <span className="muted small">Logging a saved meal adds each food on its own, so you can change any amount after.</span>
+        <button className="link small" style={{ alignSelf: "flex-start" }} onClick={() => setEditing((e) => !e)}>
+          {editing ? "Done" : "Edit saved meals"}
         </button>
       </aside>
     </>,

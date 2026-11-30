@@ -5,7 +5,7 @@ import { currentPeakWeek } from "@/lib/peak-server";
 import { aiEnabled } from "@/lib/ai";
 import { peakDate, peakLabel } from "@/lib/peak";
 import { addDays, isDate, menuWeekFor, menuWeeks, pickDayType, showsKj, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
-import { Diary, type LogRow } from "./Diary";
+import { Diary, type LogRow, type SavedMeal } from "./Diary";
 import { SupplementsList } from "@/components/SupplementsList";
 import { readSupplements } from "@/lib/supplements";
 
@@ -37,6 +37,14 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("client_intake").select("*").eq("client_id", user.id).maybeSingle(),
     supabase.from("client_settings").select("supplements").eq("client_id", user.id).maybeSingle(),
   ]);
+  // Saved meals (needs SQL 0036; empty until it's run) and yesterday's meals, for "Same as yesterday".
+  const [{ data: savedRows }, { data: yLogs }] = await Promise.all([
+    supabase.from("saved_meals").select("id, name, items").eq("client_id", user.id).order("created_at", { ascending: false }).limit(60),
+    supabase.from("food_logs").select("meal, food_id, grams").eq("client_id", user.id).eq("log_date", addDays(date, -1)).not("food_id", "is", null).order("created_at").limit(200),
+  ]);
+  const saved: SavedMeal[] = (savedRows ?? []).map((r) => ({ id: r.id as string, name: r.name as string, items: (r.items as SavedMeal["items"]) ?? [] }));
+  const yesterday: Record<string, SavedMeal["items"]> = {};
+  for (const l of yLogs ?? []) if (l.food_id && l.grams) (yesterday[l.meal as string] ??= []).push({ food_id: l.food_id as string, grams: Number(l.grams) });
   // Before there's a plan, show how many of the last 7 days they've logged.
   const { data: weekLogs } = plan
     ? { data: null }
@@ -110,6 +118,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       aiOn={aiEnabled() && profile.status !== "trial"}
       trial={profile.status === "trial"}
       loggedDays={loggedDays}
+      saved={saved}
+      yesterday={yesterday}
       dietaryNeeds={(intake?.dietary_needs as string | null | undefined) ?? null}
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}
