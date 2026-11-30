@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
-import { addWorkout, createProgramme, deleteWorkout, markLogSeen, setProgrammeLive } from "@/app/actions/training";
+import { addWorkout, createProgramme, deleteWorkout, keepSetVideo, markLogSeen, setProgrammeLive } from "@/app/actions/training";
 import type { Exercise, PlanExercise } from "@/lib/training";
 import { Builder } from "./Builder";
 import { ProgrammeEdit } from "./ProgrammeEdit";
@@ -65,6 +65,14 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     data?.forEach((d) => {
       if (d.path && d.signedUrl) signed[d.path] = d.signedUrl;
     });
+  }
+  // Which clips Adam has kept past the 8-week tidy-up (needs 0035_set_video_cleanup.sql).
+  const kept = new Set<string>();
+  let canKeep = false;
+  if (paths.length) {
+    const { data, error } = await supabase.from("set_logs").select("video_path, video_keep").in("video_path", paths);
+    canKeep = !error;
+    data?.forEach((r) => r.video_keep && kept.add(r.video_path as string));
   }
 
   return (
@@ -214,9 +222,20 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                             {sets
                               .filter((s) => s.video_path && signed[s.video_path])
                               .map((s) => (
-                                <a key={s.set_number} className="mini pink" href={signed[s.video_path!]} target="_blank" rel="noopener">
-                                  ▶ Set {s.set_number}
-                                </a>
+                                <span key={s.set_number} className="row" style={{ gap: 4, flexWrap: "nowrap", display: "inline-flex", marginRight: 6 }}>
+                                  <a className="mini pink" href={signed[s.video_path!]} target="_blank" rel="noopener">
+                                    ▶ Set {s.set_number}
+                                  </a>
+                                  {canKeep ? (
+                                    <form action={keepSetVideo}>
+                                      <input type="hidden" name="path" value={s.video_path!} />
+                                      <input type="hidden" name="keep" value={kept.has(s.video_path!) ? "0" : "1"} />
+                                      <button className={`mini${kept.has(s.video_path!) ? " done" : ""}`} title={kept.has(s.video_path!) ? "Kept. Tap to let it clear after 8 weeks" : "Keep this video past 8 weeks"}>
+                                        {kept.has(s.video_path!) ? "Kept ✓" : "Keep"}
+                                      </button>
+                                    </form>
+                                  ) : null}
+                                </span>
                               ))}
                           </td>
                         </tr>
@@ -229,7 +248,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
           })
         )}
         <p className="muted small" style={{ margin: 0 }}>
-          A + after a set means they did the intensifier.
+          A + after a set means they did the intensifier. Videos clear after 8 weeks unless you tap Keep.
         </p>
       </div>
     </>

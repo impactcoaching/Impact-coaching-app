@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { finishWorkout } from "@/app/actions/training";
 import { createClient } from "@/lib/supabase/client";
+import { MAX_VIDEO_SECONDS, VideoTooLong, shrinkVideo } from "@/lib/shrink-video";
 import { DemoPlayer } from "@/components/DemoPlayer";
 import { effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 
@@ -21,7 +22,9 @@ export type TrackerExercise = PlanExercise & {
 };
 
 type Part = { weight: string; reps: string };
-type Row = { weight: string; reps: string; done: boolean; int: boolean; parts: Part[]; video: string | null; uploading?: boolean };
+type Row = { weight: string; reps: string; done: boolean; int: boolean; parts: Part[]; video: string | null; uploading?: string | null };
+/** Videos a client can send in one workout, to keep uploads and storage sensible. */
+const MAX_VIDEOS = 6;
 const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
 /** Round to the nearest 0.5 kg for a suggested drop weight. */
 const half = (n: number) => Math.round(n * 2) / 2;
@@ -55,8 +58,10 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
     }
   }, [rest, restLeft]);
 
-  const row = (k: string): Row => rows[k] ?? { weight: "", reps: "", done: false, int: false, parts: [], video: null };
-  const set = (k: string, patch: Partial<Row>) => setRows((cur) => ({ ...cur, [k]: { ...row(k), ...patch } }));
+  const blank: Row = { weight: "", reps: "", done: false, int: false, parts: [], video: null };
+  const row = (k: string): Row => rows[k] ?? blank;
+  // Works from the latest rows, so a video finishing in the background doesn't undo numbers typed meanwhile.
+  const set = (k: string, patch: Partial<Row>) => setRows((cur) => ({ ...cur, [k]: { ...(cur[k] ?? blank), ...patch } }));
 
   const total = useMemo(() => exercises.reduce((a, e) => a + e.warmup_sets + e.work_sets, 0), [exercises]);
   const done = Object.values(rows).filter((r) => r.done).length;
@@ -78,6 +83,12 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
   }
 
   function chooseVideo(k: string) {
+    setError(null);
+    const used = Object.entries(rows).filter(([key2, r]) => key2 !== k && (r.video || r.uploading)).length;
+    if (used >= MAX_VIDEOS) {
+      setError(`You can send up to ${MAX_VIDEOS} videos in one workout. Pick your most useful ones.`);
+      return;
+    }
     fileFor.current = k;
     fileInput.current?.click();
   }
@@ -85,20 +96,33 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
   async function upload(file: File) {
     const k = fileFor.current;
     if (!k) return;
-    if (file.size > 50 * 1024 * 1024) {
-      setError("That video is over 50 MB. Trim it to the one set and try again.");
+    set(k, { uploading: "Getting it ready…" });
+    let small: File;
+    try {
+      small = await shrinkVideo(file, (pct) => set(k, { uploading: `Shrinking ${pct}%` }));
+    } catch (e) {
+      set(k, { uploading: null });
+      setError(e instanceof VideoTooLong ? `That clip is over ${MAX_VIDEO_SECONDS} seconds. Trim it to the one set in your Photos app and try again.` : "That video couldn't be read. Try another one.");
       return;
     }
-    set(k, { uploading: true });
-    const ext = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (small.size > 100 * 1024 * 1024) {
+      set(k, { uploading: null });
+      setError("That video is too big to send. Trim it to the one set and try again.");
+      return;
+    }
+    set(k, { uploading: "Uploading…" });
+    const ext = (small.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
     const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-    const { error: upErr } = await createClient().storage.from("set-videos").upload(path, file, { contentType: file.type || "video/mp4" });
+    const { error: upErr } = await createClient().storage.from("set-videos").upload(path, small, { contentType: small.type || "video/mp4" });
     if (upErr) {
-      set(k, { uploading: false });
+      set(k, { uploading: null });
       setError("The video didn't upload. Check your signal and try again.");
       return;
     }
-    set(k, { uploading: false, video: path });
+    const before = row(k).video;
+    set(k, { uploading: null, video: path });
+    // A replaced clip isn't needed any more.
+    if (before) void createClient().storage.from("set-videos").remove([before]);
   }
 
   function finish() {
@@ -109,7 +133,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
           const r = row(key(e.id, kind, j + 1));
           const parts: IntensifierPart[] = r.parts.map((p) => ({ weight_kg: num(p.weight), reps: num(p.reps) === null ? null : Math.round(num(p.reps)!) }));
           const anyPart = parts.some((p) => p.weight_kg !== null || p.reps !== null);
-          if (!r.done && !r.weight && !r.reps && !r.int && !anyPart) return [];
+          if (!r.done && !r.weight && !r.reps && !r.int && !anyPart && !r.video) return [];
           return [
             {
               workout_exercise_id: e.id,
@@ -226,8 +250,8 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
                           </button>
                         ) : null}
                         {film ? (
-                          <button data-tour="film" className={`mini ${r.video ? "done" : "pink"}`} onClick={() => chooseVideo(k)} disabled={r.uploading}>
-                            {r.uploading ? "Uploading…" : r.video ? "Video added ✓" : "🎥 Film this set for Adam"}
+                          <button data-tour="film" className={`mini ${r.video ? "done" : "pink"}`} onClick={() => chooseVideo(k)} disabled={!!r.uploading}>
+                            {r.uploading ? r.uploading : r.video ? "Video added ✓" : "🎥 Film this set for Adam"}
                           </button>
                         ) : null}
                       </div>
@@ -236,6 +260,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
                 );
               }),
             )}
+            {!e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
           </section>
         );
       })}
@@ -257,7 +282,6 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
         ref={fileInput}
         type="file"
         accept="video/*"
-        capture="environment"
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -402,5 +426,33 @@ function IntensifierSheet({ ex, set: n, row: r, onSave, onClose }: { ex: Tracker
         </div>
       </aside>
     </>
+  );
+}
+
+/**
+ * "Send Adam a video" for any exercise. The clip goes on the last working set the client ticked
+ * (or the last working set if none are ticked yet), so Adam sees it beside that set.
+ */
+function SendVideo({ e, rows, row, onPick }: { e: TrackerExercise; rows: Record<string, Row>; row: (k: string) => Row; onPick: (k: string) => void }) {
+  const sets = Array.from({ length: e.work_sets }, (_, j) => j + 1);
+  const withVideo = sets.filter((n) => row(key(e.id, "work", n)).video || row(key(e.id, "work", n)).uploading);
+  const ticked = sets.filter((n) => rows[key(e.id, "work", n)]?.done);
+  const target = withVideo.length ? null : ticked.length ? ticked[ticked.length - 1] : e.work_sets;
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+      {withVideo.map((n) => {
+        const r = row(key(e.id, "work", n));
+        return (
+          <button key={n} className={`mini ${r.video ? "done" : ""}`} onClick={() => onPick(key(e.id, "work", n))} disabled={!!r.uploading}>
+            {r.uploading ? r.uploading : `🎥 Set ${n} video added ✓`}
+          </button>
+        );
+      })}
+      {target ? (
+        <button className="mini" onClick={() => onPick(key(e.id, "work", target))}>
+          🎥 Send Adam a video{ticked.length ? ` of set ${target}` : ""}
+        </button>
+      ) : null}
+    </div>
   );
 }

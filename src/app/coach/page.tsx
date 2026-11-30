@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { loadCoachInbox } from "@/lib/messages-server";
+import { clearOldSetVideos } from "@/lib/set-videos-server";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
@@ -8,6 +9,8 @@ export default async function CoachDashboard() {
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id", { count: "exact", head: true }).is("replied_at", null),
     loadCoachInbox(supabase, user.id),
+    // Tidy up set videos older than 8 weeks (Adam can Keep any he wants). Cheap when there's nothing to do.
+    clearOldSetVideos(supabase, 20).catch(() => 0),
   ]);
   const list = clients ?? [];
   const pending = list.filter((c) => c.status === "pending");
