@@ -68,3 +68,11 @@ export function exerciseMatches(query: string, ex: { name: string; muscle: strin
     have.some((h) => h.startsWith(w) || (w === "pressdown" && (h === "pushdown" || h === "pulldown"))),
   );
 }
+
+/** The same forgiving match for any text, e.g. a template's name, summary and tags. */
+export function textMatches(query: string, text: string): boolean {
+  const want = words(query);
+  if (!want.length) return true;
+  const have = words(text);
+  return want.every((w) => have.some((h) => h.startsWith(w)));
+}
