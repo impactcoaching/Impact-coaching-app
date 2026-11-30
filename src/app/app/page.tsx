@@ -21,7 +21,7 @@ import { HolidayBanner, HolidayFoodCard, PrepCard } from "@/components/home/Stag
 import { RecoveryCard } from "@/components/home/RecoveryCard";
 import { hasConsent } from "@/lib/checkins-server";
 import { nextHoliday, recoveryPlan, stageBasics } from "@/lib/stage-server";
-import { HOLIDAY_DEFAULT_STEPS, recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
+import { recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
 import { addDays } from "@/lib/nutrition";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
@@ -135,7 +135,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       {h.weighIns === "daily" ? <WeighInCard date={today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
       {showPrep && prep ? <PrepCard done={prep.done} total={prep.total} next={prep.next} /> : null}
       {on("food") && holidayFood === "simple" ? (
-        <HolidayFoodCard protein={h.food.eaten.protein_g} proteinTarget={h.food.target?.protein_g ?? null} steps={h.steps.today} stepsTarget={h.steps.target ?? HOLIDAY_DEFAULT_STEPS} />
+        <HolidayFoodCard protein={h.food.eaten.protein_g} proteinTarget={h.food.target?.protein_g ?? null} steps={h.steps.today} stepsTarget={h.steps.target ?? null} />
       ) : on("food") && holidayFood === "track" ? (
         <FoodCard
           style={h.food.style}
@@ -149,10 +149,15 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       ) : null}
       {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
       {on("tiles") ? (
-        <div className="home-tiles">
-          <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} />
+        h.steps.target ? (
+          <div className="home-tiles">
+            <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} />
+            <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
+          </div>
+        ) : (
+          // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
           <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
-        </div>
+        )
       ) : null}
       {on("water") ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
       {on("habits") ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
