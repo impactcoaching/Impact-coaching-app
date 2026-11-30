@@ -1,7 +1,7 @@
 """Three weekly menus per nutrition style (Adam 29 Nov: keep each meal simple, one protein, one carb,
 one fat source, veg for fibre, fruit here and there). Scaled to size by nutrition.py's day()."""
 B="Breakfast";L="Lunch";S="Snack";P="Post-workout";D="Dinner";S2="Snack 2"
-PW="Within an hour or so of training."
+PW="Have this as close to finishing your workout as possible."
 WEEKS = {
  "Balanced": [
   {B:([("Oats, rolled",70),("Greek yoghurt, 0% fat",150),("Frozen mixed berries",100),("Peanut butter",15)],"Oats made with water, yoghurt and berries on top."),
