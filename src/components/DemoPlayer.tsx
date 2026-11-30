@@ -23,7 +23,8 @@ export function DemoPlayer({ exerciseId, name, cues, onClose }: { exerciseId: st
   return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="panel" role="dialog" aria-label={`${name} demo`}>
+      <aside className="panel sheet" role="dialog" aria-label={`${name} demo`}>
+        <div className="sheet-grab" aria-hidden="true" />
         <div className="panel-head">
           <div>
             <span className="eyebrow">Demo</span>

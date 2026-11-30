@@ -560,7 +560,7 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .start-num { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 34px; line-height: 0.9; color: var(--pink); text-shadow: 0 0 14px var(--pink-glow); min-width: 22px; }
 .start-dev { display: block; color: var(--pink-hi); font-family: var(--display); font-style: italic; text-transform: uppercase; font-size: 16px; letter-spacing: 0.02em; }
 
-/* intensifier sheet: a compact bottom sheet on phones, side panel on bigger screens */
+/* .panel.sheet (intensifiers, saved meals, exercise demos): a bottom sheet sized to its content on phones, side panel on bigger screens */
 .linkbtn { background: none; border: 0; padding: 0; color: var(--pink-hi); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .sheet-grab { display: none; }
 .int-log { display: flex; flex-direction: column; gap: 8px; }
