@@ -9,13 +9,19 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { todayIn } from "@/lib/nutrition";
 import { nextHoliday } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN, holidayKit, holidaySwap } from "@/lib/stage";
+import Link from "next/link";
+import { AddExercise } from "./AddExercise";
 
 export default async function WorkoutPage({ params }: { params: Promise<{ workoutId: string }> }) {
   const { workoutId } = await params;
   const { supabase, user, profile } = await requireClientView();
   if (await needsGpCheck(supabase, profile)) redirect("/app/train");
-  const { data: w } = await supabase.from("workouts").select("id, name, notes").eq("id", workoutId).maybeSingle();
+  // "*" so this still works before 0040_own_plans.sql adds workouts.draft.
+  const { data: w } = await supabase.from("workouts").select("*, programmes(*)").eq("id", workoutId).maybeSingle();
   if (!w) notFound();
+  // A self-guided client's own workout (or an empty one started today): they can add exercises as they go.
+  const own = profile.status === "self_guided" && !!(w.programmes as { client_made?: boolean } | null)?.client_made;
+  const { data: lib } = own ? await supabase.from("exercises").select("id, name, muscle, equipment").order("name") : { data: null };
   const { data: plan } = await supabase
     .from("workout_exercises")
     .select("*, exercise:exercises!workout_exercises_exercise_id_fkey(id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues)")
@@ -86,7 +92,19 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
 
   return (
     <>
-      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"} />
+      {own && w.draft && !exercises.length ? (
+        <p className="alert" style={{ margin: 0 }}>
+          Add your first exercise below. Add more as you go, then tap Finish workout at the end.
+        </p>
+      ) : null}
+      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"}
+        extra={own ? <AddExercise workoutId={w.id} library={((lib ?? []) as { id: string; name: string; muscle: string; equipment: string[] | null }[]).map((e) => ({ ...e, equipment: e.equipment ?? [] }))} startOpen={!!w.draft && !exercises.length} /> : null}
+      />
+      {own && !w.draft ? (
+        <Link href={`/app/train/mine/${w.id}`} className="btn small" style={{ alignSelf: "center" }}>
+          Edit this workout
+        </Link>
+      ) : null}
       <div className="row" style={{ justifyContent: "center", paddingTop: 4 }}>
         <PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Print this workout" />
       </div>

@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { finishWorkout } from "@/app/actions/training";
 import { createClient } from "@/lib/supabase/client";
@@ -39,6 +39,7 @@ export function Tracker({
   userId,
   holidayNote,
   videos = true,
+  extra,
 }: {
   workoutId: string;
   name: string;
@@ -48,6 +49,8 @@ export function Tracker({
   holidayNote?: string | null;
   /** Videos to Adam. Off for self-guided clients, who don't get form feedback. */
   videos?: boolean;
+  /** Shown above Finish: a self-guided client's "Add an exercise". */
+  extra?: ReactNode;
 }) {
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [panel, setPanel] = useState<{ ex: TrackerExercise; set: number } | null>(null);
@@ -282,10 +285,11 @@ export function Tracker({
         );
       })}
 
+      {extra}
       <section className="card">
         <label className="field">
           <span>
-            Anything to tell Adam? <span className="hint">(optional)</span>
+            {videos ? "Anything to tell Adam?" : "Notes for next time"} <span className="hint">(optional)</span>
           </span>
           <textarea className="ctl" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Left knee felt a bit sore on the hack squat" />
         </label>

@@ -5,6 +5,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { addDays, todayIn } from "@/lib/nutrition";
 import { RULES, review, strengthTrend, weeklyChange, type Goal, type ReviewResult, type Targets } from "@/lib/self-guided";
 import { nextReviewOn } from "@/lib/self-guided";
+import { fatFloor } from "@/lib/own-plans";
 export { nextReviewOn };
 
 const DAY = 86_400_000;
@@ -23,18 +24,23 @@ export type SgReview = {
   inputs: Record<string, unknown>;
 };
 
-type DayType = { id: string; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; weekdays: number[] | null; week: number | null };
+type DayType = { id: string; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; weekdays: number[] | null; week: number | null; client_made?: boolean };
 
 /** Their average day across the week, as start_self_guided() works it out. */
 function averageKcal(days: DayType[]) {
-  const use = days.filter((d) => d.kcal != null && (d.week == null || d.week === 1));
+  // A client's own days (0040_own_plans.sql) follow Adam's, so they don't count towards the average.
+  const use = days.filter((d) => d.kcal != null && !d.client_made && (d.week == null || d.week === 1));
   const w = (d: DayType) => Math.max(1, d.weekdays?.length ?? 0);
   const total = use.reduce((a, d) => a + w(d), 0);
   return total ? Math.round(use.reduce((a, d) => a + (d.kcal ?? 0) * w(d), 0) / total) : null;
 }
 
-/** Scale every day type of the live plan to the new average, keeping protein, and scale the carb and fat foods in its meals to match. */
-async function applyKcal(db: SupabaseClient, clientId: string, days: DayType[], from: number, to: number) {
+/**
+ * Scale every day type of the live plan (the client's own days too) to the new average, keeping protein, and scale the
+ * carb and fat foods in its meals to match. Fat never goes below Adam's floor (0.5 g per kg): if a cut would take it
+ * there, the carbs take the rest of the cut.
+ */
+async function applyKcal(db: SupabaseClient, clientId: string, days: DayType[], from: number, to: number, fatMin = 0) {
   if (!from || from === to) return;
   const ratio = to / from;
   for (const d of days) {
@@ -43,16 +49,30 @@ async function applyKcal(db: SupabaseClient, clientId: string, days: DayType[], 
     const delta = newK - d.kcal;
     const nonP = d.kcal - 4 * (d.protein_g ?? 0);
     const s = nonP > 0 ? Math.max(0.3, (nonP + delta) / nonP) : 1;
+    let fat = d.fat_g != null ? Math.round(d.fat_g * s) : null;
+    let carbs = d.carbs_g != null ? Math.round(d.carbs_g * s) : null;
+    const floor = d.fat_g != null ? Math.min(d.fat_g, fatMin) : 0;
+    const fatHeld = fat != null && delta < 0 && fat < floor;
+    if (fatHeld) {
+      fat = floor;
+      carbs = Math.max(0, Math.round((newK - 4 * (d.protein_g ?? 0) - 9 * fat) / 4));
+    }
     await db
       .from("day_types")
-      .update({ kcal: newK, carbs_g: d.carbs_g != null ? Math.round(d.carbs_g * s) : null, fat_g: d.fat_g != null ? Math.round(d.fat_g * s) : null })
+      .update({ kcal: newK, carbs_g: carbs, fat_g: fat })
       .eq("id", d.id)
       .eq("client_id", clientId);
     // Meal plans: change the foods that are mostly carbs or fats, never the protein foods.
-    const { data: meals } = await db.from("plan_meals").select("id, plan_meal_items(id, grams, foods(kcal, protein_g))").eq("day_type_id", d.id);
+    const { data: meals } = await db.from("plan_meals").select("id, plan_meal_items(id, grams, foods(kcal, protein_g, carbs_g, fat_g))").eq("day_type_id", d.id);
     type Item = { id: string; grams: number; foods: { kcal: number; protein_g: number } | null };
     const items = (meals ?? []).flatMap((m) => (m.plan_meal_items as unknown as Item[]) ?? []);
-    const other = items.filter((it) => it.foods && Number(it.foods.kcal) > 0 && (4 * Number(it.foods.protein_g)) / Number(it.foods.kcal) < 0.4);
+    type ItemFood = { kcal: number; protein_g: number; carbs_g?: number; fat_g?: number };
+    const share = (it: Item) => {
+      const f = it.foods as ItemFood;
+      return { p: (4 * Number(f.protein_g)) / Number(f.kcal), c: 4 * Number(f.carbs_g ?? 0), fa: 9 * Number(f.fat_g ?? 0) };
+    };
+    // With fat held at its floor, only the carb foods change.
+    const other = items.filter((it) => it.foods && Number(it.foods.kcal) > 0 && share(it).p < 0.4 && (!fatHeld || share(it).c >= share(it).fa));
     const otherK = other.reduce((a, it) => a + (Number(it.grams) / 100) * Number(it.foods!.kcal), 0);
     if (otherK <= 0) continue;
     const f = Math.min(1.6, Math.max(0.4, (otherK + delta) / otherK));
@@ -67,15 +87,15 @@ async function loadState(db: SupabaseClient, clientId: string) {
   const [{ data: plan }, { data: cardio }, { data: nutrition }] = await Promise.all([
     db.from("sg_plans").select("*").eq("client_id", clientId).maybeSingle(),
     db.from("cardio_plans").select("weekly_minutes, daily_steps").eq("client_id", clientId).maybeSingle(),
-    db.from("nutrition_plans").select("id, day_types(id, kcal, protein_g, carbs_g, fat_g, weekdays, week)").eq("client_id", clientId).eq("is_live", true).limit(1).maybeSingle(),
+    db.from("nutrition_plans").select("id, day_types(*)").eq("client_id", clientId).eq("is_live", true).limit(1).maybeSingle(),
   ]);
   const days = ((nutrition?.day_types as DayType[] | undefined) ?? []).slice();
   const current: Targets = { kcal: averageKcal(days) ?? plan?.start_kcal ?? 0, steps: cardio?.daily_steps ?? plan?.start_steps ?? 8000, cardio: cardio?.weekly_minutes ?? plan?.start_cardio ?? 0 };
   return { plan, days, current };
 }
 
-async function applyTargets(db: SupabaseClient, clientId: string, days: DayType[], before: Targets, after: Targets) {
-  if (after.kcal !== before.kcal) await applyKcal(db, clientId, days, before.kcal, after.kcal);
+async function applyTargets(db: SupabaseClient, clientId: string, days: DayType[], before: Targets, after: Targets, fatMin = 0) {
+  if (after.kcal !== before.kcal) await applyKcal(db, clientId, days, before.kcal, after.kcal, fatMin);
   if (after.steps !== before.steps || after.cardio !== before.cardio)
     await db.from("cardio_plans").upsert({ client_id: clientId, daily_steps: after.steps, weekly_minutes: after.cardio }, { onConflict: "client_id" });
 }
@@ -209,7 +229,12 @@ export async function runSelfGuidedReview(clientId: string, checkinId: string): 
   } else {
     await db.from("sg_plans").update({ next_cut: result.nextCut, cuts_in_row: result.outcome === "change" ? result.cutsInRow : plan.cuts_in_row }).eq("client_id", clientId);
   }
-  await applyTargets(db, clientId, days, current, result.after);
+  // Adam's floor for fat: 0.5 g per kg of their latest weigh-in.
+  const latestKg = [...w].sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.kg ?? null;
+  await applyTargets(db, clientId, days, current, result.after, latestKg ? fatFloor(latestKg) : 0);
+  if (result.after.kcal !== current.kcal && days.some((d) => d.client_made)) {
+    result = { ...result, message: `${result.message} Your own days have been updated to match: carb and fat foods have moved a little, protein foods are the same.` };
+  }
   const { current: _c, start: _s, ...rest } = input;
   void _c;
   void _s;

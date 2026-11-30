@@ -36,8 +36,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       .eq("client_id", id)
       .order("started_at", { ascending: false })
       .limit(5);
-  const [{ data: prog }, { data: gym }, { data: library }, { data: logs }, templates, { count: earlierLive }] = await Promise.all([
-    supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  const [{ data: progs }, { data: gym }, { data: library }, { data: logs }, templates, { count: earlierLive }] = await Promise.all([
+    supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     supabase.from("exercises").select("id, name, muscle, equipment, demo_url, cues").order("muscle").order("name"),
     recentLogs(true).then((r) => (r.error ? recentLogs(false) : r)),
@@ -45,6 +45,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
 
+  // A self-guided client's own "My workouts" (0040_own_plans.sql) isn't Adam's programme, so skip it here.
+  const prog = (progs ?? []).find((p) => !p.client_made) ?? null;
   const { data: workouts } = prog
     ? await supabase.from("workouts").select("*").eq("programme_id", prog.id).order("position")
     : { data: null };

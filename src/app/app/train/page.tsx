@@ -10,8 +10,9 @@ import { CardioCard } from "./CardioCard";
 import { PdfDownload } from "@/components/PdfDownload";
 import { nextHoliday, stageBasics } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN } from "@/lib/stage";
+import { copyWorkout, startEmptyWorkout } from "@/app/actions/own-plans";
 
-export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string }> }) {
+export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
   const sp = await searchParams;
   if (await needsGpCheck(supabase, profile)) {
@@ -40,6 +41,13 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const { data: workouts } = prog
     ? await supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position")
     : { data: null };
+  // Self-guided: their own workouts, kept in a "My workouts" programme that's never the live one (0040_own_plans.sql).
+  const selfGuided = profile.status === "self_guided";
+  const { data: ownProg } = selfGuided
+    ? await supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle()
+    : { data: null };
+  type OwnW = { id: string; name: string; position: number; draft?: boolean; workout_exercises: { count: number }[] };
+  const mine = ((ownProg?.workouts as OwnW[] | undefined) ?? []).filter((w) => !w.draft).sort((a, b) => a.position - b.position);
   const { data: logs } = await supabase.from("workout_logs").select("id, workout_id, workout_name, started_at, finished_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
   const today = todayIn(profile.time_zone);
   const week = weekOf(today);
@@ -84,6 +92,46 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </h1>
       {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and Adam can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
+      {sp.saved ? <p className="alert ok">{sp.saved} is saved in My workouts.</p> : null}
+      {sp.err ? <p className="alert error">{sp.err}</p> : null}
+      {selfGuided ? (
+        <section className="card stack" style={{ gap: 10 }}>
+          <span className="eyebrow">My workouts</span>
+          {mine.length ? (
+            mine.map((w) => {
+              const n = w.workout_exercises[0]?.count ?? 0;
+              const when = last.get(w.id);
+              return (
+                <div key={w.id} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                  <Link href={`/app/train/mine/${w.id}`} style={{ color: "var(--fg)", textDecoration: "none", minWidth: 0 }}>
+                    <b>{w.name}</b>
+                    <span className="muted small" style={{ display: "block" }}>
+                      {n} exercise{n === 1 ? "" : "s"}
+                      {when ? ` · last done ${new Date(when).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}` : " · not done yet"} · Edit
+                    </span>
+                  </Link>
+                  <Link href={`/app/train/${w.id}`} className="btn primary small">
+                    Start
+                  </Link>
+                </div>
+              );
+            })
+          ) : (
+            <p className="muted small" style={{ margin: 0 }}>
+              Build your own, copy one of Adam&apos;s below and make it yours, or just start training and save it at the end.
+            </p>
+          )}
+          <Link href="/app/train/mine/new" className="btn primary">
+            + Build a workout
+          </Link>
+          <form action={startEmptyWorkout}>
+            <button className="btn" style={{ width: "100%" }}>
+              Start an empty workout
+            </button>
+          </form>
+        </section>
+      ) : null}
+      {selfGuided && prog ? <span className="eyebrow">Adam&apos;s plan for you · optional</span> : null}
       {away && holiday ? (
         <Link href="/app/holiday" className="st-banner">
           <b>Holiday mode · {HOLIDAY_TRAIN[holiday.train].label}</b>
@@ -112,7 +160,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           </span>
         </Link>
       ) : null}
-      {!prog ? (
+      {!prog && selfGuided ? null : !prog ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
             {profile.status === "trial" ? "Adam is writing your trial workouts around your answers and your gym. They'll show here as soon as they're ready." : "Adam is building your programme. It'll show here as soon as it's ready."}
@@ -175,7 +223,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           {list.map((w) => {
             const n = (w.workout_exercises as unknown as { count: number }[])[0]?.count ?? 0;
             const when = last.get(w.id);
-            return (
+            const card = (
               <Link key={w.id} href={`/app/train/${w.id}`} className="card" data-tour="workout" style={{ textDecoration: "none", color: "var(--fg)" }}>
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <div>
@@ -189,6 +237,17 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
                   <span className="chip pink">Start ›</span>
                 </div>
               </Link>
+            );
+            return selfGuided ? (
+              <div key={w.id} className="stack" style={{ gap: 6 }}>
+                {card}
+                <form action={copyWorkout} style={{ alignSelf: "flex-end" }}>
+                  <input type="hidden" name="workout_id" value={w.id} />
+                  <button className="btn small">Copy and edit</button>
+                </form>
+              </div>
+            ) : (
+              card
             );
           })}
         </div>
