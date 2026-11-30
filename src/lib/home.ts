@@ -6,7 +6,7 @@ export const HOME_CARDS = [
   { id: "weigh", name: "Weigh-in", hint: "Always on", on: true, fixed: true },
   { id: "food", name: "Food today", hint: "What's left to eat today", on: true },
   { id: "workout", name: "Today's workout", hint: "Or rest day", on: true },
-  { id: "tiles", name: "Steps and check-in", hint: "Steps so far and when your check-in is due", on: true },
+  { id: "tiles", name: "Check-in and steps", hint: "When your check-in is due, and your steps if Adam set a target", on: true },
   { id: "water", name: "Water", hint: "How much you've drunk today", on: true },
   { id: "habits", name: "Habits", hint: "Tick off the habits Adam pinned", on: true },
   { id: "supps", name: "Supplements", hint: "Tick off the supplements Adam set", on: true },

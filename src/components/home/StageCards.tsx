@@ -19,22 +19,24 @@ export function HolidayBanner({ holiday, away }: { holiday: Holiday; away: boole
 }
 
 /** "Keep it simple" on holiday: just protein and steps. */
-export function HolidayFoodCard({ protein, proteinTarget, steps, stepsTarget }: { protein: number; proteinTarget: number | null; steps: number | null; stepsTarget: number }) {
+export function HolidayFoodCard({ protein, proteinTarget, steps, stepsTarget }: { protein: number; proteinTarget: number | null; steps: number | null; stepsTarget: number | null }) {
   return (
     <section className="card">
       <span className="eyebrow">Holiday</span>
-      <h2 style={{ margin: 0 }}>Two things a day</h2>
+      <h2 style={{ margin: 0 }}>{stepsTarget ? "Two things a day" : "Keep it simple"}</h2>
       <div className="stack" style={{ gap: 8 }}>
         <div className="row" style={{ justifyContent: "space-between" }}>
           <span>Protein</span>
           <b className="num">{proteinTarget ? `${Math.round(protein)} of ${proteinTarget} g` : "Some at every meal"}</b>
         </div>
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <span>Steps</span>
-          <b className="num">
-            {(steps ?? 0).toLocaleString("en-GB")} of {stepsTarget.toLocaleString("en-GB")}
-          </b>
-        </div>
+        {stepsTarget ? (
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span>Steps</span>
+            <b className="num">
+              {(steps ?? 0).toLocaleString("en-GB")} of {stepsTarget.toLocaleString("en-GB")}
+            </b>
+          </div>
+        ) : null}
       </div>
       <span className="small muted">Everything else, enjoy. Log protein foods on the Food page if you like.</span>
     </section>
