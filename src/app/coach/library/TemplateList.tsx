@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AUDIENCE, COMPETITOR, GOALS, LEVELS, type TemplateKind } from "@/lib/templates";
+import { textMatches } from "@/lib/exercise-search";
 
 export type TemplateCard = {
   id: string;
@@ -24,6 +25,16 @@ export type TemplateCard = {
 
 const any = "";
 
+// Goals that answer to each other. Competitor class programmes are tagged Contest prep, but they're
+// body-part priority splits, so they also count as muscle gain and off-season programmes.
+const GOAL_ALSO: Record<string, string[]> = {
+  "Muscle gain": ["Off-season", "Contest prep"],
+  "Off-season": ["Muscle gain", "Contest prep"],
+  "Contest prep": [],
+};
+const goalFits = (want: string, have: string | null, competitor: string) =>
+  !have || have === want || ((GOAL_ALSO[want] ?? []).includes(have) && (have !== "Contest prep" || competitor === "yes"));
+
 /** Search and filter the templates. There are only ever a few dozen, so it's all done on the page. */
 export function TemplateList({ kind, items }: { kind: TemplateKind; items: TemplateCard[] }) {
   const [q, setQ] = useState("");
@@ -34,18 +45,25 @@ export function TemplateList({ kind, items }: { kind: TemplateKind; items: Templ
   const [comp, setComp] = useState(any);
 
   const goals = [...new Set([...GOALS[kind], ...items.map((i) => i.goal).filter((g): g is string => !!g)])];
-  const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return items.filter(
-      (i) =>
-        (!t || `${i.name} ${i.summary ?? ""} ${i.tags.join(" ")}`.toLowerCase().includes(t)) &&
-        (!goal || i.goal === goal) &&
-        (!level || i.level === level) &&
-        (!days || String(i.days) === days) &&
+  // Each template lists the filters it misses. Exact matches first; if there are none, show the
+  // closest ones (one filter off) rather than an empty page.
+  const { shown, close } = useMemo(() => {
+    const scored = items
+      .filter((i) => !q.trim() || textMatches(q, `${i.name} ${i.summary ?? ""} ${i.tags.join(" ")} ${i.tagLine}`))
+      .map((i) => {
+        const off: string[] = [];
+        if (goal && !goalFits(goal, i.goal, i.competitor)) off.push(i.goal ?? "No goal");
+        if (level && i.level && i.level !== level) off.push(i.level);
+        if (days && i.days != null && String(i.days) !== days) off.push(`${i.days} days`);
         // "Women" shows templates for women and for anyone; same for competitors.
-        (!who || i.audience === who || i.audience === "any") &&
-        (!comp || i.competitor === comp || i.competitor === "any"),
-    );
+        if (who && i.audience !== who && i.audience !== "any") off.push(AUDIENCE[i.audience]);
+        if (comp && i.competitor !== comp && i.competitor !== "any") off.push(COMPETITOR[i.competitor]);
+        return { i, off };
+      });
+    const exact = scored.filter((x) => !x.off.length);
+    if (exact.length) return { shown: exact, close: false };
+    const best = Math.min(...scored.map((x) => x.off.length));
+    return { shown: best === 1 ? scored.filter((x) => x.off.length === 1) : [], close: true };
   }, [items, q, goal, level, days, who, comp]);
   const filtered = !!(q || goal || level || days || who || comp);
 
@@ -112,13 +130,16 @@ export function TemplateList({ kind, items }: { kind: TemplateKind; items: Templ
       ) : !shown.length ? (
         <p className="muted">Nothing matches those filters.</p>
       ) : (
+        <>
+        {close ? <p className="muted small" style={{ margin: 0 }}>No exact match. Closest ones, one filter off:</p> : null}
         <div className="tgrid">
-          {shown.map((i) => (
+          {shown.map(({ i, off }) => (
             <Link key={i.id} href={i.href} className="card tcard">
               <span className="eyebrow">{i.tagLine || "No tags yet"}</span>
               <b className="tcard-name">{i.name}</b>
               {i.summary ? <span className="muted small">{i.summary}</span> : null}
               <span className="small">{i.facts}</span>
+              {off.length ? <span className="chip warn" style={{ alignSelf: "flex-start" }}>{off[0]}</span> : null}
               {i.tags.length || i.missing ? (
                 <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   {i.tags.map((t) => (
@@ -132,6 +153,7 @@ export function TemplateList({ kind, items }: { kind: TemplateKind; items: Templ
             </Link>
           ))}
         </div>
+        </>
       )}
     </>
   );
