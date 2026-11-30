@@ -52,7 +52,7 @@ export function HolidayForm({ holiday, away, today, defaultStart, nearShow, read
       </div>
       <div className="stack" style={{ gap: 6 }}>
         <span className="small" style={{ fontWeight: 600 }}>Where will you train?</span>
-        <div className="choices tight">
+        <div className="choices">
           {(Object.keys(HOLIDAY_TRAIN) as Holiday["train"][]).map((k) => (
             <label key={k} className="choice">
               <input type="radio" name="train" checked={train === k} onChange={() => setTrain(k)} />
@@ -65,7 +65,7 @@ export function HolidayForm({ holiday, away, today, defaultStart, nearShow, read
       {nearShow ? null : (
         <div className="stack" style={{ gap: 6 }}>
           <span className="small" style={{ fontWeight: 600 }}>Food while you&apos;re away</span>
-          <div className="choices tight">
+          <div className="choices">
             {(Object.keys(HOLIDAY_FOOD) as Holiday["food"][]).map((k) => (
               <label key={k} className="choice">
                 <input type="radio" name="food" checked={food === k} onChange={() => setFood(k)} />
