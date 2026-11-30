@@ -6,6 +6,7 @@ import { PhotoCompare, type Photo } from "@/components/PhotoCompare";
 import { markCheckinSeen, saveClientSettings } from "@/app/actions/checkins";
 import { GENERAL, MEASUREMENTS, MODULES, SCALE_MAX, WEEKDAY_NAMES, flagsFor, posesFor, suggestModule, type ModuleKey, type Question } from "@/lib/checkins";
 import { ReplyForm } from "./ReplyForm";
+import { SaveButton } from "@/components/SaveButton";
 import { addDays } from "@/lib/nutrition";
 import { countedMinutes } from "@/lib/cardio";
 
@@ -342,9 +343,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
               Cycle questions: {intake.cycle_tracking ? `on (${first} opted in at sign-up)` : `off (${first} didn't opt in)`}.
             </span>
           ) : null}
-          <button className="btn primary" style={{ alignSelf: "flex-start" }}>
-            Save settings
-          </button>
+          <SaveButton />
         </form>
       </div>
     </>

@@ -6,6 +6,7 @@ import { saveHabits } from "@/app/actions/habits";
 import { addDays, todayIn } from "@/lib/nutrition";
 import { WEIGH_INS, habitOnTrack, readHabits } from "@/lib/home";
 import { HabitsEditor } from "./HabitsEditor";
+import { SaveButton } from "@/components/SaveButton";
 
 const IDEAS = ["7 to 8 hours of sleep", "Protein at every meal", "Coffee: no more than 2 cups", "Hit your step target", "Ten minutes outside before 10am", "Phone away an hour before bed"];
 
@@ -76,9 +77,7 @@ export default async function HabitsPage({ params, searchParams }: { params: Pro
           </label>
         </section>
 
-        <button className="btn primary" style={{ alignSelf: "flex-start" }}>
-          Save habits and water
-        </button>
+        <SaveButton label="Save habits and water" />
       </form>
 
       {habits.length ? (
