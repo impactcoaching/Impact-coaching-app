@@ -4,7 +4,7 @@ python3 nutrition.py 0029 -> ../0019_nutrition_plans/ (one SQL file per style), 
 ../nutrition_plans_review.md.
 Adam (28 Nov): balanced, high protein, vegetarian, vegan. Keep it simple. Training days have a post-workout meal.
 Include the Strom Sports Nutrition and Per4m Nutrition ranges. Water and sodium are never set (coach only)."""
-import json, os, sys
+import json, os, re, sys
 
 num = sys.argv[1] if len(sys.argv) > 1 else "0029"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -115,6 +115,15 @@ SIZES = list(range(1400, 4001, 200))
 SECOND_SNACK_FROM = 2800
 
 
+def clean_note(n):
+    """Adam (30 Nov): no swap notes in meals; post-workout says as close to finishing the workout as possible."""
+    if not n:
+        return None
+    n = re.sub(r"\s*Swap:.*$", "", n).strip()
+    n = n.replace("Within an hour or so of training.", "Have this as close to finishing your workout as possible.")
+    return n or None
+
+
 def tot(items):
     t = [0.0] * 5
     for f, g in items:
@@ -185,11 +194,11 @@ for style, cfg in STYLES.items():
                 "weekdays": [1, 2, 4, 5] if training else [3, 6, 7],
                 "kcal": kcal, "protein_g": round(t[1]), "carbs_g": round(t[2]), "fat_g": round(t[3]), "fibre_g": max(25, round(t[4])),
                 "sodium_mg": None, "water_ml": None, **portions(t, kcal),
-                "notes": "Post-workout meal within an hour or so of training." if training else None,
-                "meals": [{"name": m, "notes": n, "items": [{"food": f, "grams": g} for f, g in its]} for m, its, n in meals],
+                "notes": "Have your post-workout meal as close to finishing your workout as possible." if training else None,
+                "meals": [{"name": m, "notes": clean_note(n), "items": [{"food": f, "grams": g} for f, g in its]} for m, its, n in meals],
             })
         name = f"{style}, {kcal:,} kcal"
-        body = {"style": "plan", "notes": NOTE, "day_types": dts}
+        body = {"style": "plan", "notes": None, "day_types": dts}
         tags = "{" + ",".join(json.dumps(x) for x in [style.lower(), "trial", f"{kcal} kcal"]) + "}"
         summary = f"{kcal:,} kcal ({round(kcal * 4.184):,} kJ). {cfg['summary']} Three weekly menus that rotate each Monday, training and rest days, 3 meals and a snack."
         goal = "Muscle gain" if style == "High protein" else "General health"

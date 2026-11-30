@@ -212,6 +212,47 @@ export function FoodPicker({
           </>
         ) : (
           <>
+            {swapFrom ? (
+              <div className="swap-ideas">
+                <span className="eyebrow">Recommended swaps</span>
+                <span className="muted small">
+                  For {swapFrom.food.name}, {Math.round(swapFrom.grams)} g · {energyText(forGrams(swapFrom.food, swapFrom.grams).kcal, kj)} ·{" "}
+                  {forGrams(swapFrom.food, swapFrom.grams).protein_g} g protein
+                </span>
+                {ideas.length ? (
+                  <>
+                    <div className="row" style={{ gap: 8 }} role="group" aria-label="What to keep the same">
+                      <button className={`mini${match === "macro" ? " pink" : ""}`} aria-pressed={match === "macro"} onClick={() => setMatch("macro")}>
+                        Same {swapMacroWord(swapFrom.food)}
+                      </button>
+                      <button className={`mini${match === "kcal" ? " pink" : ""}`} aria-pressed={match === "kcal"} onClick={() => setMatch("kcal")}>
+                        Same calories
+                      </button>
+                    </div>
+                    <div className="picker-list">
+                      {ideas.slice(0, 2).map((i) => (
+                        <button key={i.food.id} className="pick" onClick={() => choose(i.food, i.grams)}>
+                          <span>
+                            <b>{label(i.food)}</b>
+                            <small>
+                              {i.grams} g · {energyText(i.kcal, kj)} · {i.protein_g} g protein
+                            </small>
+                          </span>
+                          <span className={`chip${Math.abs(i.diff) <= 15 ? " pink" : ""}`}>
+                            {Math.abs(i.diff) <= 15 ? "About the same" : `${Math.abs(i.diff)} kcal ${i.diff > 0 ? "more" : "less"}`}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <span className="muted small">No ready-made swaps for this one.</span>
+                )}
+                <span className="eyebrow" style={{ marginTop: 6 }}>
+                  Or search for another food
+                </span>
+              </div>
+            ) : null}
             <div className="row" style={{ gap: 8 }}>
               <input
                 className="ctl"
@@ -233,48 +274,6 @@ export function FoodPicker({
                 Scan
               </button>
             </div>
-            {swapFrom && !q.trim() ? (
-              <div className="swap-ideas">
-                <span className="muted small">
-                  {swapFrom.food.name}, {Math.round(swapFrom.grams)} g · {energyText(forGrams(swapFrom.food, swapFrom.grams).kcal, kj)} ·{" "}
-                  {forGrams(swapFrom.food, swapFrom.grams).protein_g} g protein
-                </span>
-                <div className="row" style={{ gap: 8 }} role="group" aria-label="What to keep the same">
-                  <button className={`mini${match === "macro" ? " pink" : ""}`} aria-pressed={match === "macro"} onClick={() => setMatch("macro")}>
-                    Same {swapMacroWord(swapFrom.food)}
-                  </button>
-                  <button className={`mini${match === "kcal" ? " pink" : ""}`} aria-pressed={match === "kcal"} onClick={() => setMatch("kcal")}>
-                    Same calories
-                  </button>
-                </div>
-                {ideas.length ? (
-                  <>
-                    <span className="eyebrow">Good swaps for you</span>
-                    <div className="picker-list">
-                      {ideas.map((i) => (
-                        <button key={i.food.id} className="pick" onClick={() => choose(i.food, i.grams)}>
-                          <span>
-                            <b>{label(i.food)}</b>
-                            <small>
-                              {i.grams} g · {energyText(i.kcal, kj)} · {i.protein_g} g protein
-                            </small>
-                          </span>
-                          <span className={`chip${Math.abs(i.diff) <= 15 ? " pink" : ""}`}>
-                            {Math.abs(i.diff) <= 15 ? "About the same" : `${Math.abs(i.diff)} kcal ${i.diff > 0 ? "more" : "less"}`}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                    <span className="muted small">
-                      Picked from foods that suit your plan and dietary requirements. Grams are worked out so your {match === "macro" ? swapMacroWord(swapFrom.food) : "calories"} stay the same. Raw
-                      weight unless it says cooked.
-                    </span>
-                  </>
-                ) : (
-                  <span className="muted small">No ready-made swaps for this one. Search for any food below and we&apos;ll work out the grams.</span>
-                )}
-              </div>
-            ) : null}
             {!q.trim() && recent.length && !swapFrom ? <span className="eyebrow">Recent</span> : null}
             <div className="picker-list">
               {(swapFrom && !q.trim() ? [] : results).map((f) => (
