@@ -46,7 +46,7 @@ export default async function StagePage({ params }: { params: Promise<{ id: stri
     sign("checkin-replies", list.map((r) => r.reply_video_path as string | null).filter((p): p is string => !!p)),
   ]);
 
-  const poses = practicePoses(settings?.poses as string[] | null, intake?.division ?? null);
+  const poses = practicePoses(settings?.poses as string[] | null, intake?.division ?? null, intake?.sex ?? null);
   const tasks = sortTasks((taskRows ?? []) as PrepTask[]);
   const out = showDate ? weeksOut(showDate, today) : null;
   const days = showDate ? daysUntil(showDate, today) : null;

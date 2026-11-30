@@ -29,7 +29,7 @@ export default async function CheckinPage() {
     const { data } = await supabase.storage.from("checkin-replies").createSignedUrls(videos, 3600);
     data?.forEach((d) => d.path && d.signedUrl && (signed[d.path] = d.signedUrl));
   }
-  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null);
+  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.sex ?? null);
   const custom: string[] = (settings as { custom_questions?: string[] } | null)?.custom_questions ?? [];
   const mins = minutesFor(GENERAL.length + MODULES[module].questions.length + custom.length, photosAllowed ? poses.length : 0);
   const cycle = intake?.sex === "female" && !!intake?.cycle_tracking && cycleConsent;

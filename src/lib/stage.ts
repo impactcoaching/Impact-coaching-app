@@ -6,11 +6,10 @@ import { posesFor } from "@/lib/checkins";
 
 /* ---------- posing ---------- */
 
-/** The client's practice list: their check-in poses (minus the relaxed ones, which aren't held), plus walk and transitions. */
-export function practicePoses(custom: string[] | null | undefined, division: string | null): string[] {
-  const stage = posesFor(custom, true, division).filter((p) => !p.startsWith("Relaxed"));
-  const base = stage.length ? stage : ["Front pose", "Back pose", "Side pose"];
-  return ["Relaxed front", ...base, "Walk and transitions"];
+/** The client's practice list: their stage poses (same as their check-in photos), plus walk and transitions. */
+export function practicePoses(custom: string[] | null | undefined, division: string | null, sex?: string | null): string[] {
+  const stage = posesFor(custom, true, division, sex).filter((p) => !p.startsWith("Relaxed"));
+  return [...(stage.length ? stage : ["Quarter turn: front", "Quarter turn: left side", "Quarter turn: back", "Quarter turn: right side"]), "Walk and transitions"];
 }
 
 export const HOLD_CHOICES = [10, 20, 30, 45, 60] as const;

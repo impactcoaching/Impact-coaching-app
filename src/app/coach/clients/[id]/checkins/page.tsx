@@ -75,7 +75,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   const prev = checkins[idx + 1] ?? null;
 
   const module: ModuleKey = (settings?.checkin_module as ModuleKey) ?? suggestModule(intake?.goal ?? null, !!intake?.competes, intake?.division ?? null);
-  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null);
+  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.sex ?? null);
 
   const sign = async (bucket: string, paths: string[]) => {
     const out: Record<string, string> = {};

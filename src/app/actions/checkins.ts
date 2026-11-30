@@ -4,7 +4,7 @@ import { inFolder } from "@/lib/paths";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCoach, requireProfile } from "@/lib/auth";
-import { CYCLE_PHASES, GENERAL, MODULES, PERIOD_CHANGES, type ModuleKey } from "@/lib/checkins";
+import { CYCLE_PHASES, GENERAL, MODULES, PERIOD_CHANGES, templatePoses, type ModuleKey } from "@/lib/checkins";
 import { hasConsent, moduleFor } from "@/lib/checkins-server";
 import { todayIn } from "@/lib/nutrition";
 import { POLICY_VERSION } from "@/lib/options";
@@ -123,11 +123,14 @@ export async function saveClientSettings(form: FormData) {
     .map((s) => s.trim())
     .filter(Boolean);
   const day = Number(form.get("checkin_day"));
+  const { data: intake } = await supabase.from("client_intake").select("competes, division, sex").eq("client_id", String(form.get("client_id") ?? "")).maybeSingle();
+  const standard = templatePoses(!!intake?.competes, intake?.division ?? null, intake?.sex ?? null);
+  const sameAsStandard = poses.length === standard.length && poses.every((p, i) => p === standard[i]);
   const parsed = settingsInput.safeParse({
     client_id: form.get("client_id"),
     checkin_module: form.get("checkin_module"),
     measurements: form.get("measurements") === "on",
-    poses: form.get("use_template") === "on" ? null : poses.length ? poses : null,
+    poses: form.get("use_template") === "on" || sameAsStandard ? null : poses.length ? poses : null,
     checkin_day: day >= 1 && day <= 7 ? day : null,
     custom_questions: String(form.get("custom_questions") ?? "")
       .split("\n")
