@@ -35,7 +35,8 @@ export default async function PrepPage() {
   const recWeeks = recovery?.weeks ?? 8;
 
   // Where they are: off-season, prep (last 20 weeks), peak week (last 6 days), show day, recovery.
-  const phase = days == null ? "prep" : days > 140 ? "off" : days > 6 ? "prep" : days > 0 ? "peak" : days === 0 ? "show" : "recovery";
+  // No show date yet: the phase they told us (off-season or prep).
+  const phase = days == null ? (intake?.comp_phase === "offseason" ? "off" : "prep") : days > 140 ? "off" : days > 6 ? "prep" : days > 0 ? "peak" : days === 0 ? "show" : "recovery";
   const order = ["off", "prep", "peak", "show", "recovery"];
   const cls = (p: string) => (p === phase ? "ph now" : order.indexOf(p) < order.indexOf(phase) ? "ph past" : "ph");
   const where = [intake?.federation, intake?.division].filter(Boolean).join(" ");

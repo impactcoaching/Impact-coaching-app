@@ -6,6 +6,7 @@ import { saveSupplements } from "@/app/actions/supplements";
 import { addDays, todayIn } from "@/lib/nutrition";
 import { dosesPerDay, readSupplements, supLogId } from "@/lib/supplements";
 import { SupplementsEditor } from "./SupplementsEditor";
+import { SaveButton } from "@/components/SaveButton";
 
 export default async function SupplementsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
   const { id } = await params;
@@ -40,9 +41,7 @@ export default async function SupplementsPage({ params, searchParams }: { params
           <h2>Supplements</h2>
           <SupplementsEditor initial={list} first={first} />
         </section>
-        <button className="btn primary" style={{ alignSelf: "flex-start" }}>
-          Save supplements
-        </button>
+        <SaveButton label="Save supplements" />
       </form>
 
       {ticked.length ? (

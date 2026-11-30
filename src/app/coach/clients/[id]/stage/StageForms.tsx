@@ -8,7 +8,7 @@ import { VideoRecorder } from "@/components/VideoRecorder";
 import { NumField } from "@/components/NumField";
 import { HOLD_CHOICES, MARK_LABEL, draftSteps, type PoseMark, type RecoveryPlan, type RecoveryStep } from "@/lib/stage";
 import { addDays } from "@/lib/nutrition";
-import { DIVISIONS, FEDERATIONS } from "@/lib/options";
+import { COMP_PHASES, DIVISIONS, FEDERATIONS } from "@/lib/options";
 
 type R = { error?: string; ok?: string } | null;
 
@@ -26,7 +26,7 @@ function Note({ state }: { state: R }) {
   return null;
 }
 
-export function ShowDateForm({ clientId, value, fromSignUp, federation, division }: { clientId: string; value: string | null; fromSignUp: string | null; federation?: string | null; division?: string | null }) {
+export function ShowDateForm({ clientId, value, fromSignUp, federation, division, phase }: { clientId: string; value: string | null; fromSignUp: string | null; federation?: string | null; division?: string | null; phase?: string | null }) {
   const [state, action] = useActionState<R, FormData>(saveShowDate, null);
   const withClass = federation !== undefined;
   return (
@@ -52,6 +52,17 @@ export function ShowDateForm({ clientId, value, fromSignUp, federation, division
               {DIVISIONS.map((d) => (
                 <option key={d} value={d}>
                   {d}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field" style={{ flex: "1 1 150px" }}>
+            <span>Phase</span>
+            <select className="ctl" name="comp_phase" defaultValue={phase ?? ""}>
+              <option value="">Not set</option>
+              {COMP_PHASES.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
                 </option>
               ))}
             </select>

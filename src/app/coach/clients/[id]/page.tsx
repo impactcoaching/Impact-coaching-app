@@ -4,6 +4,8 @@ import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
 import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
+import { NewInviteLink } from "@/components/NewInviteLink";
+import { adminClient } from "@/lib/supabase/admin";
 import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
 import { CoachWeight } from "@/components/home/CoachWeight";
@@ -42,6 +44,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   // Latest answer per consent kind
   const latest = new Map<string, { granted: boolean; created_at: string }>();
   for (const r of consents ?? []) if (!latest.has(r.kind)) latest.set(r.kind, r);
+  // A client Adam added who hasn't finished signing up can be sent a fresh link.
+  let invite: { started: boolean } | null = null;
+  if (c.status === "signing_up") {
+    const meta = (await adminClient()?.auth.admin.getUserById(c.id))?.data?.user?.app_metadata;
+    if (meta?.added_by_coach) invite = { started: Boolean(meta.invite_used_at) };
+  }
   const yes = intake ? SCREENING.filter((s) => (intake.screening as Record<string, boolean>)[s.key]) : [];
 
   return (
@@ -67,6 +75,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       </div>
 
       <ClientTabs id={c.id} active="overview" />
+      {invite ? <NewInviteLink id={c.id} name={c.full_name ?? ""} started={invite.started} /> : null}
       {!intake ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
@@ -131,7 +140,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <dt>Working towards</dt>
                 <dd>{fmtDate(intake.goal_date)}</dd>
                 <dt>Competes</dt>
-                <dd>{intake.competes ? [intake.federation, intake.division].filter(Boolean).join(" · ") || "Yes, not decided yet" : "No"}</dd>
+                <dd>
+                  {intake.competes
+                    ? [intake.federation, intake.division, intake.comp_phase === "offseason" ? "Off-season" : intake.comp_phase === "prep" ? "In prep" : null].filter(Boolean).join(" · ") || "Yes, not decided yet"
+                    : "No"}
+                </dd>
               </dl>
             </section>
             <section className="card">

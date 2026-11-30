@@ -9,6 +9,10 @@ CLASSES = ["bikini", "wellness", "figure", "womens_physique", "womens_bodybuildi
 NEW_EXERCISES = [("Chest-supported T-bar row", "Back", "{barbell,bench}")]
 
 num = sys.argv[1] if len(sys.argv) > 1 else "0018"
+# --offseason builds the off-season (growing) version of every programme instead. See offseason.py.
+OFF = "--offseason" in sys.argv
+if OFF:
+    from offseason import grow, cap
 INT = {
     "drop": lambda i: f"Drop set x{i['drops']}, {i['pct']}% lighter",
     "rp": lambda i: f"Rest-pause, {i['mini']} mini-sets, {i['rest']} s",
@@ -28,11 +32,11 @@ def q(s):
 def recipe(mod, r):
     """'BK1[:3]+LG1[:3]' -> exercises. Each part starts a fresh group and never ends mid-superset."""
     out, descs = [], []
-    for part in r.split("+"):
+    for b, part in enumerate(r.split("+")):
         m = re.fullmatch(r"(\w+)(?:\[(\d*):(\d*)\])?", part)
         key, lo, hi = m.group(1), m.group(2), m.group(3)
         desc, exs = mod.S[key][-2:]
-        sl = [dict(e) for e in exs[int(lo) if lo else 0:int(hi) if hi else None]]
+        sl = [dict(e, block=b) for e in exs[int(lo) if lo else 0:int(hi) if hi else None]]
         sl[0]["ss"] = False
         if sl[-1]["rest"] == 0:
             sl[-1]["rest"] = 60
@@ -75,6 +79,11 @@ def as_json(e):
     return {k: v for k, v in d.items() if v is not None}
 
 
+def working_sets(exs):
+    from offseason import abs_ex
+    return sum(e["s"] for e in exs if not abs_ex(e))
+
+
 def is_abs(focus):
     return focus.lower().startswith("abs")
 
@@ -87,7 +96,7 @@ for cls in CLASSES:
     for focus, splits in mod.PROGRAMMES.items():
         md.append(f"\n## {focus}\n\n{mod.WHY[focus]}\n")
         for days, plan in sorted(splits.items()):
-            name = f"{mod.CLASS}: {focus}, {days} days"
+            name = f"{mod.CLASS}{' off-season' if OFF else ''}: {focus}, {days} days"
             week = " · ".join(f"{DAYS[d - 1]} {n}" for d, _r, n, _x in plan)
             md.append(f"\n### {focus}, {days} days\n\n**The week:** {week}. Rest on the other days.\n")
             workouts, n_abs = [], 0
@@ -96,47 +105,61 @@ for cls in CLASSES:
                 if "AB" not in r:
                     exs += [dict(e) for e in mod.ABS[n_abs % len(mod.ABS)]]
                     n_abs += 1
-                stats.append((name, sname, len(exs), sum(1 for e in exs if e["inten"])))
+                if OFF:
+                    exs = cap(grow(exs))
+                stats.append((name, sname, len(exs), sum(1 for e in exs if e["inten"]), working_sets(exs)))
                 names.update(e["name"] for e in exs)
                 md.append(f"\n#### {DAYS[d - 1]}: {sname}\n\n{desc or auto}\n\n{table(exs)}\n")
                 workouts.append({"name": f"Day {i + 1}: {sname}", "weekdays": [d], "exercises": [as_json(e) for e in exs]})
-            if is_abs(focus):
+            if OFF:
+                lead = "abs get two hard sessions of their own and still finish every other session" if is_abs(focus) else f"{focus[0].lower() + focus[1:]} comes first in the week and gets the most work, and abs finish every session"
+                note = (f"Off-season, so the aim is to grow. {WORDS[days]} sessions a week: {lead}. "
+                        "The big lifts are 6 to 10 reps with longer rest so you can keep pushing the weight up. "
+                        "Intensifiers stay on the last set: you've more food and energy now, so make them count. "
+                        "Add a rep each week until you reach the top of the range, then add a little weight.")
+            elif is_abs(focus):
                 note = (f"{WORDS[days]} sessions a week. Abs get two hard sessions of their own and still finish every other session. "
                         "Add a rep each week until you reach the top of the range, then add a little weight.")
             else:
                 note = (f"{WORDS[days]} sessions a week. {focus} comes first in the week and gets the most work, and abs finish every session. "
                         "Add a rep each week until you reach the top of the range, then add a little weight.")
             body = {"notes": note, "workouts": workouts, "cardio": None}
-            tags = "{" + ",".join(json.dumps(t) for t in mod.TAGS + [focus.lower(), f"{days} day split"]) + "}"
-            summary = f"{days}-day split with {focus[0].lower() + focus[1:]} as the priority. Old school basics and the best machines, abs every session."
+            tags = "{" + ",".join(json.dumps(t) for t in mod.TAGS + [focus.lower(), f"{days} day split"] + (["off-season"] if OFF else [])) + "}"
+            summary = f"Off-season. {days}-day split with {focus[0].lower() + focus[1:]} as the priority. Heavier basics at 6 to 10 reps, longer rest, abs every session." if OFF else f"{days}-day split with {focus[0].lower() + focus[1:]} as the priority. Old school basics and the best machines, abs every session."
             rows.append(f"({q(name)}, {q(summary)}, {q(tags)}, {DOLLAR}{json.dumps(body, ensure_ascii=False, separators=(",", ":"))}{DOLLAR}::jsonb)")
     sql_parts.append(f"""
 -- {mod.CLASS}: {len(rows)} programmes.
-delete from public.templates where kind = 'training' and name like {q(mod.CLASS + ': %')};
+delete from public.templates where kind = 'training' and name like {q(mod.CLASS + (' off-season' if OFF else '') + ': %')};
 insert into public.templates (kind, name, summary, goal, level, location, audience, competitor, tags, body)
-select 'training', v.name, v.summary, 'Contest prep', 'Intermediate', 'Gym', '{mod.AUDIENCE}', 'yes', v.tags::text[], v.body
+select 'training', v.name, v.summary, {q('Off-season' if OFF else 'Contest prep')}, 'Intermediate', 'Gym', '{mod.AUDIENCE}', 'yes', v.tags::text[], v.body
 from (values
 {(',' + chr(10)).join(rows)}
 ) as v(name, summary, tags, body);
 """)
 
-open("../class_programmes.md", "w").write("\n".join(md) + "\n")
+stem = "offseason_programmes" if OFF else "class_programmes"
+open(f"../{stem}.md", "w").write("\n".join(md) + "\n")
 new = ",\n".join(f"  ({q(n)}, {q(m)}, '{e}')" for n, m, e in NEW_EXERCISES)
 total = sum(s.count("::jsonb") for s in sql_parts)
-sql = f"""-- {num}: weekly programme templates for the 8 bodybuilding classes ({total} programmes).
--- Each class has 5 focus areas at 3, 4, 5 and 6 days a week. Abs finish every session.
--- Loads into Library, Programmes. Safe to run twice: programmes with the same names are replaced.
-insert into public.exercises (name, muscle, equipment) values
-{new}
-on conflict (name) do nothing;
-{''.join(sql_parts)}"""
-open(f"../{num}_class_programmes.sql", "w").write(sql)
+if OFF:
+    intro = (f"-- {num}: off-season (growing) versions of the 8 class programmes ({total} programmes).\n"
+             "-- Same splits and focus areas as the contest prep set. The big lifts are 6 to 10 reps with longer rest,\n"
+             "-- intensifiers stay, and every workout is 15 working sets or fewer (about 12; abs don't count).\n"
+             "-- Loads into Library, Programmes, tagged Off-season. Safe to run twice: programmes with the same names are replaced.\n")
+else:
+    intro = (f"-- {num}: weekly programme templates for the 8 bodybuilding classes ({total} programmes).\n"
+             "-- Each class has 5 focus areas at 3, 4, 5 and 6 days a week. Abs finish every session.\n"
+             "-- Loads into Library, Programmes. Safe to run twice: programmes with the same names are replaced.\n")
+exs_sql = f"insert into public.exercises (name, muscle, equipment) values\n{new}\non conflict (name) do nothing;\n"
+open(f"../{num}_{stem}.sql", "w").write(intro + exs_sql + "".join(sql_parts))
 # The same, one file per class, small enough to paste into the Supabase SQL Editor one at a time.
 import os
-os.makedirs(f"../{num}_class_programmes", exist_ok=True)
+os.makedirs(f"../{num}_{stem}", exist_ok=True)
 for i, (cls, part) in enumerate(zip(CLASSES, sql_parts), 1):
-    head = f"-- {num} part {i} of {len(CLASSES)}. Run the parts in order (part 1 adds the new exercise).\n"
-    extra = f"insert into public.exercises (name, muscle, equipment) values\n{new}\non conflict (name) do nothing;\n" if i == 1 else ""
-    open(f"../{num}_class_programmes/{num}_{i}_{cls}.sql", "w").write(head + extra + part)
-open("/tmp/claude-0/prog_stats.json", "w").write(json.dumps({"stats": stats, "names": sorted(names)}))
-print(total, "programmes,", len(stats), "sessions, longest", max(s[2] for s in stats), "exercises, fewest intensifiers", min(s[3] for s in stats))
+    head = (f"-- {num} part {i} of {len(CLASSES)}, off-season programmes. Run supabase/migrations/{num}_competitor_phase.sql first; the parts can go in any order.\n"
+            if OFF else f"-- {num} part {i} of {len(CLASSES)}. Run the parts in order (part 1 adds the new exercise).\n")
+    open(f"../{num}_{stem}/{num}_{i}_{cls}.sql", "w").write(head + (exs_sql if i == 1 else "") + part)
+os.makedirs("/tmp/claude-0", exist_ok=True)
+open(f"/tmp/claude-0/{stem}_stats.json", "w").write(json.dumps({"stats": stats, "names": sorted(names)}))
+print(total, "programmes,", len(stats), "sessions, longest", max(s[2] for s in stats), "exercises, fewest intensifiers", min(s[3] for s in stats),
+      "| working sets (abs not counted): most", max(s[4] for s in stats), "average", round(sum(s[4] for s in stats) / len(stats), 1))

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
+import { adminClient } from "@/lib/supabase/admin";
 import { ALLERGIES, ALL_EQUIPMENT, CLASS_FOCUS, EATS, FOCUS_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
 
 export type IntakeState = { error?: string } | undefined;
@@ -35,6 +36,7 @@ const schema = z.object({
   goal_detail: optText(),
   goal_date: optDate,
   competes: z.enum(["yes", "no"]).default("no"),
+  comp_phase: z.enum(["prep", "offseason"]).optional(),
   federation: optText(60),
   division: optText(60),
   focus: optText(60),
@@ -110,7 +112,11 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     screening_flag: screeningFlag,
     screening_details: d.screening_details ?? null,
   };
-  let { error: intakeError } = await supabase.from("client_intake").upsert(intake);
+  // Competitors say whether they're in prep or growing (0042). The show date stays optional either way.
+  const compPhase = d.competes === "yes" ? (d.comp_phase ?? (d.goal === "muscle" ? "offseason" : "prep")) : null;
+  let { error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase });
+  // Before 0042 there's no comp_phase column: save without it.
+  if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") ({ error: intakeError } = await supabase.from("client_intake").upsert(intake));
   // Before 0030 (eats, allergies) or 0020/0026/0027 (focus, focus_areas) those columns are missing: save the rest without.
   if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") {
     const { eats: _e, allergies: _al, ...noDiet } = intake;
@@ -182,6 +188,17 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     .update({ country: d.country, time_zone: d.time_zone ?? null, status: "pending" })
     .eq("id", user.id);
   if (profileError) return { error: "Something went wrong. Please try again." };
+
+  // Someone Adam added himself is already his client, so they skip the review list.
+  // Only the server key can set this; if it's missing they simply wait for "Accept as a client".
+  if (user.app_metadata?.added_by_coach) {
+    const admin = adminClient();
+    if (admin) {
+      const { error: activeErr } = await admin.from("profiles").update({ status: "active" }).eq("id", user.id).eq("status", "pending");
+      if (activeErr) console.error("intake activate", activeErr);
+      else redirect("/app?welcome=added");
+    }
+  }
 
   redirect("/app?welcome=1");
 }

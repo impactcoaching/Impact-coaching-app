@@ -6,6 +6,7 @@ import { PhotoCompare, type Photo } from "@/components/PhotoCompare";
 import { markCheckinSeen, saveClientSettings } from "@/app/actions/checkins";
 import { GENERAL, MEASUREMENTS, MODULES, SCALE_MAX, WEEKDAY_NAMES, flagsFor, posesFor, suggestModule, type ModuleKey, type Question } from "@/lib/checkins";
 import { ReplyForm } from "./ReplyForm";
+import { SaveButton } from "@/components/SaveButton";
 import { addDays } from "@/lib/nutrition";
 import { countedMinutes } from "@/lib/cardio";
 
@@ -65,7 +66,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
 
   const [{ data: settings }, { data: intake }, { data: list }, { data: photoRows }] = await Promise.all([
     supabase.from("client_settings").select("*").eq("client_id", id).maybeSingle(),
-    supabase.from("client_intake").select("goal, competes, federation, division, sex, cycle_tracking").eq("client_id", id).maybeSingle(),
+    supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("checkins").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(30),
     supabase.from("progress_photos").select("id, pose, taken_on, path, checkin_id").eq("client_id", id).order("taken_on", { ascending: false }).limit(300),
   ]);
@@ -74,7 +75,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   const cur = checkins[idx];
   const prev = checkins[idx + 1] ?? null;
 
-  const module: ModuleKey = (settings?.checkin_module as ModuleKey) ?? suggestModule(intake?.goal ?? null, !!intake?.competes, intake?.division ?? null);
+  const module: ModuleKey = (settings?.checkin_module as ModuleKey) ?? suggestModule(intake?.goal ?? null, !!intake?.competes, intake?.division ?? null, intake?.comp_phase ?? null);
   const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.federation ?? null);
 
   const sign = async (bucket: string, paths: string[]) => {
@@ -342,9 +343,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
               Cycle questions: {intake.cycle_tracking ? `on (${first} opted in at sign-up)` : `off (${first} didn't opt in)`}.
             </span>
           ) : null}
-          <button className="btn primary" style={{ alignSelf: "flex-start" }}>
-            Save settings
-          </button>
+          <SaveButton />
         </form>
       </div>
     </>

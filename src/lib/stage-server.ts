@@ -20,7 +20,7 @@ export async function recoveryPlan(supabase: Supa, clientId: string) {
 /** Whether the client competes, their class, and the show date Adam set (or the one they gave at sign-up). */
 export async function stageBasics(supabase: Supa, clientId: string) {
   const [{ data: intake }, { data: settings }] = await Promise.all([
-    supabase.from("client_intake").select("competes, federation, division, sex, goal_date, cycle_tracking").eq("client_id", clientId).maybeSingle(),
+    supabase.from("client_intake").select("*").eq("client_id", clientId).maybeSingle(),
     supabase.from("client_settings").select("*").eq("client_id", clientId).maybeSingle(),
   ]);
   return { intake, settings, competes: !!intake?.competes, showDate: showDateFor(settings, intake) };

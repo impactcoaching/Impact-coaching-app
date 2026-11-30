@@ -113,7 +113,8 @@ export const CYCLE_PHASES = ["Menstrual", "Follicular", "Ovulation", "Luteal", "
 export const PERIOD_CHANGES = ["No", "Late", "Missed", "Heavier or lighter", "Prefer not to say"] as const;
 
 /** Suggest a module from the sign-up answers. The coach can change it. */
-export function suggestModule(goal: string | null, competes: boolean, division: string | null): ModuleKey {
+export function suggestModule(goal: string | null, competes: boolean, division: string | null, phase?: string | null): ModuleKey {
+  if (competes && phase === "offseason") return "off_season";
   if (competes || goal === "competition") {
     return ["Men's physique", "Classic physique", "Bodybuilding"].includes(division ?? "") ? "prep_male" : "prep_female";
   }

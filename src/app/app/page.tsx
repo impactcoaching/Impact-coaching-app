@@ -113,6 +113,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         <p className="alert ok">Thanks! With a show coming up, you&apos;ll want Adam&apos;s eyes on your prep, so your answers have gone straight to him for Prep coaching. He&apos;ll be in touch. Nothing has been charged.</p>
       ) : sp.welcome === "full" ? (
         <p className="alert ok">Thanks! The free trial places are all taken right now, so your answers have gone straight to Adam. He&apos;ll be in touch about starting.</p>
+      ) : sp.welcome === "added" ? (
+        <p className="alert ok">Thanks! You&apos;re all set up. Adam will let you know when your plan is ready.</p>
       ) : sp.welcome ? (
         <p className="alert ok">Thanks! Your answers are with Adam.</p>
       ) : null}
