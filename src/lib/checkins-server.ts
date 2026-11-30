@@ -13,9 +13,9 @@ export async function hasConsent(supabase: Supa, clientId: string, kind: string)
 export async function moduleFor(supabase: Supa, clientId: string): Promise<ModuleKey> {
   const [{ data: s }, { data: intake }] = await Promise.all([
     supabase.from("client_settings").select("checkin_module").eq("client_id", clientId).maybeSingle(),
-    supabase.from("client_intake").select("goal, competes, division").eq("client_id", clientId).maybeSingle(),
+    supabase.from("client_intake").select("*").eq("client_id", clientId).maybeSingle(),
   ]);
   if (s?.checkin_module) return s.checkin_module as ModuleKey;
-  return suggestModule(intake?.goal ?? null, !!intake?.competes, intake?.division ?? null);
+  return suggestModule(intake?.goal ?? null, !!intake?.competes, intake?.division ?? null, intake?.comp_phase ?? null);
 }
 

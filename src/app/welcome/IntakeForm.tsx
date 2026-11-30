@@ -7,6 +7,7 @@ import { BodyPicker } from "./BodyPicker";
 import {
   ALLERGIES,
   CLASS_FOCUS,
+  COMP_PHASES,
   EATS,
   COUNTRIES,
   DIVISIONS,
@@ -30,6 +31,7 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
   const [step, setStep] = useState(0);
   const [goal, setGoal] = useState("");
   const [competes, setCompetes] = useState("no");
+  const [phase, setPhase] = useState("");
   const [preset, setPreset] = useState<keyof typeof GYM_PRESETS>("big");
   const [kit, setKit] = useState<EquipmentKey[]>(GYM_PRESETS.big.kit);
   const [screen, setScreen] = useState<Record<string, string>>({});
@@ -163,10 +165,12 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
             <span>Tell Adam a bit more <span className="hint">(optional)</span></span>
             <textarea className="ctl" name="goal_detail" placeholder="For example: drop 8 kg for my sister's wedding, or my first bikini show next spring" />
           </label>
-          <label className="field">
-            <span>Is there a date you&apos;re working towards? <span className="hint">(optional)</span></span>
-            <input className="ctl" type="date" name="goal_date" />
-          </label>
+          {competes !== "yes" ? (
+            <label className="field">
+              <span>Is there a date you&apos;re working towards? <span className="hint">(optional)</span></span>
+              <input className="ctl" type="date" name="goal_date" />
+            </label>
+          ) : null}
           <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
             <legend className="small" style={{ fontWeight: 600, marginBottom: 8 }}>
               Do you compete, or plan to?
@@ -184,39 +188,61 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
             </div>
           </fieldset>
           {competes === "yes" ? (
-            <div className="grid2">
-              <label className="field">
-                Federation
-                <select className="ctl" name="federation" defaultValue="">
-                  <option value="">Not decided yet</option>
-                  {FEDERATIONS.map((f) => (
-                    <option key={f}>{f}</option>
+            <>
+              <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+                <legend className="small" style={{ fontWeight: 600, marginBottom: 8 }}>
+                  Which phase are you in?
+                </legend>
+                <div className="choices">
+                  {COMP_PHASES.map((p) => (
+                    <label key={p.value} className="choice">
+                      <input type="radio" name="comp_phase" value={p.value} required checked={phase === p.value} onChange={() => setPhase(p.value)} />
+                      {p.label}
+                      <small>{p.hint}</small>
+                    </label>
                   ))}
-                </select>
-              </label>
+                </div>
+              </fieldset>
               <label className="field">
-                Class
-                <select className="ctl" name="division" value={division} onChange={(e) => setDivision(e.target.value)}>
-                  <option value="">Not decided yet</option>
-                  {DIVISIONS.map((f) => (
-                    <option key={f}>{f}</option>
-                  ))}
-                </select>
+                <span>
+                  Show date <span className="hint">({phase === "offseason" ? "optional, if you've picked one" : "optional, leave blank if it's not set yet"})</span>
+                </span>
+                <input className="ctl" type="date" name="goal_date" />
               </label>
-              {(() => {
-                const focuses = CLASS_FOCUS[programmeClass(division, sex) ?? ""];
-                return focuses ? (
-                  <label className="field" style={{ gridColumn: "1 / -1" }}>
-                    The area you most want to bring up
-                    <select className="ctl" name="focus" defaultValue={focuses[0]} key={division + sex}>
-                      {focuses.map((f) => (
-                        <option key={f}>{f}</option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null;
-              })()}
-            </div>
+              <div className="grid2">
+                <label className="field">
+                  Federation
+                  <select className="ctl" name="federation" defaultValue="">
+                    <option value="">Not decided yet</option>
+                    {FEDERATIONS.map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Class
+                  <select className="ctl" name="division" value={division} onChange={(e) => setDivision(e.target.value)}>
+                    <option value="">Not decided yet</option>
+                    {DIVISIONS.map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                </label>
+                {(() => {
+                  const focuses = CLASS_FOCUS[programmeClass(division, sex) ?? ""];
+                  return focuses ? (
+                    <label className="field" style={{ gridColumn: "1 / -1" }}>
+                      The area you most want to bring up
+                      <select className="ctl" name="focus" defaultValue={focuses[0]} key={division + sex}>
+                        {focuses.map((f) => (
+                          <option key={f}>{f}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null;
+                })()}
+              </div>
+            </>
           ) : null}
           {goal === "competition" && competes === "no" ? <p className="alert small">You picked competing as your goal, so we&apos;ve assumed you compete.</p> : null}
         </section>

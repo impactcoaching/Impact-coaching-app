@@ -90,6 +90,13 @@ export const FOCUS_AREAS = [
 ] as const;
 export const MAX_FOCUS_AREAS = 2;
 
+/** Where a competitor is in their year (0042). Picks the prep or off-season version of their class programme. */
+export const COMP_PHASES = [
+  { value: "prep", label: "In prep", hint: "Getting ready for a show" },
+  { value: "offseason", label: "Off-season", hint: "Growing and improving" },
+] as const;
+export type CompPhase = (typeof COMP_PHASES)[number]["value"];
+
 export const FEDERATIONS = ["PCA", "UKBFF", "NPC", "IFBB Pro League", "NABBA", "WNBF", "ICN", "UKDFBA", "Other"] as const;
 export const DIVISIONS = [
   "Bikini",

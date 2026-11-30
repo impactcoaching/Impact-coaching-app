@@ -35,6 +35,7 @@ const schema = z.object({
   goal_detail: optText(),
   goal_date: optDate,
   competes: z.enum(["yes", "no"]).default("no"),
+  comp_phase: z.enum(["prep", "offseason"]).optional(),
   federation: optText(60),
   division: optText(60),
   focus: optText(60),
@@ -110,7 +111,11 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     screening_flag: screeningFlag,
     screening_details: d.screening_details ?? null,
   };
-  let { error: intakeError } = await supabase.from("client_intake").upsert(intake);
+  // Competitors say whether they're in prep or growing (0042). The show date stays optional either way.
+  const compPhase = d.competes === "yes" ? (d.comp_phase ?? (d.goal === "muscle" ? "offseason" : "prep")) : null;
+  let { error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase });
+  // Before 0042 there's no comp_phase column: save without it.
+  if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") ({ error: intakeError } = await supabase.from("client_intake").upsert(intake));
   // Before 0030 (eats, allergies) or 0020/0026/0027 (focus, focus_areas) those columns are missing: save the rest without.
   if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") {
     const { eats: _e, allergies: _al, ...noDiet } = intake;

@@ -131,7 +131,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <dt>Working towards</dt>
                 <dd>{fmtDate(intake.goal_date)}</dd>
                 <dt>Competes</dt>
-                <dd>{intake.competes ? [intake.federation, intake.division].filter(Boolean).join(" · ") || "Yes, not decided yet" : "No"}</dd>
+                <dd>
+                  {intake.competes
+                    ? [intake.federation, intake.division, intake.comp_phase === "offseason" ? "Off-season" : intake.comp_phase === "prep" ? "In prep" : null].filter(Boolean).join(" · ") || "Yes, not decided yet"
+                    : "No"}
+                </dd>
               </dl>
             </section>
             <section className="card">
