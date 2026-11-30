@@ -90,7 +90,7 @@ export const FOCUS_AREAS = [
 ] as const;
 export const MAX_FOCUS_AREAS = 2;
 
-export const FEDERATIONS = ["PCA", "UKBFF", "NPC", "IFBB Pro League", "NABBA", "WNBF", "ICN", "Other"] as const;
+export const FEDERATIONS = ["PCA", "UKBFF", "NPC", "IFBB Pro League", "NABBA", "WNBF", "ICN", "UKDFBA", "Other"] as const;
 export const DIVISIONS = [
   "Bikini",
   "Wellness",

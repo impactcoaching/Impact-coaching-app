@@ -14,7 +14,7 @@ export default async function CheckinPage() {
   const [module, { data: settings }, { data: intake }, photosAllowed, cycleConsent, { data: past }, { data: weighIns }] = await Promise.all([
     moduleFor(supabase, user.id),
     supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle(),
-    supabase.from("client_intake").select("competes, division, sex, cycle_tracking").eq("client_id", user.id).maybeSingle(),
+    supabase.from("client_intake").select("competes, federation, division, sex, cycle_tracking").eq("client_id", user.id).maybeSingle(),
     hasConsent(supabase, user.id, "progress_photos"),
     hasConsent(supabase, user.id, "cycle_data"),
     supabase.from("checkins").select("id, created_at, weight_kg, coach_reply, reply_video_path, replied_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(8),
@@ -29,7 +29,7 @@ export default async function CheckinPage() {
     const { data } = await supabase.storage.from("checkin-replies").createSignedUrls(videos, 3600);
     data?.forEach((d) => d.path && d.signedUrl && (signed[d.path] = d.signedUrl));
   }
-  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.sex ?? null);
+  const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.federation ?? null);
   const custom: string[] = (settings as { custom_questions?: string[] } | null)?.custom_questions ?? [];
   const mins = minutesFor(GENERAL.length + MODULES[module].questions.length + custom.length, photosAllowed ? poses.length : 0);
   const cycle = intake?.sex === "female" && !!intake?.cycle_tracking && cycleConsent;

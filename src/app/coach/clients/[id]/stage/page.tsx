@@ -46,7 +46,7 @@ export default async function StagePage({ params }: { params: Promise<{ id: stri
     sign("checkin-replies", list.map((r) => r.reply_video_path as string | null).filter((p): p is string => !!p)),
   ]);
 
-  const poses = practicePoses(settings?.poses as string[] | null, intake?.division ?? null, intake?.sex ?? null);
+  const poses = practicePoses(settings?.poses as string[] | null, intake?.division ?? null, intake?.federation ?? null);
   const tasks = sortTasks((taskRows ?? []) as PrepTask[]);
   const out = showDate ? weeksOut(showDate, today) : null;
   const days = showDate ? daysUntil(showDate, today) : null;
@@ -80,8 +80,8 @@ export default async function StagePage({ params }: { params: Promise<{ id: stri
       <section className="card">
         <span className="eyebrow">Show{intake?.division ? ` · ${[intake.federation, intake.division].filter(Boolean).join(" ")}` : ""}</span>
         <h2>{days == null ? "No show date yet" : days > 0 ? `${days >= 14 ? `${out} weeks` : `${days} days`} out` : days === 0 ? "Show day" : `Show was ${shortDate(showDate!)}`}</h2>
-        {!competes ? <p className="muted small" style={{ margin: 0 }}>{first} didn&apos;t say they compete at sign-up, so posing and My prep are hidden in their app.</p> : null}
-        <ShowDateForm clientId={c.id} value={(settings?.show_date as string | null) ?? null} fromSignUp={intake?.competes ? (intake.goal_date ?? null) : null} />
+        {!competes ? <p className="muted small" style={{ margin: 0 }}>{first} didn&apos;t say they compete at sign-up, so posing and My prep are hidden in their app. Pick a class below to switch them on.</p> : null}
+        <ShowDateForm clientId={c.id} value={(settings?.show_date as string | null) ?? null} fromSignUp={intake?.competes ? (intake.goal_date ?? null) : null} federation={intake?.federation ?? null} division={intake?.division ?? null} />
       </section>
 
       <section className="card">

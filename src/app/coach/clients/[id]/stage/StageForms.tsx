@@ -8,6 +8,7 @@ import { VideoRecorder } from "@/components/VideoRecorder";
 import { NumField } from "@/components/NumField";
 import { HOLD_CHOICES, MARK_LABEL, draftSteps, type PoseMark, type RecoveryPlan, type RecoveryStep } from "@/lib/stage";
 import { addDays } from "@/lib/nutrition";
+import { DIVISIONS, FEDERATIONS } from "@/lib/options";
 
 type R = { error?: string; ok?: string } | null;
 
@@ -25,11 +26,38 @@ function Note({ state }: { state: R }) {
   return null;
 }
 
-export function ShowDateForm({ clientId, value, fromSignUp }: { clientId: string; value: string | null; fromSignUp: string | null }) {
+export function ShowDateForm({ clientId, value, fromSignUp, federation, division }: { clientId: string; value: string | null; fromSignUp: string | null; federation?: string | null; division?: string | null }) {
   const [state, action] = useActionState<R, FormData>(saveShowDate, null);
+  const withClass = federation !== undefined;
   return (
     <form action={action} className="row" style={{ gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
       <input type="hidden" name="client_id" value={clientId} />
+      {withClass ? (
+        <>
+          <label className="field" style={{ flex: "1 1 150px" }}>
+            <span>Federation</span>
+            <select className="ctl" name="federation" defaultValue={federation ?? ""}>
+              <option value="">Not set</option>
+              {FEDERATIONS.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field" style={{ flex: "1 1 150px" }}>
+            <span>Class</span>
+            <select className="ctl" name="division" defaultValue={division ?? ""}>
+              <option value="">Not set</option>
+              {DIVISIONS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      ) : null}
       <label className="field" style={{ flex: "0 1 220px" }}>
         <span>Show date</span>
         <input className="ctl" type="date" name="show_date" defaultValue={value ?? fromSignUp ?? ""} />
