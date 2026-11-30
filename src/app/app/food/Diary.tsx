@@ -3,7 +3,7 @@
 import { createPortal } from "react-dom";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteFoodLog, logFoods, saveDay, sendEatingOut, updateFoodLog } from "@/app/actions/nutrition";
 import { logRestaurantEstimate, suggestFromMenu, type MenuPick } from "@/app/actions/ai";
 import { FoodPicker } from "@/components/FoodPicker";
@@ -115,6 +115,17 @@ export function Diary({
   const [edit, setEdit] = useState<{ id: string; grams: string; meal: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const mealsKey = `impact-meals:${userId}`;
+  const [myMeals, setMyMeals] = useState<string[]>([]);
+  const [newMeal, setNewMeal] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(mealsKey) ?? "[]");
+      if (Array.isArray(v)) setMyMeals(v.filter((x): x is string => typeof x === "string").slice(0, 12));
+    } catch {
+      /* nothing saved */
+    }
+  }, [mealsKey]);
 
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
   const diet = useMemo(
@@ -124,8 +135,33 @@ export function Diary({
   const totals = sum(logs);
   const t = current;
   const left = t?.kcal ? t.kcal - totals.kcal : null;
-  const sections = style === "plan" && t?.meals.length ? t.meals.map((m) => m.name) : DEFAULT_MEALS;
+  const base = style === "plan" && t?.meals.length ? t.meals.map((m) => m.name) : DEFAULT_MEALS;
+  // Extra meals the client added (e.g. Meal 5, Meal 6), kept on this phone so they show every day. They go before Snacks.
+  const mine = myMeals.filter((m) => !base.includes(m));
+  const snackAt = base[base.length - 1] === "Snacks" ? base.length - 1 : base.length;
+  const sections = [...base.slice(0, snackAt), ...mine, ...base.slice(snackAt)];
   const extra = [...new Set(logs.map((l) => l.meal))].filter((m) => !sections.includes(m));
+  const allMeals = [...sections, ...extra];
+
+  function saveMyMeals(next: string[]) {
+    setMyMeals(next);
+    try {
+      localStorage.setItem(mealsKey, JSON.stringify(next));
+    } catch {
+      /* private mode: they still show until the page is closed */
+    }
+  }
+  function addMeal() {
+    const name = (newMeal ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!name) return setNewMeal(null);
+    if (allMeals.some((m) => m.toLowerCase() === name.toLowerCase())) return setError(`You've already got ${name}.`);
+    saveMyMeals([...myMeals, name]);
+    setNewMeal(null);
+  }
+  function nextMealName() {
+    const nums = allMeals.map((m) => /^Meal (\d+)$/i.exec(m)?.[1]).filter(Boolean).map(Number);
+    return `Meal ${nums.length ? Math.max(...nums) + 1 : allMeals.filter((m) => m !== "Snacks" && m !== EATING_OUT).length + 1}`;
+  }
 
   function run(fn: () => Promise<{ error?: string } | void>) {
     setError(null);
@@ -385,7 +421,7 @@ export function Diary({
             🍽 Eating out?
           </button>
         </div>
-        {[...sections, ...extra].map((meal) => {
+        {allMeals.map((meal) => {
           const rows = logs.filter((l) => l.meal === meal);
           const mt = sum(rows);
           return (
@@ -406,7 +442,7 @@ export function Diary({
                       <label className="field">
                         <span>Meal</span>
                         <select className="ctl" value={edit.meal} onChange={(e) => setEdit({ ...edit, meal: e.target.value })}>
-                          {[...sections, ...extra].map((m) => (
+                          {allMeals.map((m) => (
                             <option key={m}>{m}</option>
                           ))}
                         </select>
@@ -468,12 +504,48 @@ export function Diary({
                   </div>
                 ),
               )}
-              <button className="link small" data-tour="add-food" style={{ alignSelf: "flex-start" }} onClick={() => setPicker({ meal })}>
-                + Add food
-              </button>
+              <div className="row" style={{ justifyContent: "space-between" }}>
+                <button className="link small" data-tour="add-food" onClick={() => setPicker({ meal })}>
+                  + Add food
+                </button>
+                {mine.includes(meal) && !rows.length ? (
+                  <button className="link small" style={{ color: "var(--muted)" }} onClick={() => saveMyMeals(myMeals.filter((m) => m !== meal))} aria-label={`Remove ${meal}`}>
+                    Remove meal
+                  </button>
+                ) : null}
+              </div>
             </div>
           );
         })}
+        <div className="dsec">
+          {newMeal != null ? (
+            <div className="row" style={{ gap: 8, alignItems: "flex-end" }}>
+              <label className="field" style={{ flex: 1, margin: 0 }}>
+                <span>Meal name</span>
+                <input
+                  className="ctl"
+                  value={newMeal}
+                  maxLength={40}
+                  autoFocus
+                  onChange={(e) => setNewMeal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addMeal();
+                  }}
+                />
+              </label>
+              <button className="btn primary small" onClick={addMeal}>
+                Add
+              </button>
+              <button className="btn small" onClick={() => setNewMeal(null)}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button className="mini" style={{ alignSelf: "flex-start" }} onClick={() => setNewMeal(nextMealName())}>
+              + Add a meal
+            </button>
+          )}
+        </div>
       </div>
 
       {error ? (
