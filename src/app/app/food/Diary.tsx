@@ -880,7 +880,8 @@ function SavedMeals({
   return createPortal(
     <>
       <div className="scrim" onClick={onClose} />
-      <aside className="panel" role="dialog" aria-label="Saved meals">
+      <aside className="panel sheet" role="dialog" aria-label="Saved meals">
+        <div className="sheet-grab" aria-hidden="true" />
         <div className="panel-head">
           <div>
             <span className="eyebrow">Add to {meal}</span>
