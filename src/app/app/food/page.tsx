@@ -76,6 +76,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           }),
       })),
   }));
+  const ownDays = ((dayRows ?? []) as { client_made?: boolean }[]).filter((d) => d.client_made).length;
   const planStart = (plan?.created_at as string | undefined)?.slice(0, 10) ?? null;
   const current = pickDayType(dayTypes, date, day?.day_type_id, planStart);
   const weeks = menuWeeks(dayTypes);
@@ -97,6 +98,18 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           <b>Peak week: {peakLabel(peakDay.day_offset).toLowerCase()}.</b> Follow Adam&apos;s peak week plan for today&apos;s carbs, water and sodium. See the plan →
         </Link>
       ) : null}
+      {profile.status === "self_guided" && plan ? (
+        <Link href="/app/food/days" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+            <span className="eyebrow">My own days</span>
+            <span className="muted small">{ownDays ? `${ownDays} saved` : "optional"}</span>
+          </div>
+          <span className="small muted">Prefer your own foods? Build a day around your targets, or copy one of Adam&apos;s and make it yours.</span>
+          <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+            {current && (current as { client_made?: boolean }).client_made ? `Today: ${current.name} ›` : "My own days ›"}
+          </span>
+        </Link>
+      ) : null}
     <Diary
       key={date}
       userId={user.id}
@@ -115,7 +128,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       foods={[...all.values()]}
       recent={recent}
       outs={outs ?? []}
-      aiOn={aiEnabled() && profile.status !== "trial"}
+      aiOn={aiEnabled() && profile.status !== "trial" && profile.status !== "self_guided"}
       trial={profile.status === "trial"}
       loggedDays={loggedDays}
       saved={saved}
@@ -124,7 +137,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}
     />
-      {profile.status !== "trial" ? <SupplementsList items={readSupplements(settings)} /> : null}
+      {profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
     </>
   );
 }

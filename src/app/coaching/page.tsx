@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { PLANS, TRIAL_DAYS, TRIAL_INCLUDES, bookingUrl, tenPercentOff } from "@/lib/trial";
+import { SELF_GUIDED } from "@/lib/self-guided";
 
 export const metadata: Metadata = {
   title: "Coaching with Adam | Impact Coaching",
@@ -61,13 +62,33 @@ export default function CoachingPage() {
         </div>
       ))}
 
+      <div className="card plan">
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+          <h3>{SELF_GUIDED.name}</h3>
+          <span>
+            <b className="num">£{SELF_GUIDED.monthly}</b>
+            <span className="muted small"> / month</span>
+          </span>
+        </div>
+        <span className="muted small">Every plan is written by me, not a robot. You just get less of me. Paid by card, cancel any time.</span>
+        <ul className="ticks">
+          {SELF_GUIDED.includes.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+        <span className="muted small">{SELF_GUIDED.excludes}</span>
+        <Link href="/join?start=self" className="btn block">
+          Try {SELF_GUIDED.freeDays} days free
+        </Link>
+      </div>
+
       <div className="offer">
         <b>10%</b>
         <span>Join when your trial ends and save 10% on your first month, or pay 3 months up front and save 10% every month. One discount per client.</span>
       </div>
 
       <p className="small muted" style={{ margin: 0 }}>
-        Paid by bank transfer in pounds. Not sure which fits?{" "}
+        Coaching is paid by bank transfer in pounds. Not sure which fits?{" "}
         {book ? (
           <a href={book} target="_blank" rel="noopener">
             Book a free 15 minute call

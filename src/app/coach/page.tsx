@@ -7,7 +7,7 @@ export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
   const [{ data: clients }, { count: toReply }, { total: unread }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
-    supabase.from("checkins").select("id", { count: "exact", head: true }).is("replied_at", null),
+    supabase.from("checkins").select("id, profiles!checkins_client_id_fkey!inner(status)", { count: "exact", head: true }).is("replied_at", null).neq("profiles.status", "self_guided"),
     loadCoachInbox(supabase, user.id),
     // Tidy up set videos older than 8 weeks (Adam can Keep any he wants). Cheap when there's nothing to do.
     clearOldSetVideos(supabase, 20).catch(() => 0),
@@ -16,6 +16,7 @@ export default async function CoachDashboard() {
   const pending = list.filter((c) => c.status === "pending");
   const active = list.filter((c) => c.status === "active");
   const trials = list.filter((c) => c.status === "trial");
+  const selfGuided = list.filter((c) => c.status === "self_guided");
   const needWorkouts = trials.filter((c) => !(c.programmes as { is_live: boolean }[] | null)?.some((p) => p.is_live));
   const first = (profile.full_name ?? "").split(" ")[0] || "Coach";
   return (
@@ -42,6 +43,10 @@ export default async function CoachDashboard() {
         <Link href="/coach/trials" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Free trials</span>
           <h2 className="num" style={{ fontSize: 44 }}>{trials.length}</h2>
+        </Link>
+        <Link href="/coach/self-guided" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <span className="eyebrow">Self-guided</span>
+          <h2 className="num" style={{ fontSize: 44 }}>{selfGuided.length}</h2>
         </Link>
         <Link href="/coach/checkins" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Check-ins to reply to</span>

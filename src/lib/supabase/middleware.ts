@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/join", "/auth", "/privacy", "/coaching", "/start", "/invite", "/api/client-error"];
+const PUBLIC_PATHS = ["/login", "/join", "/auth", "/privacy", "/terms", "/coaching", "/start", "/invite", "/api/client-error", "/api/stripe/webhook"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

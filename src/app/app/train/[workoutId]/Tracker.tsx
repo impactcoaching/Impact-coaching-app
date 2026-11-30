@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { finishWorkout } from "@/app/actions/training";
 import { createClient } from "@/lib/supabase/client";
@@ -31,7 +31,27 @@ const half = (n: number) => Math.round(n * 2) / 2;
 const key = (exId: string, kind: "warmup" | "work", n: number) => `${exId}:${kind}:${n}`;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote }: { workoutId: string; name: string; notes: string | null; exercises: TrackerExercise[]; userId: string; holidayNote?: string | null }) {
+export function Tracker({
+  workoutId,
+  name,
+  notes,
+  exercises,
+  userId,
+  holidayNote,
+  videos = true,
+  extra,
+}: {
+  workoutId: string;
+  name: string;
+  notes: string | null;
+  exercises: TrackerExercise[];
+  userId: string;
+  holidayNote?: string | null;
+  /** Videos to Adam. Off for self-guided clients, who don't get form feedback. */
+  videos?: boolean;
+  /** Shown above Finish: a self-guided client's "Add an exercise". */
+  extra?: ReactNode;
+}) {
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [panel, setPanel] = useState<{ ex: TrackerExercise; set: number } | null>(null);
   const [demoFor, setDemoFor] = useState<TrackerExercise | null>(null);
@@ -228,7 +248,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
                 const k = key(e.id, kind, n);
                 const r = row(k);
                 const prev = e.last[`${kind}${n}`];
-                const film = kind === "work" && e.film_set === n;
+                const film = videos && kind === "work" && e.film_set === n;
                 const hasInt = kind === "work" && intOn(e, n);
                 return (
                   <div key={k} className="srow" data-tour="set">
@@ -260,15 +280,16 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
                 );
               }),
             )}
-            {!e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
+            {videos && !e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
           </section>
         );
       })}
 
+      {extra}
       <section className="card">
         <label className="field">
           <span>
-            Anything to tell Adam? <span className="hint">(optional)</span>
+            {videos ? "Anything to tell Adam?" : "Notes for next time"} <span className="hint">(optional)</span>
           </span>
           <textarea className="ctl" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Left knee felt a bit sore on the hack squat" />
         </label>

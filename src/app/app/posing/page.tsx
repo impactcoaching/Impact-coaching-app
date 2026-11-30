@@ -71,7 +71,7 @@ export default async function PosingPage() {
         target={{ sessions: (settings?.posing_sessions as number | null) ?? null, minutes: (settings?.posing_minutes as number | null) ?? null }}
         logs={(logs ?? []).map((l) => ({ id: l.id as string, date: l.log_date as string, minutes: Number(l.minutes) }))}
         rounds={views}
-        canSend={profile.status !== "trial" && !readOnly}
+        canSend={profile.status !== "trial" && profile.status !== "self_guided" && !readOnly}
       />
     </>
   );

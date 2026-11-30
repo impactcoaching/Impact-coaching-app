@@ -23,6 +23,7 @@ import { hasConsent } from "@/lib/checkins-server";
 import { nextHoliday, recoveryPlan, stageBasics } from "@/lib/stage-server";
 import { recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
 import { addDays } from "@/lib/nutrition";
+import { nextReviewOn } from "@/lib/self-guided";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -37,6 +38,13 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
 
   const on = (id: Parameters<typeof cardOn>[1]) => cardOn(h.choices, id);
   const pending = profile.status === "pending";
+  const selfGuided = profile.status === "self_guided";
+  const sg = selfGuided
+    ? await Promise.all([
+        supabase.from("sg_plans").select("started_at, break_until").eq("client_id", user.id).maybeSingle(),
+        supabase.from("sg_reviews").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ]).then(([p, r]) => ({ next: nextReviewOn(p.data?.started_at ?? null, r.data?.created_at ?? null, today), breakUntil: p.data?.break_until as string | null }))
+    : null;
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   // Holiday mode, recovery after a show, and My prep for competitors.
   const [{ holiday, away }, recovery, stage] = await Promise.all([nextHoliday(supabase, user.id, today), recoveryPlan(supabase, user.id), stageBasics(supabase, user.id)]);
@@ -95,7 +103,15 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       <span className="muted small" style={{ marginTop: -6 }}>
         {dateLine}
       </span>
-      {sp.welcome === "full" ? (
+      {sp.welcome === "self" ? (
+        <p className="alert ok">You&apos;re in. Your free days have started, and your plan is ready below.</p>
+      ) : sp.welcome === "health" || sp.welcome === "needs_adam" ? (
+        <p className="alert ok">
+          Thanks! {sp.welcome === "health" ? "Because of your health answers" : "From your answers"}, self-guided isn&apos;t quite the right fit, so your answers have gone straight to Adam as a coaching application. He&apos;ll be in touch. Nothing has been charged.
+        </p>
+      ) : sp.welcome === "competitor" ? (
+        <p className="alert ok">Thanks! With a show coming up, you&apos;ll want Adam&apos;s eyes on your prep, so your answers have gone straight to him for Prep coaching. He&apos;ll be in touch. Nothing has been charged.</p>
+      ) : sp.welcome === "full" ? (
         <p className="alert ok">Thanks! The free trial places are all taken right now, so your answers have gone straight to Adam. He&apos;ll be in touch about starting.</p>
       ) : sp.welcome === "added" ? (
         <p className="alert ok">Thanks! You&apos;re all set up. Adam will let you know when your plan is ready.</p>
@@ -154,17 +170,29 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         h.steps.target ? (
           <div className="home-tiles">
             <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} />
-            <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
+            {sg ? <SelfCheckinTile next={sg.next} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />}
           </div>
         ) : (
           // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
-          <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
+          sg ? <SelfCheckinTile next={sg.next} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
         )
       ) : null}
       {on("water") ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
       {on("habits") ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
       {on("supps") ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
       {on("week") ? <WeekCard days={h.week} todayIndex={h.todayIndex} /> : null}
+
+      {selfGuided ? (
+        <div className="card">
+          {sg?.breakUntil && sg.breakUntil > today ? <p className="small" style={{ margin: 0 }}>On a maintenance fortnight until {shortDate(sg.breakUntil)}.</p> : null}
+          <div className="row" style={{ justifyContent: "space-between", gap: 10 }}>
+            <span className="small">Want me in your corner? Weekly video replies and your own plan.</span>
+            <Link href="/app/join-coaching" className="small" style={{ fontWeight: 700, flex: "none" }}>
+              See coaching
+            </Link>
+          </div>
+        </div>
+      ) : null}
 
       <EditHome choices={h.choices} variant="wide" readOnly={readOnly} />
 
@@ -188,5 +216,23 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </Link>
       </div>
     </>
+  );
+}
+
+/** Self-guided check-ins: every 2 weeks, and the app updates their targets straight away. */
+function SelfCheckinTile({ next, today }: { next: string; today: string }) {
+  const due = next <= today;
+  const days = Math.round((+new Date(`${next}T12:00:00Z`) - +new Date(`${today}T12:00:00Z`)) / 86_400_000);
+  return (
+    <Link href="/app/checkin" className={`card home-tile${due ? " home-hot" : ""}`}>
+      <span className="eyebrow">Check-in</span>
+      <span className="home-big" style={{ fontSize: 30 }}>
+        {due ? "Today" : shortDate(next)}
+      </span>
+      <span className="small muted">{due ? "Your targets update straight after" : `Next review in ${days} day${days === 1 ? "" : "s"}`}</span>
+      <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+        {due ? "Start ›" : "Check in any time ›"}
+      </span>
+    </Link>
   );
 }

@@ -9,13 +9,24 @@ import { IntroReel } from "@/components/IntroReel";
 import { Tour } from "@/components/Tour";
 import Link from "next/link";
 import { trialOver } from "@/lib/trial";
+import { subscriptionOk } from "@/lib/self-guided";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
-  const { profile, mode } = await requireClientView();
+  const { supabase, profile, mode } = await requireClientView();
   if (mode === "client" && profile.status === "signing_up") redirect("/welcome");
   if (mode === "client" && profile.status === "ended") redirect("/ended");
   const first = (profile.full_name ?? "").split(" ")[0];
   const name = profile.full_name || "this client";
+  const selfGuided = profile.status === "self_guided";
+  // Self-guided: they can add things only while their subscription is paid up (can_add() in the database says the same).
+  const sub = selfGuided ? (await supabase.from("subscriptions").select("status, past_due_since").eq("client_id", profile.id).maybeSingle()).data : null;
+  const subNote = !selfGuided || subscriptionOk(sub)
+    ? sub && (sub.status === "past_due" || sub.status === "unpaid")
+      ? "Your last payment didn't go through. Update your card within 7 days to keep adding to your app."
+      : null
+    : !sub || sub.status === "none" || sub.status.startsWith("incomplete")
+      ? "Add your card to start your free days and unlock your plan."
+      : "Your subscription isn't active, so you can look back at everything but not add anything new.";
   return (
     <>
       {mode === "client" && profile.intro_seen_at === null ? <IntroReel first={first} /> : null}
@@ -48,6 +59,11 @@ export default async function ClientLayout({ children }: { children: React.React
             Your free trial has finished, so you can look back at everything but not add anything new. <b>See coaching options ›</b>
           </Link>
         ) : null}
+        {mode !== "me" && subNote ? (
+          <Link href="/app/subscribe" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
+            {subNote} <b>Sort it here ›</b>
+          </Link>
+        ) : null}
         {mode === "view" ? (
           <fieldset disabled className="readonly">
             {children}
@@ -62,7 +78,11 @@ export default async function ClientLayout({ children }: { children: React.React
           <NavLink href="/app/train">{Icon.train}Train</NavLink>
           <NavLink href="/app/food">{Icon.food}Nutrition</NavLink>
           <NavLink href="/app/checkin">{Icon.checkin}Check-in</NavLink>
-          <NavLink href="/app/messages">{Icon.chat}Messages</NavLink>
+          {selfGuided ? (
+            <NavLink href="/app/subscribe">{Icon.me}Account</NavLink>
+          ) : (
+            <NavLink href="/app/messages">{Icon.chat}Messages</NavLink>
+          )}
         </nav>
       </div>
       {mode === "client" ? <Tour /> : null}

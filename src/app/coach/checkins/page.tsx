@@ -4,7 +4,13 @@ import { requireCoach } from "@/lib/auth";
 export default async function CoachCheckins({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   const { supabase } = await requireCoach();
   const sp = await searchParams;
-  let q = supabase.from("checkins").select("id, client_id, created_at, weight_kg, coach_seen_at, replied_at, profiles!checkins_client_id_fkey(full_name)").order("created_at", { ascending: false }).limit(100);
+  // Self-guided check-ins are answered by the app's rules, not Adam, so they're left out here.
+  let q = supabase
+    .from("checkins")
+    .select("id, client_id, created_at, weight_kg, coach_seen_at, replied_at, profiles!checkins_client_id_fkey!inner(full_name, status)")
+    .neq("profiles.status", "self_guided")
+    .order("created_at", { ascending: false })
+    .limit(100);
   if (!sp.all) q = q.is("replied_at", null);
   const { data } = await q;
   const rows = (data ?? []) as unknown as { id: string; client_id: string; created_at: string; weight_kg: number | null; coach_seen_at: string | null; replied_at: string | null; profiles: { full_name: string | null } | null }[];

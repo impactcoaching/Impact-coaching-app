@@ -26,7 +26,10 @@ import {
 
 const STEPS = ["About you", "Your goal", "Training", "Where you train", "Food", "Health", "Your consent"];
 
-export function IntakeForm({ firstName, trial = false }: { firstName: string; trial?: boolean }) {
+export function IntakeForm({ firstName, start = "apply" }: { firstName: string; start?: "trial" | "apply" | "self" }) {
+  const trial = start === "trial";
+  // Trials and self-guided both get plans sized from their height and weight straight away.
+  const sized = start !== "apply";
   const [state, action, pending] = useActionState(saveIntake, undefined);
   const [step, setStep] = useState(0);
   const [goal, setGoal] = useState("");
@@ -85,7 +88,7 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
 
       <form ref={formRef} action={action} className="stack" noValidate={false}>
         <input type="hidden" name="time_zone" value={tz} />
-        <input type="hidden" name="start" value={trial ? "trial" : "apply"} />
+        <input type="hidden" name="start" value={start} />
 
         {/* 1. About you */}
         <section className="card" data-step="0" hidden={step !== 0}>
@@ -252,12 +255,12 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
           <h2>Your training</h2>
           <div className="grid2">
             <label className="field">
-              <span>Height (cm){trial ? null : <span className="hint"> (optional)</span>}</span>
-              <input className="ctl num" name="height_cm" required={trial} inputMode="decimal" type="number" min={100} max={250} step="0.1" />
+              <span>Height (cm){sized ? null : <span className="hint"> (optional)</span>}</span>
+              <input className="ctl num" name="height_cm" required={sized} inputMode="decimal" type="number" min={100} max={250} step="0.1" />
             </label>
             <label className="field">
-              <span>Weight today (kg){trial ? null : <span className="hint"> (optional)</span>}</span>
-              <input className="ctl num" name="start_weight_kg" required={trial} inputMode="decimal" type="number" min={30} max={300} step="0.1" />
+              <span>Weight today (kg){sized ? null : <span className="hint"> (optional)</span>}</span>
+              <input className="ctl num" name="start_weight_kg" required={sized} inputMode="decimal" type="number" min={30} max={300} step="0.1" />
             </label>
             <label className="field">
               Days a week you can train
@@ -495,6 +498,11 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
               Your trial lasts 14 days. If you don&apos;t join after it, your account and everything in it is deleted 30 days after the trial ends.
             </p>
           ) : null}
+          {start === "self" ? (
+            <p className="muted small" style={{ margin: 0 }}>
+              Next you&apos;ll see the plan picked for you, then add your card. Nothing is taken for 7 days. If any of your health answers were a yes, your answers go to Adam as a coaching application instead, as self-guided isn&apos;t the right fit.
+            </p>
+          ) : null}
           <p className="muted small" style={{ margin: 0 }}>
             You can change any of these later in your settings.
           </p>
@@ -520,7 +528,7 @@ export function IntakeForm({ firstName, trial = false }: { firstName: string; tr
             </button>
           ) : (
             <button type="submit" className="btn primary" disabled={pending}>
-              {pending ? "Saving…" : trial ? "Start my free trial" : "Send to Adam"}
+              {pending ? "Saving…" : trial ? "Start my free trial" : start === "self" ? "See my plan" : "Send to Adam"}
             </button>
           )}
         </div>

@@ -160,7 +160,8 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   const parsed = finishSchema.safeParse(input);
   if (!parsed.success) return { error: "Something in this workout couldn't be saved. Check the numbers and try again." };
   const { workoutId, startedAt, note, sets } = parsed.data;
-  const { data: w } = await supabase.from("workouts").select("name").eq("id", workoutId).single();
+  // "*" so this works before 0040_own_plans.sql adds workouts.draft.
+  const { data: w } = await supabase.from("workouts").select("*").eq("id", workoutId).single();
   if (!w) return { error: "This session isn't in your programme any more." };
   // Videos must be in the client's own folder.
   if (sets.some((s) => s.video_path && !inFolder(s.video_path, user.id))) return { error: "That video couldn't be attached." };
@@ -185,6 +186,8 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
     }
   }
   revalidatePath("/app/train");
+  // A self-guided client's empty workout: ask if they want to keep it.
+  if (w.draft) redirect(`/app/train/keep/${workoutId}`);
   redirect(`/app/train?done=${encodeURIComponent(w.name)}`);
 }
 

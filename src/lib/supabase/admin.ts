@@ -1,6 +1,6 @@
-// The server-only Supabase client with the service key. It skips row level security, so it is used in exactly
-// two places: the Stripe webhook (no one is signed in) and applying a self-guided review (clients can't edit
-// their own plan). Never import this into a client component.
+// The server-only Supabase client with the service key. It skips row level security, so it is used only for:
+// the coach's Add client invites, the Stripe webhook (no one is signed in) and applying a self-guided review
+// (clients can't edit their own targets). Never import this into a client component.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export function adminClient(): SupabaseClient | null {
