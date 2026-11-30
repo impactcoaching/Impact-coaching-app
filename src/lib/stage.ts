@@ -42,7 +42,7 @@ const COMMON_END: Starter[] = [
   { title: "Book hotel and travel", detail: "Stay close to the venue the night before", weeks_out: 12 },
   { title: "Book a posing session with Adam or a posing coach", weeks_out: 8 },
   { title: "Plan your show-day food and timings with Adam", weeks_out: 2 },
-  { title: "Pack your show-day bag", detail: "Suit, tan kit, robe, snacks, music, ID and federation card", weeks_out: 1 },
+  { title: "Pack your show-day bag", weeks_out: 1 },
 ];
 const WOMEN: Starter[] = [
   { title: "Order your suit", detail: "Custom suits can take 6 to 8 weeks", weeks_out: 16 },
