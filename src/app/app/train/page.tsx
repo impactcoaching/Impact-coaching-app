@@ -96,7 +96,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           </small>
         </Link>
       ) : null}
-      {stage.competes && profile.status !== "trial" ? (
+      {stage.competes && profile.status !== "trial" && profile.status !== "self_guided" ? (
         <Link href="/app/posing" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
             <span className="eyebrow">Posing</span>

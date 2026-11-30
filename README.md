@@ -42,6 +42,20 @@ where id = (select id from auth.users where email = 'YOUR EMAIL');
 - Consent is stored as a history (one row per consent given or withdrawn), never edited.
 - Health screening answers that need a follow-up are flagged on the coach's client page.
 - Never commit `.env.local` or any Supabase service key.
+- The Supabase service key (`SUPABASE_SERVICE_ROLE_KEY`) skips row level security. It lives only in Vercel's environment settings and is used in two places: the Stripe webhook and applying a self-guided review (`src/lib/supabase/admin.ts`).
+- Card details never touch the app: self-guided clients pay on Stripe's own checkout page. The webhook checks Stripe's signature on every message before saving anything.
+
+## Self-guided and Stripe
+
+Self-guided clients get Adam's templates automatically, pay £29 a month by card, and their calories, steps and cardio follow the rules in `src/lib/self-guided.ts` every 2 weeks. To switch it on:
+
+1. Run `supabase/migrations/0039_self_guided.sql` in the Supabase SQL Editor.
+2. In Stripe: create a product "Impact Self-guided" with a £29 GBP monthly recurring price. Copy its price id.
+3. In Stripe, Settings > Billing > Customer portal: turn on "Cancel subscriptions" and "Update payment methods", and save.
+4. In Stripe, Developers > Webhooks: add an endpoint `https://impactcoachingapp.com/api/stripe/webhook` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed`. Copy its signing secret.
+5. In Vercel, add `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_SELF_GUIDED` and `STRIPE_WEBHOOK_SECRET` (Production), then redeploy.
+
+Test first with Stripe's test mode keys and the card 4242 4242 4242 4242.
 
 ## Checks
 

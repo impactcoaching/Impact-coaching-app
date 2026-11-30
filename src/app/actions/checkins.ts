@@ -8,6 +8,7 @@ import { CYCLE_PHASES, GENERAL, MODULES, PERIOD_CHANGES, templatePoses, type Mod
 import { hasConsent, moduleFor } from "@/lib/checkins-server";
 import { todayIn } from "@/lib/nutrition";
 import { POLICY_VERSION } from "@/lib/options";
+import { runSelfGuidedReview, type SgReview } from "@/lib/self-guided-server";
 
 const uuid = z.string().uuid();
 // ---------- client ----------
@@ -23,9 +24,13 @@ const checkinInput = z.object({
   cycle: z.object({ phase: z.enum(CYCLE_PHASES), period: z.enum(PERIOD_CHANGES).nullable().optional(), day: z.number().int().min(1).max(60).nullable(), note: z.string().max(500).nullable() }).nullable(),
   photos: z.array(photo).max(20),
   custom_answers: z.array(z.object({ q: z.string().max(300), a: z.string().max(2000) })).max(20).optional(),
+  /** Self-guided only: "I've been ill or injured this fortnight", which holds their targets. */
+  unwell: z.boolean().optional(),
 });
 
-export async function submitCheckin(input: z.input<typeof checkinInput>): Promise<{ error?: string; ok?: boolean }> {
+export type CheckinResult = { error?: string; ok?: boolean; review?: SgReview; nextOn?: string; note?: string };
+
+export async function submitCheckin(input: z.input<typeof checkinInput>): Promise<CheckinResult> {
   const { supabase, user, profile } = await requireProfile();
   const parsed = checkinInput.safeParse(input);
   if (!parsed.success) return { error: "Something in the check-in doesn't look right. Check the numbers and try again." };
@@ -52,7 +57,7 @@ export async function submitCheckin(input: z.input<typeof checkinInput>): Promis
       client_id: user.id,
       module,
       weight_kg: d.weight_kg,
-      answers: keep(d.answers, GENERAL.map((q) => q.key)),
+      answers: { ...keep(d.answers, GENERAL.map((q) => q.key)), ...(profile.status === "self_guided" && d.unwell ? { unwell: 1 } : {}) },
       module_answers: keep(d.module_answers, moduleKeys),
       measurements: settings?.measurements ? d.measurements : null,
       cycle: cycleOk ? d.cycle : null,
@@ -61,7 +66,8 @@ export async function submitCheckin(input: z.input<typeof checkinInput>): Promis
     .select("id")
     .single();
   if (error?.message?.includes("one check-in")) return { error: "Your free trial includes one check-in, and you've already sent it. With coaching you check in every week." };
-  if (error?.code === "42501") return { error: "Your free trial has finished, so new check-ins can't be added." };
+  if (error?.code === "42501")
+    return { error: profile.status === "self_guided" ? "Your subscription isn't active, so new check-ins can't be added. Sort it in Account." : "Your free trial has finished, so new check-ins can't be added." };
   if (error || !row) return { error: "Couldn't send your check-in. Please try again." };
 
   if (d.photos.length) {
@@ -70,6 +76,17 @@ export async function submitCheckin(input: z.input<typeof checkinInput>): Promis
     if (pErr) return { error: "Your check-in was sent, but the photos didn't save. Add them again from Progress photos." };
   }
   revalidatePath("/app/checkin");
+  if (profile.status === "self_guided") {
+    // The fortnightly review: Adam's rules, applied straight away. A failure never loses the check-in.
+    try {
+      const r = await runSelfGuidedReview(user.id, row.id);
+      revalidatePath("/app", "layout");
+      return { ok: true, review: r.review, nextOn: r.nextOn, note: r.error };
+    } catch (err) {
+      console.error("[self-guided review]", err);
+      return { ok: true, note: "Your check-in is saved. Your targets will update at your next check-in." };
+    }
+  }
   return { ok: true };
 }
 

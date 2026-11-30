@@ -11,7 +11,7 @@ export default async function WelcomePage() {
   return (
     <main className="narrow">
       <Brand sub="COACHING" />
-      <IntakeForm firstName={firstName} trial={user.user_metadata?.start === "trial"} />
+      <IntakeForm firstName={firstName} start={user.user_metadata?.start === "trial" ? "trial" : user.user_metadata?.start === "self" ? "self" : "apply"} />
     </main>
   );
 }

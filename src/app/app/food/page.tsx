@@ -115,7 +115,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       foods={[...all.values()]}
       recent={recent}
       outs={outs ?? []}
-      aiOn={aiEnabled() && profile.status !== "trial"}
+      aiOn={aiEnabled() && profile.status !== "trial" && profile.status !== "self_guided"}
       trial={profile.status === "trial"}
       loggedDays={loggedDays}
       saved={saved}
@@ -124,7 +124,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}
     />
-      {profile.status !== "trial" ? <SupplementsList items={readSupplements(settings)} /> : null}
+      {profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
     </>
   );
 }

@@ -31,7 +31,24 @@ const half = (n: number) => Math.round(n * 2) / 2;
 const key = (exId: string, kind: "warmup" | "work", n: number) => `${exId}:${kind}:${n}`;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote }: { workoutId: string; name: string; notes: string | null; exercises: TrackerExercise[]; userId: string; holidayNote?: string | null }) {
+export function Tracker({
+  workoutId,
+  name,
+  notes,
+  exercises,
+  userId,
+  holidayNote,
+  videos = true,
+}: {
+  workoutId: string;
+  name: string;
+  notes: string | null;
+  exercises: TrackerExercise[];
+  userId: string;
+  holidayNote?: string | null;
+  /** Videos to Adam. Off for self-guided clients, who don't get form feedback. */
+  videos?: boolean;
+}) {
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [panel, setPanel] = useState<{ ex: TrackerExercise; set: number } | null>(null);
   const [demoFor, setDemoFor] = useState<TrackerExercise | null>(null);
@@ -228,7 +245,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
                 const k = key(e.id, kind, n);
                 const r = row(k);
                 const prev = e.last[`${kind}${n}`];
-                const film = kind === "work" && e.film_set === n;
+                const film = videos && kind === "work" && e.film_set === n;
                 const hasInt = kind === "work" && intOn(e, n);
                 return (
                   <div key={k} className="srow" data-tour="set">
@@ -260,7 +277,7 @@ export function Tracker({ workoutId, name, notes, exercises, userId, holidayNote
                 );
               }),
             )}
-            {!e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
+            {videos && !e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
           </section>
         );
       })}

@@ -86,7 +86,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
 
   return (
     <>
-      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} />
+      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"} />
       <div className="row" style={{ justifyContent: "center", paddingTop: 4 }}>
         <PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Print this workout" />
       </div>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { fmtShort } from "@/lib/stage";
 
-const STATUS: Record<string, string> = { signing_up: "Filling in sign-up", pending: "To review", trial: "Free trial", active: "Active", paused: "Paused", ended: "Ended" };
+const STATUS: Record<string, string> = { signing_up: "Filling in sign-up", pending: "To review", trial: "Free trial", self_guided: "Self-guided", active: "Active", paused: "Paused", ended: "Ended" };
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { deleted } = await searchParams;
@@ -18,7 +18,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   (trips ?? []).forEach((t) => {
     if (t.starts_on <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) awayFor[t.client_id] = `Away until ${fmtShort(t.ends_on)}`;
   });
-  const rows = all.filter((c) => c.status !== "ended");
+  // Self-guided clients have their own list (Coach > Self-guided).
+  const rows = all.filter((c) => c.status !== "ended" && c.status !== "self_guided");
   const ended = all.filter((c) => c.status === "ended");
   return (
     <>

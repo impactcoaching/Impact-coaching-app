@@ -114,6 +114,10 @@ export default function PrivacyPage() {
             <b>App hosting:</b> Vercel, running the app from London, UK.
           </li>
           <li>
+            <b>Card payments for self-guided:</b> Stripe. You pay on Stripe&apos;s own page, so your card details go to Stripe and never to us. We keep only a Stripe customer
+            number and whether your subscription is paid up.
+          </li>
+          <li>
             <b>AI drafting and menu suggestions:</b> Anthropic (Claude), in the USA. Used to draft plans for your coach to check before you see them, and to read menu photos you
             choose to send. It doesn&apos;t receive your name or contact details, and Anthropic does not use this data to train its AI models.
           </li>

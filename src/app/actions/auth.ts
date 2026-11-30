@@ -30,7 +30,7 @@ const joinSchema = z.object({
   full_name: z.string().trim().min(2, "Enter your name").max(120),
   email: z.string().trim().email("Enter a valid email address"),
   password: z.string().min(10, "Use at least 10 characters for your password").max(200),
-  start: z.enum(["trial", "apply"]).default("apply"),
+  start: z.enum(["trial", "apply", "self"]).default("apply"),
 });
 
 export async function join(_: FormState, form: FormData): Promise<FormState> {

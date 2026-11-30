@@ -7,9 +7,14 @@ import { addDays, todayIn } from "@/lib/nutrition";
 import { average } from "@/lib/home";
 import { nextHoliday } from "@/lib/stage-server";
 import { fmtShort } from "@/lib/stage";
+import { SelfGuidedReview, type ReviewView } from "@/components/SelfGuidedReview";
+import { takeBreak } from "@/app/actions/self-guided";
+import { nextReviewOn } from "@/lib/self-guided";
 
-export default async function CheckinPage() {
-  const { supabase, user, profile } = await requireClientView();
+export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ break?: string }> }) {
+  const { supabase, user, profile, readOnly } = await requireClientView();
+  const sp = await searchParams;
+  const selfGuided = profile.status === "self_guided";
   const today = todayIn(profile.time_zone);
   const [module, { data: settings }, { data: intake }, photosAllowed, cycleConsent, { data: past }, { data: weighIns }] = await Promise.all([
     moduleFor(supabase, user.id),
@@ -34,7 +39,51 @@ export default async function CheckinPage() {
   const mins = minutesFor(GENERAL.length + MODULES[module].questions.length + custom.length, photosAllowed ? poses.length : 0);
   const cycle = intake?.sex === "female" && !!intake?.cycle_tracking && cycleConsent;
   const { holiday, away } = await nextHoliday(supabase, user.id, today);
+  const sg = selfGuided
+    ? await Promise.all([
+        supabase.from("sg_plans").select("started_at").eq("client_id", user.id).maybeSingle(),
+        supabase.from("sg_reviews").select("created_at, outcome, before, after, message, offer_break").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ]).then(([p, r]) => ({ last: r.data as ReviewView | null, next: nextReviewOn(p.data?.started_at ?? null, r.data?.created_at ?? null, today) }))
+    : null;
   const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" });
+
+  if (sg) {
+    return (
+      <>
+        <span className="eyebrow">Fortnightly check-in</span>
+        <h1>
+          Check-in<span>how&apos;s it going?</span>
+        </h1>
+        <p className="muted small" style={{ margin: 0 }}>
+          Every 2 weeks your calories, steps and cardio are reviewed from your weigh-ins, food diary, workouts and this check-in, using rules Adam set. Next review:{" "}
+          {new Date(`${sg.next}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. Takes about {mins} minutes.{" "}
+          <Link href="/app/progress">Your progress photos →</Link>
+        </p>
+        {sp.break === "ok" ? <p className="alert ok small">Maintenance fortnight started. Enjoy the extra food.</p> : sp.break ? <p className="alert small">{sp.break}</p> : null}
+        {away && holiday ? (
+          <p className="alert ok small" style={{ margin: 0 }}>
+            You&apos;re on holiday until {fmtShort(holiday.ends_on)}, so your targets won&apos;t change while you&apos;re away.
+          </p>
+        ) : null}
+        {sg.last && Date.now() - +new Date(sg.last.created_at) < 3 * 86_400_000 ? (
+          <SelfGuidedReview review={sg.last} breakAction={readOnly ? undefined : takeBreak} />
+        ) : (
+          <CheckinForm
+            userId={user.id}
+            module={module}
+            measurements={!!settings?.measurements}
+            cycle={cycle}
+            poses={poses}
+            custom={custom}
+            photosAllowed={photosAllowed}
+            lastWeight={past?.find((c) => c.weight_kg != null)?.weight_kg ?? null}
+            weekAverage={avg7 != null ? Math.round(avg7 * 10) / 10 : null}
+            selfGuided
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>

@@ -3,10 +3,11 @@ import { Brand } from "@/components/Brand";
 import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
 import { TRIAL_DAYS } from "@/lib/trial";
+import { SELF_GUIDED } from "@/lib/self-guided";
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
   const { start } = await searchParams;
-  const choice = start === "trial" || start === "apply" ? start : null;
+  const choice = start === "trial" || start === "apply" || start === "self" ? start : null;
 
   if (!choice) {
     return (
@@ -27,8 +28,13 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           <span className="muted">Ready to go? Adam reads your answers and builds your plan, usually within 2 working days.</span>
           <span className="door-go">Apply ›</span>
         </Link>
+        <Link href="/join?start=self" className="card door">
+          <h2>Self-guided, £{SELF_GUIDED.monthly} a month</h2>
+          <span className="muted">My programming and the full app, with calories, steps and cardio that adjust from your check-ins. No one-to-one time with me. {SELF_GUIDED.freeDays} days free.</span>
+          <span className="door-go">Go self-guided ›</span>
+        </Link>
         <div className="card small">
-          <b>Both start with the same 7 quick steps</b>
+          <b>All three start with the same 7 quick steps</b>
           <span className="muted">
             About you, your goals, your gym, a few health questions to keep you safe, and your consent. <Link href="/coaching">See what&apos;s included and the prices</Link>.
           </span>
@@ -41,6 +47,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   }
 
   const trial = choice === "trial";
+  const self = choice === "self";
   return (
     <main className="narrow">
       <Brand sub="COACHING" />
@@ -48,11 +55,13 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         ← Back
       </Link>
       <h1>
-        {trial ? "Your free trial" : "Let's get"}
-        <span>{trial ? `${TRIAL_DAYS} days, on us` : "started"}</span>
+        {trial ? "Your free trial" : self ? "Self-guided" : "Let's get"}
+        <span>{trial ? `${TRIAL_DAYS} days, on us` : self ? `${SELF_GUIDED.freeDays} days free` : "started"}</span>
       </h1>
       <p className="muted">
-        {trial
+        {self
+          ? `Create your account, then answer a few questions so the app can pick the right programme and nutrition plan for you. It takes about 10 minutes. You'll add your card at the end, and nothing is taken for ${SELF_GUIDED.freeDays} days.`
+          : trial
           ? "Create your account, then answer a few questions so Adam can write your trial workouts around you. It takes about 10 minutes. No payment details needed."
           : "Create your account, then answer a few questions so Adam can build your plan around you. It takes about 10 minutes."}
       </p>

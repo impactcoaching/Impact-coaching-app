@@ -56,7 +56,7 @@ const schema = z.object({
   consent_photos: z.enum(["on"]).optional(),
   consent_marketing: z.enum(["on"]).optional(),
   consent_contact: z.enum(["on"]).optional(),
-  start: z.enum(["trial", "apply"]).default("apply"),
+  start: z.enum(["trial", "apply", "self"]).default("apply"),
 });
 
 export async function saveIntake(_: IntakeState, form: FormData): Promise<IntakeState> {
@@ -147,6 +147,20 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   ].map((c) => ({ ...c, client_id: user.id, policy_version: POLICY_VERSION }));
   const { error: consentError } = await supabase.from("consents").insert(consents);
   if (consentError) return { error: "Something went wrong saving your consent. Please try again." };
+
+  if (d.start === "self") {
+    if (d.height_cm == null || d.start_weight_kg == null) return { error: "Please add your height and weight, so your nutrition plan fits you" };
+    const { error: placeError } = await supabase.from("profiles").update({ country: d.country, time_zone: d.time_zone ?? null }).eq("id", user.id);
+    if (placeError) return { error: "Something went wrong. Please try again." };
+    // Self-guided: Adam's templates are given straight away. Health answers, a show within 20 weeks, or a food or
+    // medical note that needs Adam send them to him as a coaching application instead.
+    const { data: started, error: sgError } = await supabase.rpc("start_self_guided");
+    if (sgError) {
+      console.error("start_self_guided", sgError);
+      return { error: "Something went wrong setting up your plan. Please try again." };
+    }
+    redirect(started === "started" ? "/app/subscribe" : `/app?welcome=${started}`);
+  }
 
   if (d.start === "trial") {
     // Height and weight size their nutrition plan, so a trial needs them (the form asks for them too).

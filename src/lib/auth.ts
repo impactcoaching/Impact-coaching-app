@@ -7,7 +7,7 @@ export type Profile = {
   id: string;
   role: "coach" | "client";
   full_name: string | null;
-  status: "signing_up" | "pending" | "trial" | "active" | "paused" | "ended";
+  status: "signing_up" | "pending" | "trial" | "self_guided" | "active" | "paused" | "ended";
   trial_started_at?: string | null;
   trial_ends_at?: string | null;
   country: string | null;
