@@ -91,7 +91,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .choice { position: relative; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3);
   border-radius: 12px; padding: 11px 12px; font-weight: 600; cursor: pointer; }
 .choice small { font-weight: 400; color: var(--muted); font-size: 12px; }
-.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; margin: 0; -webkit-appearance: none; appearance: none; }
 .choice:has(input:checked) { border-color: var(--pink); background: var(--pink-soft); box-shadow: 0 0 16px -6px var(--pink-glow); }
 .choice:has(input:focus-visible) { outline: 2px solid var(--pink); outline-offset: 2px; }
 
@@ -453,10 +453,14 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 
 /* Coach looking at the client app: "my training" or "view as client" */
 .btn.small { padding: 7px 12px; font-size: 13px; border-radius: 10px; }
-.modebar { border: 1px solid rgba(255, 46, 136, 0.45); background: rgba(46, 10, 28, 0.88); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; position: sticky; top: 8px; z-index: 30; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.modebar { border: 1px solid rgba(255, 46, 136, 0.45); background: rgba(46, 10, 28, 0.88); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 30; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+/* Paint the strip above the sticky bar (status bar + gap) so page headings don't show through it when scrolled */
+.modebar::before { content: ""; position: absolute; left: -24px; right: -24px; bottom: 100%; height: calc(env(safe-area-inset-top, 0px) + 9px); background: var(--bg); pointer-events: none; }
 .modebar.view { border-color: rgba(255, 200, 97, 0.55); background: rgba(40, 30, 10, 0.82); }
 .readonly { display: contents; border: 0; padding: 0; margin: 0; min-width: 0; }
 .readonly :disabled { opacity: 1; cursor: default; }
+/* "View as client" must not reveal the hidden radios inside option cards */
+.readonly .choice input:disabled { opacity: 0; }
 .modeswitch { display: flex; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; background: var(--surface); }
 .modeswitch > * { flex: 1; }
 .modeswitch button, .modeswitch span { width: 100%; display: block; text-align: center; padding: 7px 8px; border-radius: 9px; font-size: 13px; font-weight: 700; border: 0; background: none; color: var(--muted); cursor: pointer; font-family: inherit; }
