@@ -268,3 +268,30 @@ export async function sendEatingOut(input: z.input<typeof eatingOutInput>): Prom
   revalidatePath("/app/food");
   return {};
 }
+
+// ---------- client: saved meals ----------
+
+const savedMealInput = z.object({
+  name: z.string().trim().min(1).max(60),
+  items: z.array(z.object({ food_id: uuid, grams: z.number().min(1).max(5000) })).min(1).max(30),
+});
+
+/** Save the foods in a diary meal under a name, to log again in one tap. */
+export async function saveMeal(input: z.input<typeof savedMealInput>): Promise<{ error?: string }> {
+  const { supabase, user } = await requireProfile();
+  const parsed = savedMealInput.safeParse(input);
+  if (!parsed.success) return { error: "Give the meal a name (up to 60 letters)." };
+  const { error } = await supabase.from("saved_meals").insert({ client_id: user.id, name: parsed.data.name, items: parsed.data.items });
+  if (error) return { error: "Couldn't save that meal. Please try again." };
+  revalidatePath("/app/food");
+  return {};
+}
+
+export async function deleteSavedMeal(id: string): Promise<{ error?: string }> {
+  const { supabase, user } = await requireProfile();
+  if (!uuid.safeParse(id).success) return { error: "Not found." };
+  const { error } = await supabase.from("saved_meals").delete().eq("id", id).eq("client_id", user.id);
+  if (error) return { error: "Couldn't remove that. Please try again." };
+  revalidatePath("/app/food");
+  return {};
+}
