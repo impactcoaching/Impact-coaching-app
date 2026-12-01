@@ -83,7 +83,12 @@ export async function changeDiet(eats: string) {
   // The new plan starts at their template calories: bring it back to where their reviews had got them.
   const kcal = await currentKcal(user.id);
   const r = await run("sg_change_diet", { eats_now: eats });
-  if (r.done) await keepCalories(user.id, kcal);
+  if (r.done) {
+    // Their allergies and the foods they said they don't eat (0046), then back to their calories.
+    const { supabase } = await requireProfile();
+    await supabase.rpc("trim_my_programme");
+    await keepCalories(user.id, kcal);
+  }
   return r;
 }
 

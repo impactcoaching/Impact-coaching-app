@@ -35,6 +35,36 @@ export async function saveSubscription(sub: StripeSubscription, clientHint?: str
   if (error) throw new Error(`subscriptions upsert: ${error.message}`);
 }
 
+/** A short, safe reason a save didn't work, shown on the subscribe page so it can be fixed (no card details ever). */
+export function syncReason(err: unknown) {
+  const m = err instanceof Error ? err.message : String(err);
+  return m.replace(/(sk|rk|whsec)_[A-Za-z0-9_]+/g, "[key]").slice(0, 160);
+}
+
+/**
+ * A backstop when the return from checkout or the webhook didn't save it: find their subscription in Stripe by their
+ * email, and save the one that was started for them (checkout puts their id on it).
+ */
+export async function syncFromStripe(userId: string, email: string | null | undefined): Promise<{ ok: boolean; why?: string }> {
+  if (!email) return { ok: false, why: "no email" };
+  try {
+    const customers = await stripe<{ data: { id: string }[] }>("GET", "customers", { email, limit: 5 });
+    for (const c of customers.data) {
+      const subs = await stripe<{ data: StripeSubscription[] }>("GET", "subscriptions", { customer: c.id, status: "all", limit: 10 });
+      const mine = subs.data.filter((s) => s.metadata?.client_id === userId);
+      const best = mine.find((s) => s.status === "trialing" || s.status === "active") ?? mine[0];
+      if (best) {
+        await saveSubscription(best, userId);
+        return { ok: best.status === "trialing" || best.status === "active", why: best.status };
+      }
+    }
+    return { ok: false, why: "no subscription found in Stripe" };
+  } catch (err) {
+    console.error("[stripe-resync]", err);
+    return { ok: false, why: syncReason(err) };
+  }
+}
+
 /**
  * The client is back from Stripe's checkout page: look the session up with Stripe and save the subscription.
  * Only saves it for the person signed in, and only if the session was started for them.

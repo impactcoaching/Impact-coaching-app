@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth";
 import { POLICY_VERSION } from "@/lib/options";
-import { siteUrl, stripe, stripeReady } from "@/lib/stripe";
+import { returnOrigin, stripe, stripeReady } from "@/lib/stripe";
 import { startBreak } from "@/lib/self-guided-server";
 
 /** Ticked the terms (start now, cooling-off right) and tapped Start: off to Stripe's own checkout page. */
@@ -19,6 +19,7 @@ export async function startCheckout(form: FormData) {
 
   const { data: sub } = await supabase.from("subscriptions").select("stripe_customer_id, trial_used").eq("client_id", user.id).maybeSingle();
   let url: string | undefined;
+  const origin = await returnOrigin();
   try {
     const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
       mode: "subscription",
@@ -35,8 +36,8 @@ export async function startCheckout(form: FormData) {
       },
       metadata: { client_id: user.id },
       // Stripe swaps in the session id, so the app can check and save the subscription the moment they're back.
-      success_url: `${siteUrl()}/app/subscribe/done?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteUrl()}/app/subscribe?cancelled=1`,
+      success_url: `${origin}/app/subscribe/done?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/app/subscribe?cancelled=1`,
     });
     url = session.url;
   } catch (err) {
@@ -53,7 +54,7 @@ export async function openBilling() {
   if (!sub?.stripe_customer_id) redirect("/app/subscribe");
   let url: string | undefined;
   try {
-    const session = await stripe<{ url: string }>("POST", "billing_portal/sessions", { customer: sub.stripe_customer_id, return_url: `${siteUrl()}/app/subscribe` });
+    const session = await stripe<{ url: string }>("POST", "billing_portal/sessions", { customer: sub.stripe_customer_id, return_url: `${await returnOrigin()}/app/subscribe` });
     url = session.url;
   } catch (err) {
     console.error("[stripe-portal]", err);

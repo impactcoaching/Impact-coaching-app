@@ -4,6 +4,8 @@ import { requireClientView } from "@/lib/auth";
 import { openBilling, startCheckout } from "@/app/actions/self-guided";
 import { SELF_GUIDED, SUB_LABEL, subscriptionOk } from "@/lib/self-guided";
 import { showsKj } from "@/lib/nutrition";
+import { syncFromStripe } from "@/lib/subscription-sync";
+import { stripeReady } from "@/lib/stripe";
 import { GOALS } from "@/lib/options";
 
 const ERRORS: Record<string, string> = {
@@ -14,7 +16,7 @@ const ERRORS: Record<string, string> = {
 
 const longDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null);
 
-export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string; pending?: string }> }) {
+export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string; pending?: string; why?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
   if (profile.status !== "self_guided") redirect("/app");
   const sp = await searchParams;
@@ -25,7 +27,18 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
     supabase.from("cardio_plans").select("daily_steps, weekly_minutes").eq("client_id", user.id).maybeSingle(),
     supabase.from("client_intake").select("goal").eq("client_id", user.id).maybeSingle(),
   ]);
-  const ok = subscriptionOk(sub);
+  let ok = subscriptionOk(sub);
+  // Been to Stripe's checkout but nothing saved here yet (a slow or failed webhook): check with Stripe directly.
+  let why = sp.why ?? "";
+  if (!ok && !readOnly && stripeReady() && sub?.status !== "canceled") {
+    const { count } = await supabase.from("consents").select("id", { count: "exact", head: true }).eq("client_id", user.id).eq("kind", "self_guided_terms");
+    if (count) {
+      const { data: me } = await supabase.auth.getUser();
+      const r = await syncFromStripe(user.id, me.user?.email);
+      if (r.ok) redirect(sp.pending ? "/app?welcome=self" : "/app/subscribe");
+      if (r.why) why = [why, r.why].filter(Boolean).join("; ");
+    }
+  }
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
   const days = ((plan?.day_types as { kcal: number | null; protein_g: number | null; weekdays: number[] | null; week: number | null }[] | undefined) ?? []).filter((d) => d.kcal != null && (d.week == null || d.week === 1));
   const wt = (d: (typeof days)[number]) => Math.max(1, d.weekdays?.length ?? 0);
@@ -92,7 +105,10 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
         <span>{restarting ? "where you left off" : `plan, ${first}`}</span>
       </h1>
       {sp.pending ? (
-        <p className="alert small">Thanks! Stripe is still confirming your card. Give it a minute, then pull down to refresh. Don&apos;t start again, or you could be signed up twice.</p>
+        <p className="alert small">
+          Thanks! Stripe is still confirming your card. Give it a minute, then pull down to refresh. Don&apos;t start again, or you could be signed up twice.
+          {why ? <span className="muted" style={{ display: "block", marginTop: 6, fontSize: 12 }}>Details for Adam: {why}</span> : null}
+        </p>
       ) : null}
       {sp.cancelled ? <p className="alert small">No problem, nothing was taken. Your plan is here whenever you&apos;re ready.</p> : null}
       {sub && (sub.status === "past_due" || sub.status === "unpaid") ? (
