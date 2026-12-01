@@ -408,7 +408,11 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
           </fieldset>
           {allergies.length > 0 ? (
             <p className="alert small" style={{ margin: 0 }}>
-              Thanks. Adam will check your food plan himself before it goes live, so it&apos;s safe for you.
+              {start === "self"
+                ? allergies.includes("coeliac")
+                  ? "Thanks. Adam will check your food plan himself before it goes live, so it's safe for you."
+                  : "Thanks. Foods with these in are swapped out of your plan for safe ones. Always check labels too."
+                : "Thanks. Adam will check your food plan himself before it goes live, so it's safe for you."}
             </p>
           ) : null}
           <label className="field">
