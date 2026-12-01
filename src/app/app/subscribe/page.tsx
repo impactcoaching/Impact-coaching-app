@@ -99,6 +99,14 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
             ) : null}
           </div>
         ) : null}
+        <Link href="/app/help" className="card row" style={{ justifyContent: "space-between", textDecoration: "none", color: "var(--fg)" }}>
+          <span>
+            <b>Help and support</b>
+            <br />
+            <span className="muted small">Answers, or get in touch</span>
+          </span>
+          <span style={{ color: "var(--pink-hi)", fontWeight: 700 }}>›</span>
+        </Link>
         <div className="card">
           <h2>Want me in your corner?</h2>
           <p className="muted small" style={{ margin: 0 }}>

@@ -5,12 +5,14 @@ import { clearOldSetVideos } from "@/lib/set-videos-server";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
-  const [{ data: clients }, { count: toReply }, { total: unread }] = await Promise.all([
+  const [{ data: clients }, { count: toReply }, { total: unread }, , { count: support }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id, profiles!checkins_client_id_fkey!inner(status)", { count: "exact", head: true }).is("replied_at", null).neq("profiles.status", "self_guided"),
     loadCoachInbox(supabase, user.id),
     // Tidy up set videos older than 8 weeks (Adam can Keep any he wants). Cheap when there's nothing to do.
     clearOldSetVideos(supabase, 20).catch(() => 0),
+    // Support requests waiting for a reply (0049; none before that SQL).
+    supabase.from("support_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
   ]);
   const list = clients ?? [];
   const pending = list.filter((c) => c.status === "pending");
@@ -58,6 +60,10 @@ export default async function CoachDashboard() {
         <Link href="/coach/messages" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Unread messages</span>
           <h2 className="num" style={{ fontSize: 44 }}>{unread ?? 0}</h2>
+        </Link>
+        <Link href="/coach/support" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <span className="eyebrow">Support requests</span>
+          <h2 className="num" style={{ fontSize: 44 }}>{support ?? 0}</h2>
         </Link>
       </div>
       {needWorkouts.length ? (

@@ -7,6 +7,7 @@ export const Icon = {
   train: <svg viewBox="0 0 24 24" {...P}><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12" /></svg>,
   food: <svg viewBox="0 0 24 24" {...P}><path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2 1-3 4-3 8h3" /></svg>,
   checkin: <svg viewBox="0 0 24 24" {...P}><rect x="4" y="4" width="16" height="17" rx="2" /><path d="M9 3h6v3H9zM8.5 13l2.5 2.5 4.5-5" /></svg>,
+  help: <svg viewBox="0 0 24 24" {...P}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1" /></svg>,
   chat: <svg viewBox="0 0 24 24" {...P}><path d="M4 5h16v11H9l-5 4z" /></svg>,
   dash: <svg viewBox="0 0 24 24" {...P}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>,
   clients: <svg viewBox="0 0 24 24" {...P}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2" /></svg>,

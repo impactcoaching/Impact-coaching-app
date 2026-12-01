@@ -766,3 +766,26 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .streak-dots i { width: 100%; max-width: 34px; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); display: block; }
 .streak-dots span.on i { background: var(--pink); box-shadow: 0 0 6px var(--pink-glow); }
 .streak-dots span:last-child { color: var(--fg); font-weight: 700; }
+
+/* Help centre and support (0049) */
+.help-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: linear-gradient(180deg, var(--surface-hi), var(--surface)); }
+.help-list > a, .help-list > .help-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 14px; border-bottom: 1px solid var(--line); color: var(--fg); text-decoration: none; min-width: 0; }
+.help-list > :last-child { border-bottom: 0; }
+.help-list > a > span:last-child[aria-hidden] { color: var(--pink-hi); font-weight: 700; }
+.help-list > a:hover, .help-list > a[aria-current] { background: var(--pink-soft); }
+.help-list small { display: block; color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.help-list span { min-width: 0; }
+.help-row > a { color: var(--fg); text-decoration: none; min-width: 0; }
+.help-list.flat { border: 0; background: none; border-radius: 0; }
+.help-list.flat > a { padding: 9px 0; }
+.help-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.help-cats > a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; color: var(--fg); text-decoration: none; }
+.help-cats > a:hover { border-color: var(--pink); }
+.help-article p { margin: 0 0 10px; }
+.sup-bubble { border-radius: 14px; padding: 11px 13px; overflow-wrap: anywhere; }
+.sup-bubble small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.sup-bubble.me { background: rgba(255, 255, 255, 0.06); margin-left: 28px; }
+.sup-bubble.adam { background: var(--pink-soft); border: 1px solid rgba(255, 46, 136, 0.35); margin-right: 28px; }
+.sup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 960px) { .sup-grid { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
+.capp-top-right { display: flex; align-items: center; gap: 14px; }
