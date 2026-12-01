@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL } from "./contact";
+
 // Sending email through Resend (https://resend.com). Free up to 3,000 emails a month, 100 a day: plenty for 50 clients.
 // Needs RESEND_API_KEY in Vercel, and impactcoachingapp.com verified in Resend (a few DNS records). Without the key
 // nothing is sent and nothing breaks. Server only.
@@ -7,7 +9,8 @@ export const emailReady = () => !!process.env.RESEND_API_KEY;
 export async function sendEmail(to: string, subject: string, text: string): Promise<{ ok: boolean; why?: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, why: "RESEND_API_KEY not set" };
-  const from = process.env.EMAIL_FROM || "Adam at Impact Coaching <hello@impactcoachingapp.com>";
+  const from = process.env.EMAIL_FROM || `Adam at Impact Coaching <${CONTACT_EMAIL}>`;
+  const replyTo = process.env.EMAIL_REPLY_TO || CONTACT_EMAIL;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -17,7 +20,7 @@ export async function sendEmail(to: string, subject: string, text: string): Prom
       subject,
       text,
       html: html(text),
-      ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
+      reply_to: replyTo,
     }),
   });
   if (res.ok) return { ok: true };
