@@ -2,7 +2,7 @@
 // Each message is checked against STRIPE_WEBHOOK_SECRET before anything is saved.
 import { NextResponse } from "next/server";
 import { stripe, verifyStripeSignature, type StripeSubscription } from "@/lib/stripe";
-import { saveSubscription } from "@/lib/subscription-sync";
+import { saveSubscription, syncReason } from "@/lib/subscription-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,8 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[stripe-webhook]", event.type, err);
     // A 500 makes Stripe try again later.
-    return NextResponse.json({ error: "Couldn't save" }, { status: 500 });
+    // The reason shows in Stripe's Event deliveries, so a failure can be fixed without digging through logs.
+    return NextResponse.json({ error: "Couldn't save", reason: syncReason(err) }, { status: 500 });
   }
   return NextResponse.json({ received: true });
 }
