@@ -11,10 +11,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <Brand sub="COACHING" />
       <h1>
         {reset ? "Reset" : "Welcome"}
-        <span>{reset ? "password" : "back"}</span>
+        <span>{reset ? "password" : sp.error === "link" ? "aboard" : "back"}</span>
       </h1>
       {sp.error === "profile" ? <p className="alert">Your account isn&apos;t fully set up yet. Please message Adam so he can sort it out.</p> : null}
-      {sp.error === "link" ? <p className="alert">That link couldn&apos;t sign you in, but your email is most likely confirmed. Sign in below. If it says your email isn&apos;t confirmed, sign up again to get a new link.</p> : null}
+      {sp.error === "link" ? (
+        // Email apps often open the link in their own browser, which can't finish signing in. The address is confirmed by then.
+        <p className="alert ok">
+          <b>Thanks for confirming your email!</b> Log in below to get started.
+        </p>
+      ) : null}
       <div className="card">
         {reset ? (
           <AuthForm action={sendReset} submit="Send reset link" fields={[{ name: "email", label: "Email", type: "email", autoComplete: "email" }]} />

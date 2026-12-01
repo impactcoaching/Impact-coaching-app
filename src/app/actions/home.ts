@@ -7,6 +7,9 @@ import { isDate } from "@/lib/nutrition";
 import { HOME_CARDS } from "@/lib/home";
 
 type Result = { error?: string };
+/** Row level security said no: a finished trial, or a self-guided client whose free days haven't started or whose subscription has stopped. */
+const LOCKED = "Your plan isn't active yet, so this can't be saved. Start your free days (or sort your subscription) under Account.";
+const msg = (e: { code?: string }, fallback: string) => (e.code === "42501" ? LOCKED : fallback);
 const date = z.string().refine((d) => isDate(d), "Bad date");
 
 /** Save today's (or another day's) weight, in kg. */
@@ -17,7 +20,7 @@ export async function logWeight(input: { date: string; weight_kg: number }): Pro
   const { error } = await supabase
     .from("weight_logs")
     .upsert({ client_id: user.id, log_date: p.data.date, weight_kg: Math.round(p.data.weight_kg * 10) / 10, updated_at: new Date().toISOString() }, { onConflict: "client_id,log_date" });
-  if (error) return { error: "Couldn't save your weight. Please try again." };
+  if (error) return { error: msg(error, "Couldn't save your weight. Please try again.") };
   revalidatePath("/app");
   revalidatePath("/app/checkin");
   return {};
@@ -31,7 +34,7 @@ export async function logHabit(input: { date: string; habit_id: string; value: n
   const { error } = await supabase
     .from("habit_logs")
     .upsert({ client_id: user.id, log_date: p.data.date, habit_id: p.data.habit_id, value: p.data.value, updated_at: new Date().toISOString() }, { onConflict: "client_id,log_date,habit_id" });
-  if (error) return { error: "Couldn't save that. Please try again." };
+  if (error) return { error: msg(error, "Couldn't save that. Please try again.") };
   revalidatePath("/app");
   return {};
 }
@@ -54,7 +57,7 @@ export async function setSteps(input: { date: string; steps: number }): Promise<
   const p = z.object({ date, steps: z.number().int().min(0).max(150000) }).safeParse(input);
   if (!p.success) return { error: "Steps should be a whole number." };
   const { error } = await supabase.from("step_logs").upsert({ client_id: user.id, log_date: p.data.date, steps: p.data.steps });
-  if (error) return { error: "Couldn't save your steps. Please try again." };
+  if (error) return { error: msg(error, "Couldn't save your steps. Please try again.") };
   revalidatePath("/app");
   revalidatePath("/app/train");
   return {};

@@ -34,7 +34,8 @@ export async function startCheckout(form: FormData) {
         ...(sub?.trial_used ? {} : { trial_period_days: 7 }),
       },
       metadata: { client_id: user.id },
-      success_url: `${siteUrl()}/app?welcome=self`,
+      // Stripe swaps in the session id, so the app can check and save the subscription the moment they're back.
+      success_url: `${siteUrl()}/app/subscribe/done?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl()}/app/subscribe?cancelled=1`,
     });
     url = session.url;
@@ -66,6 +67,8 @@ export async function switchToSelfGuided() {
   const { supabase, profile } = await requireProfile();
   if (profile.role !== "client" || profile.status !== "trial") redirect("/app");
   const { data, error } = await supabase.rpc("start_self_guided");
+  // Adam: no more than 15 working sets a workout (needs 0043_self_guided_sets.sql; harmless before it).
+  await supabase.rpc("trim_my_programme");
   if (error) {
     console.error("start_self_guided", error);
     redirect("/app/join-coaching?self=error");

@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 
 const longDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null);
 
-export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string }> }) {
+export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string; pending?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
   if (profile.status !== "self_guided") redirect("/app");
   const sp = await searchParams;
@@ -91,6 +91,9 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
         {restarting ? "Pick up" : "Here's your"}
         <span>{restarting ? "where you left off" : `plan, ${first}`}</span>
       </h1>
+      {sp.pending ? (
+        <p className="alert small">Thanks! Stripe is still confirming your card. Give it a minute, then pull down to refresh. Don&apos;t start again, or you could be signed up twice.</p>
+      ) : null}
       {sp.cancelled ? <p className="alert small">No problem, nothing was taken. Your plan is here whenever you&apos;re ready.</p> : null}
       {sub && (sub.status === "past_due" || sub.status === "unpaid") ? (
         <p className="alert small">Your last payment didn&apos;t go through, so you can look back at everything but not add anything new. Update your card to carry on.</p>
@@ -160,7 +163,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
         </p>
       ) : null}
       {readOnly ? null : (
-        <form action={startCheckout} className="stack">
+        <form action={startCheckout} className="stack" id="start">
           <label className="check">
             <input type="checkbox" name="agree" required />
             <span>
