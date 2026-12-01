@@ -6,6 +6,7 @@ import { addDays, todayIn } from "@/lib/nutrition";
 import { RULES, review, strengthTrend, weeklyChange, type Goal, type ReviewResult, type Targets } from "@/lib/self-guided";
 import { nextReviewOn } from "@/lib/self-guided";
 import { fatFloor } from "@/lib/own-plans";
+import { isCardio } from "@/lib/cardio";
 export { nextReviewOn };
 
 const DAY = 86_400_000;
@@ -152,7 +153,7 @@ export async function runSelfGuidedReview(clientId: string, checkinId: string): 
     db.from("weight_logs").select("log_date, weight_kg").eq("client_id", clientId).gte("log_date", addDays(today, -20)).lte("log_date", today),
     db.from("food_logs").select("log_date, kcal").eq("client_id", clientId).gte("log_date", from14).lte("log_date", today),
     db.from("step_logs").select("log_date, steps").eq("client_id", clientId).gte("log_date", from14).lte("log_date", today),
-    db.from("cardio_logs").select("minutes").eq("client_id", clientId).gte("log_date", from14).lte("log_date", today),
+    db.from("cardio_logs").select("minutes, class_type").eq("client_id", clientId).gte("log_date", from14).lte("log_date", today),
     db.from("set_logs").select("exercise_name, weight_kg, reps, created_at").eq("client_id", clientId).eq("set_kind", "work").gte("created_at", `${from28}T00:00:00Z`).not("weight_kg", "is", null).gt("reps", 0),
     db.from("holidays").select("starts_on, ends_on").eq("client_id", clientId).lte("starts_on", today).gte("ends_on", from14),
     db.from("checkins").select("id, created_at, answers, module_answers, measurements, cycle").eq("client_id", clientId).order("created_at", { ascending: false }).limit(8),
@@ -170,7 +171,7 @@ export async function runSelfGuidedReview(clientId: string, checkinId: string): 
 
   const stepVals = (steps ?? []).map((s) => Number(s.steps));
   const stepsAvg = stepVals.length >= 7 ? stepVals.reduce((a, b) => a + b, 0) / stepVals.length : stepVals.reduce((a, b) => a + b, 0) / 14;
-  const cardioWeekAvg = (cardio ?? []).reduce((a, c) => a + Number(c.minutes), 0) / 2;
+  const cardioWeekAvg = (cardio ?? []).filter(isCardio).reduce((a, c) => a + Number(c.minutes), 0) / 2;
 
   const strength = strengthTrend(
     (sets ?? []).map((s) => ({ name: s.exercise_name as string, kg: Number(s.weight_kg), reps: Number(s.reps), date: String(s.created_at).slice(0, 10) })),
