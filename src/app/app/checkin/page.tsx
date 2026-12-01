@@ -9,7 +9,9 @@ import { nextHoliday } from "@/lib/stage-server";
 import { fmtShort } from "@/lib/stage";
 import { SelfGuidedReview, type ReviewView } from "@/components/SelfGuidedReview";
 import { takeBreak } from "@/app/actions/self-guided";
-import { nextReviewOn } from "@/lib/self-guided";
+import { nextCheckinOn } from "@/lib/self-guided";
+import { PlanCheck } from "@/components/PlanCheck";
+import { loadPlanCheck } from "@/lib/plan-feedback-server";
 
 export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ break?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -43,19 +45,26 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     ? await Promise.all([
         supabase.from("sg_plans").select("started_at").eq("client_id", user.id).maybeSingle(),
         supabase.from("sg_reviews").select("created_at, outcome, before, after, message, offer_break").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      ]).then(([p, r]) => ({ last: r.data as ReviewView | null, next: nextReviewOn(p.data?.started_at ?? null, r.data?.created_at ?? null, today) }))
+        loadPlanCheck(supabase, user.id, profile.country),
+      ]).then(([p, r, plan]) => {
+        const n = nextCheckinOn(p.data?.started_at ?? null, r.data?.created_at ?? null, past?.[0]?.created_at ?? null, today);
+        return { last: r.data as ReviewView | null, next: n.on, week1: n.week1, plan };
+      })
     : null;
   const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" });
 
   if (sg) {
     return (
       <>
-        <span className="eyebrow">Fortnightly check-in</span>
+        <span className="eyebrow">{sg.week1 ? "Week 1 check-in" : "Fortnightly check-in"}</span>
         <h1>
           Check-in<span>how&apos;s it going?</span>
         </h1>
         <p className="muted small" style={{ margin: 0 }}>
-          Every 2 weeks your calories, steps and cardio are reviewed from your weigh-ins, food diary, workouts and this check-in, using rules Adam set. Next review:{" "}
+          {sg.week1
+            ? "Your first week done! This check-in is about how your plan fits you, so tweak anything below. Calories, steps and cardio stay as they are until your first review after 2 weeks, because a week of weigh-ins is mostly water."
+            : "Every 2 weeks your calories, steps and cardio are reviewed from your weigh-ins, food diary, workouts and this check-in, using rules Adam set."}{" "}
+          {sg.week1 ? "Check-in" : "Next review"}:{" "}
           {new Date(`${sg.next}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. Takes about {mins} minutes.{" "}
           <Link href="/app/progress">Your progress photos →</Link>
         </p>
@@ -81,6 +90,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
             selfGuided
           />
         )}
+        {sg.plan ? <PlanCheck data={sg.plan} readOnly={readOnly} /> : null}
       </>
     );
   }

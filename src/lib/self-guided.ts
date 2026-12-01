@@ -267,6 +267,19 @@ export function nextReviewOn(startedAt: string | null, lastReviewAt: string | nu
   return addDays(today, Math.max(0, days));
 }
 
+/**
+ * The next check-in. Adam (1 Dec 2026): one at the end of week 1, then every 2 weeks. Week 1 doesn't change calories,
+ * steps or cardio (a week of weigh-ins is mostly water); it's for "anything you'd like to change" about the plan.
+ */
+export function nextCheckinOn(startedAt: string | null, lastReviewAt: string | null, lastCheckinAt: string | null, today: string) {
+  const review = nextReviewOn(startedAt, lastReviewAt, today);
+  if (!startedAt || lastReviewAt) return { on: review, week1: false };
+  const checkedIn = !!lastCheckinAt && +new Date(lastCheckinAt) >= +new Date(startedAt) + 5 * 86_400_000;
+  if (checkedIn) return { on: review, week1: false };
+  const days = Math.ceil((+new Date(startedAt) + 7 * 86_400_000 - Date.now()) / 86_400_000);
+  return { on: addDays(today, Math.max(0, days)), week1: true };
+}
+
 // ---------- reading the data ----------
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);

@@ -750,3 +750,11 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .st-swapped s { opacity: .8; }
 .st-rsteps { display: grid; grid-template-columns: 56px 110px minmax(0, 1fr); gap: 8px; align-items: center; }
 @media (max-width: 520px) { .st-rsteps { grid-template-columns: 48px 92px minmax(0, 1fr); } }
+
+/* Self-guided "Anything you'd like to change?" options (PlanCheck) */
+.pc-opt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.pc-opt > summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.pc-opt > summary::-webkit-details-marker { display: none; }
+.pc-opt > summary::after { content: "›"; color: var(--pink-hi); transition: transform .15s; }
+.pc-opt[open] > summary::after { transform: rotate(90deg); }
+.pc-opt[open] { background: rgba(255, 255, 255, 0.02); }
