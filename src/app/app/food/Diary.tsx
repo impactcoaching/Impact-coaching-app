@@ -418,7 +418,7 @@ export function Diary({
                         {swapped ? <span className="chip pink" style={{ marginLeft: 6 }}>swapped</span> : null}
                       </span>
                       <span className="num muted small">{Math.round(it.grams)} g</span>
-                      <button className="mini" data-tour="swap" onClick={() => setSwap({ meal: mi, item: ii })} disabled={done}>
+                      <button className="mini" data-tour="swap" onClick={() => setSwap({ meal: mi, item: ii })} disabled={busy}>
                         Swap
                       </button>
                     </div>
@@ -659,8 +659,16 @@ export function Diary({
           })()}
           onSaved={remember}
           onClose={() => setSwap(null)}
-          onPick={(f, g) => {
+          onPick={async (f, g) => {
             remember(f);
+            // Already logged this meal? Swap the food in the diary too, so the totals follow.
+            const meal = t.meals[swap.meal].name;
+            const from = itemFor(swap.meal, swap.item).food_id;
+            const row = logs.find((l) => l.meal === meal && l.food_id === from);
+            if (row) {
+              const r = await updateFoodLog({ id: row.id, grams: g, meal, food_id: f.id });
+              if (r.error) return r;
+            }
             setSwaps((cur) => ({ ...cur, [`${swap.meal}:${swap.item}`]: { food_id: f.id, grams: g } }));
             setSwap(null);
           }}
