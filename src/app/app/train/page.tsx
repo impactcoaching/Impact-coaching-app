@@ -7,6 +7,7 @@ import { isoWeekday, todayIn } from "@/lib/nutrition";
 import { dateIn, daysText, workoutDays } from "@/lib/training";
 import { WEEKDAYS, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import { CardioCard } from "./CardioCard";
+import { ClassesCard, type OwnClass } from "./ClassesCard";
 import { PdfDownload } from "@/components/PdfDownload";
 import { nextHoliday, stageBasics } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN } from "@/lib/stage";
@@ -49,7 +50,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const { data: logs } = await supabase.from("workout_logs").select("id, workout_id, workout_name, started_at, finished_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
   const today = todayIn(profile.time_zone);
   const week = weekOf(today);
-  const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }] = await Promise.all([
+  const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }, { data: ownClasses }] = await Promise.all([
     supabase.from("cardio_plans").select("*").eq("client_id", user.id).maybeSingle<CardioPlan>(),
     supabase.from("cardio_sessions").select("*").eq("client_id", user.id).order("position"),
     supabase.from("cardio_logs").select("*").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end).order("log_date"),
@@ -57,6 +58,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
     stageBasics(supabase, user.id),
     nextHoliday(supabase, user.id, today),
     supabase.from("posing_logs").select("minutes").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end),
+    supabase.from("client_classes").select("id, name, class_type").eq("client_id", user.id).order("name"),
   ]);
   const posingTarget = (stage.settings?.posing_sessions as number | null) ?? null;
   const posingDone = (posing ?? []).length;
@@ -280,6 +282,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
         </section>
       ) : null}
       <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={steps?.steps ?? null} />
+      <ClassesCard today={today} logs={((cLogs ?? []) as CardioLog[]).filter((l) => l.class_type)} own={(ownClasses ?? []) as OwnClass[]} />
     </>
   );
 }

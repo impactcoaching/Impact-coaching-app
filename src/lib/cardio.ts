@@ -53,6 +53,8 @@ export type CardioLog = {
   distance_km: number | null;
   effort: number | null;
   note: string | null;
+  /** Set when it's a gym class (0051_gym_classes.sql): cardio, weights, core or recovery. */
+  class_type?: string | null;
 };
 
 /** Minutes a session takes. Intervals are worked out from the rounds, plus 5 minutes to warm up and cool down. */
@@ -80,7 +82,11 @@ export function weekOf(date: string) {
   return { start, end: addDays(start, 6), dates: Array.from({ length: 7 }, (_, i) => addDays(start, i)) };
 }
 
-/** Minutes that count toward the weekly target: sessions always, extra cardio if the coach allows it. */
-export function countedMinutes(logs: Pick<CardioLog, "minutes" | "session_id">[], extraCounts: boolean) {
-  return logs.reduce((a, l) => a + (l.session_id || extraCounts ? l.minutes : 0), 0);
+/** A weights, core or recovery class is logged with cardio but isn't cardio. */
+export const isCardio = (l: Pick<CardioLog, "class_type">) => !l.class_type || l.class_type === "cardio";
+
+/** Minutes that count toward the weekly target: sessions always, extra cardio if the coach allows it.
+ *  Classes count only when they're cardio classes. */
+export function countedMinutes(logs: Pick<CardioLog, "minutes" | "session_id" | "class_type">[], extraCounts: boolean) {
+  return logs.reduce((a, l) => a + (isCardio(l) && (l.session_id || extraCounts) ? l.minutes : 0), 0);
 }

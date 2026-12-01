@@ -234,6 +234,8 @@ export function CardioCard({
   })();
   const extraCounts = plan?.extra_counts ?? true;
   const done = countedMinutes(logs, extraCounts);
+  // Classes have their own card; cardio classes still count toward the minutes above.
+  const cardioLogs = logs.filter((l) => !l.class_type);
   const target = plan?.weekly_minutes ?? 0;
   const doneIds = new Set(logs.map((l) => l.session_id).filter(Boolean));
   const todays = sessions.filter((s) => s.day === weekday && !doneIds.has(s.id));
@@ -310,14 +312,14 @@ export function CardioCard({
 
       {plan?.daily_steps || stepsToday != null ? <Steps today={today} target={plan?.daily_steps ?? null} current={stepsToday} /> : null}
 
-      {logs.length ? (
+      {cardioLogs.length ? (
         <details className="cextra" open={logOpen} onToggle={(e) => setLogOpen(e.currentTarget.open)}>
-          <summary>This week&apos;s log ({logs.length})</summary>
+          <summary>This week&apos;s log ({cardioLogs.length})</summary>
           <p className="muted small" style={{ margin: 0 }}>
             Put something in wrong? Tap Edit to fix it.
           </p>
           <ul className="clist">
-            {logs.map((l) => (
+            {cardioLogs.map((l) => (
               <LogEntry key={l.id} l={l} today={today} extraCounts={extraCounts} editing={editing === l.id} onEdit={(o) => setEditing(o ? l.id : null)} />
             ))}
           </ul>
