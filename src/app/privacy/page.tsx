@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata = { title: "Privacy policy · Impact Coaching" };
 
 // Approved by Adam on 27 Nov 2026 (NZ), from the Claude Doc "Impact Coaching Privacy Policy".
-const CONTACT_EMAIL = "adamnugent.business@gmail.com"; // swap for hello@impactcoachingapp.com once Workspace is set up
-const UPDATED = "27 November 2026";
+const UPDATED = "1 December 2026";
 
 export default function PrivacyPage() {
   return (

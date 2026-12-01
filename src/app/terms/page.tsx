@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { SELF_GUIDED } from "@/lib/self-guided";
 
 export const metadata = { title: "Self-guided terms · Impact Coaching" };
 
 // Draft, 30 Nov 2026. Adam to check (and ideally have a solicitor glance over) before self-guided goes live.
-const CONTACT_EMAIL = "adamnugent.business@gmail.com"; // swap for hello@impactcoachingapp.com once Workspace is set up
 const UPDATED = "30 November 2026";
 
 export default function TermsPage() {
