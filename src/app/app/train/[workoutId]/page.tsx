@@ -4,7 +4,7 @@ import { requireClientView } from "@/lib/auth";
 import type { IntensifierPart, PlanExercise } from "@/lib/training";
 import { demoSource, type DemoFields } from "@/lib/demos";
 import { workoutxReady } from "@/lib/workoutx";
-import { Tracker, type TrackerExercise } from "./Tracker";
+import { Tracker, type TrackerExercise, type TrackerLibExercise } from "./Tracker";
 import { PdfDownload } from "@/components/PdfDownload";
 import { todayIn } from "@/lib/nutrition";
 import { nextHoliday } from "@/lib/stage-server";
@@ -19,9 +19,19 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   // "*" so this still works before 0040_own_plans.sql adds workouts.draft.
   const { data: w } = await supabase.from("workouts").select("*, programmes(*)").eq("id", workoutId).maybeSingle();
   if (!w) notFound();
-  // A self-guided client's own workout (or an empty one started today): they can add exercises as they go.
-  const own = profile.status === "self_guided" && !!(w.programmes as { client_made?: boolean } | null)?.client_made;
-  const { data: lib } = own ? await supabase.from("exercises").select("id, name, muscle, equipment").order("name") : { data: null };
+  // The client's own workout (or an empty one started today): exercises they add are saved to it.
+  // On Adam's workouts, sets and exercises they add are for this session only (kept on the phone until Finish).
+  const own = !!(w.programmes as { client_made?: boolean } | null)?.client_made;
+  const { data: lib } = await supabase.from("exercises").select("id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male").order("name");
+  type LibRow = DemoFields & { id: string; name: string; muscle: string; equipment: string[] | null };
+  const library: TrackerLibExercise[] = ((lib ?? []) as LibRow[]).map((e) => ({
+    id: e.id,
+    name: e.name,
+    muscle: e.muscle,
+    equipment: e.equipment ?? [],
+    cues: null, // left out to keep the page light; the demo still plays
+    has_demo: demoSource(e, workoutxReady()) !== "none",
+  }));
   const { data: plan } = await supabase
     .from("workout_exercises")
     .select("*, exercise:exercises!workout_exercises_exercise_id_fkey(id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues)")
@@ -76,6 +86,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       ...(swapped ? { exercise_id: ex.id } : {}),
       id: p.id as string,
       name: ex.name,
+      muscle: ex.muscle,
       has_demo: demoSource(ex, workoutxReady()) !== "none",
       cues: ex.cues,
       last: lastSets[ex.name] ?? {},
@@ -98,7 +109,8 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
         </p>
       ) : null}
       <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"}
-        extra={own ? <AddExercise workoutId={w.id} library={((lib ?? []) as { id: string; name: string; muscle: string; equipment: string[] | null }[]).map((e) => ({ ...e, equipment: e.equipment ?? [] }))} startOpen={!!w.draft && !exercises.length} /> : null}
+        extra={own ? <AddExercise workoutId={w.id} library={library.map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
+        library={own ? undefined : library}
       />
       {own && !w.draft ? (
         <Link href={`/app/train/mine/${w.id}`} className="btn small" style={{ alignSelf: "center" }}>

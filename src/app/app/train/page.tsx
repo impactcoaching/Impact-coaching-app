@@ -41,11 +41,9 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const { data: workouts } = prog
     ? await supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position")
     : { data: null };
-  // Self-guided: their own workouts, kept in a "My workouts" programme that's never the live one (0040_own_plans.sql).
+  // Their own workouts, kept in a "My workouts" programme that's never the live one (0040_own_plans.sql, every plan from 0050).
   const selfGuided = profile.status === "self_guided";
-  const { data: ownProg } = selfGuided
-    ? await supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle()
-    : { data: null };
+  const { data: ownProg } = await supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle();
   type OwnW = { id: string; name: string; position: number; draft?: boolean; workout_exercises: { count: number }[] };
   const mine = ((ownProg?.workouts as OwnW[] | undefined) ?? []).filter((w) => !w.draft).sort((a, b) => a.position - b.position);
   const { data: logs } = await supabase.from("workout_logs").select("id, workout_id, workout_name, started_at, finished_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
@@ -84,6 +82,46 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const weekPlan = WEEKDAYS.map((_, i) => list.filter((w) => workoutDays(w).includes(i + 1)));
   const todays = weekPlan[todayN - 1];
 
+  const myWorkouts = (
+      <section className="card stack" style={{ gap: 10 }}>
+        <span className="eyebrow">My workouts</span>
+        {mine.length ? (
+          mine.map((w) => {
+            const n = w.workout_exercises[0]?.count ?? 0;
+            const when = last.get(w.id);
+            return (
+              <div key={w.id} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                <Link href={`/app/train/mine/${w.id}`} style={{ color: "var(--fg)", textDecoration: "none", minWidth: 0 }}>
+                  <b>{w.name}</b>
+                  <span className="muted small" style={{ display: "block" }}>
+                    {n} exercise{n === 1 ? "" : "s"}
+                    {when ? ` · last done ${new Date(when).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}` : " · not done yet"} · Edit
+                  </span>
+                </Link>
+                <Link href={`/app/train/${w.id}`} className="btn primary small">
+                  Start
+                </Link>
+              </div>
+            );
+          })
+        ) : (
+          <p className="muted small" style={{ margin: 0 }}>
+            {selfGuided
+              ? "Build your own, copy one of Adam's below and make it yours, or just start training and save it at the end."
+              : "Training somewhere different or fancy an extra session? Build your own, or just start training and save it at the end. Adam's programme stays your plan."}
+          </p>
+        )}
+        <Link href="/app/train/mine/new" className={selfGuided ? "btn primary" : "btn"}>
+          + Build a workout
+        </Link>
+        <form action={startEmptyWorkout}>
+          <button className="btn" style={{ width: "100%" }}>
+            Start an empty workout
+          </button>
+        </form>
+      </section>
+  );
+
   return (
     <>
       <span className="eyebrow">Train</span>
@@ -94,43 +132,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
       {sp.saved ? <p className="alert ok">{sp.saved} is saved in My workouts.</p> : null}
       {sp.err ? <p className="alert error">{sp.err}</p> : null}
-      {selfGuided ? (
-        <section className="card stack" style={{ gap: 10 }}>
-          <span className="eyebrow">My workouts</span>
-          {mine.length ? (
-            mine.map((w) => {
-              const n = w.workout_exercises[0]?.count ?? 0;
-              const when = last.get(w.id);
-              return (
-                <div key={w.id} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-                  <Link href={`/app/train/mine/${w.id}`} style={{ color: "var(--fg)", textDecoration: "none", minWidth: 0 }}>
-                    <b>{w.name}</b>
-                    <span className="muted small" style={{ display: "block" }}>
-                      {n} exercise{n === 1 ? "" : "s"}
-                      {when ? ` · last done ${new Date(when).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}` : " · not done yet"} · Edit
-                    </span>
-                  </Link>
-                  <Link href={`/app/train/${w.id}`} className="btn primary small">
-                    Start
-                  </Link>
-                </div>
-              );
-            })
-          ) : (
-            <p className="muted small" style={{ margin: 0 }}>
-              Build your own, copy one of Adam&apos;s below and make it yours, or just start training and save it at the end.
-            </p>
-          )}
-          <Link href="/app/train/mine/new" className="btn primary">
-            + Build a workout
-          </Link>
-          <form action={startEmptyWorkout}>
-            <button className="btn" style={{ width: "100%" }}>
-              Start an empty workout
-            </button>
-          </form>
-        </section>
-      ) : null}
+      {selfGuided ? myWorkouts : null}
       {selfGuided && prog ? <span className="eyebrow">Adam&apos;s plan for you · optional</span> : null}
       {away && holiday ? (
         <Link href="/app/holiday" className="st-banner">
@@ -252,6 +254,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           })}
         </div>
       )}
+      {!selfGuided && ["active", "trial", "paused"].includes(profile.status) ? myWorkouts : null}
       {recent.length ? (
         <section className="card stack" style={{ gap: 8 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>

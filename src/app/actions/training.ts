@@ -133,7 +133,10 @@ export async function keepSetVideo(form: FormData) {
 // ---------- client ----------
 
 const setLog = z.object({
-  workout_exercise_id: uuid,
+  // Null for an exercise the client added for this session only.
+  workout_exercise_id: uuid.nullable(),
+  /** A set or exercise the client added today, on top of the plan (0050_client_extras.sql). */
+  added: z.boolean().optional(),
   exercise_name: z.string().max(120),
   set_kind: z.enum(["warmup", "work"]),
   set_number: z.number().int().min(1).max(30),
@@ -174,11 +177,15 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   if (error?.code === "42501") return { error: "Your free trial has finished, so new workouts can't be saved. See coaching options on your home screen." };
   if (error || !log) return { error: "Couldn't save your workout. Please try again." };
   if (sets.length) {
-    const rows = sets.map((s) => ({ ...s, intensifier_parts: s.intensifier_parts ?? null, log_id: log.id, client_id: user.id }));
+    const rows = sets.map((s) => ({ ...s, added: s.added ?? false, intensifier_parts: s.intensifier_parts ?? null, log_id: log.id, client_id: user.id }));
+    const missingColumn = (e: { code?: string } | null) => !!e && (e.code === "PGRST204" || e.code === "42703");
     let { error: setError } = await supabase.from("set_logs").insert(rows);
+    // Before 0050_client_extras.sql is run there's no "added" column, so save the sets without the flag.
+    const noAdded = rows.map(({ added: _a, ...r }) => r);
+    if (missingColumn(setError)) ({ error: setError } = await supabase.from("set_logs").insert(noAdded));
     // Before 0024_intensifier_logs.sql is run there's no column for the drops, so save the sets without them.
-    if (setError && (setError.code === "PGRST204" || setError.code === "42703")) {
-      ({ error: setError } = await supabase.from("set_logs").insert(rows.map(({ intensifier_parts: _p, ...r }) => r)));
+    if (missingColumn(setError)) {
+      ({ error: setError } = await supabase.from("set_logs").insert(noAdded.map(({ intensifier_parts: _p, ...r }) => r)));
     }
     if (setError) {
       await supabase.from("workout_logs").delete().eq("id", log.id);

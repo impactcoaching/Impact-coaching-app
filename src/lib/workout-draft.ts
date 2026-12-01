@@ -11,6 +11,8 @@ import { useSyncExternalStore } from "react";
  */
 export type DraftPart = { weight: string; reps: string };
 export type DraftRow = { weight: string; reps: string; done: boolean; int: boolean; parts: DraftPart[]; video: string | null; uploading?: string | null };
+/** An exercise the client added for this session only. Adam's programme doesn't change. */
+export type AddedExercise = { uid: string; exercise_id: string; name: string; muscle: string; has_demo: boolean; cues: string | null; last?: Record<string, string> };
 export type Draft = {
   workoutId: string;
   name: string;
@@ -20,6 +22,10 @@ export type Draft = {
   rows: Record<string, DraftRow>;
   note: string;
   rest: { end: number; total: number } | null;
+  /** Extra working sets added this session, by exercise (workout_exercise id or added uid). */
+  extra?: Record<string, number>;
+  /** Exercises added this session. */
+  added?: AddedExercise[];
 };
 type Drafts = Record<string, Draft>; // workoutId -> draft
 
@@ -114,4 +120,7 @@ export function useLatestDraft(userId: string): Draft | null {
   );
 }
 
-export const hasProgress = (d: Draft) => !!d.note.trim() || Object.values(d.rows).some((r) => r.done || r.weight || r.reps || r.int || r.video || r.uploading || r.parts.some((p) => p.weight || p.reps));
+export const hasProgress = (d: Draft) =>
+  !!d.note.trim() ||
+  !!d.added?.length ||
+  Object.values(d.extra ?? {}).some((n) => n > 0) || Object.values(d.rows).some((r) => r.done || r.weight || r.reps || r.int || r.video || r.uploading || r.parts.some((p) => p.weight || p.reps));
