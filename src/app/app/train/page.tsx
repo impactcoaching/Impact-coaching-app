@@ -65,6 +65,12 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   // Finished workouts from the last fortnight, so a client can fix a weight or reps they got wrong.
   const fortnightAgo = Date.now() - 14 * 86400000;
   const recent = (logs ?? []).filter((l) => l.finished_at && new Date(l.started_at).getTime() >= fortnightAgo).slice(0, 5);
+  // Which recent workouts have set videos (they open to a "Your videos" list with Compare).
+  const withVideos = new Set<string>();
+  if (recent.length) {
+    const { data: v } = await supabase.from("set_logs").select("log_id").in("log_id", recent.map((l) => l.id)).not("video_path", "is", null);
+    (v ?? []).forEach((r) => withVideos.add(r.log_id as string));
+  }
   const last = new Map<string, string>();
   (logs ?? []).forEach((l) => l.workout_id && !last.has(l.workout_id) && last.set(l.workout_id, l.started_at));
 
@@ -274,7 +280,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
                       · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
                     </span>
                   </span>
-                  <span className="link small">Edit ›</span>
+                  <span className="link small">{withVideos.has(l.id) ? "🎥 Videos ›" : "Edit ›"}</span>
                 </Link>
               </li>
             ))}

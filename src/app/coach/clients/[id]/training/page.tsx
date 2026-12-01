@@ -15,6 +15,7 @@ import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
 import { templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
 import { ClientWarmSettings, SessionBlocks } from "./WarmControls";
+import { clipsWithEarlier } from "@/lib/set-videos-server";
 import { autoCooldown, autoWarmup, blockSetting, readWarmSettings, type WarmDone } from "@/lib/warmups";
 
 export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string; log?: string }> }) {
@@ -104,6 +105,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       if (d.path && d.signedUrl) signed[d.path] = d.signedUrl;
     });
   }
+  // Clips with an earlier video of the same exercise get a Compare button.
+  const comparable = await clipsWithEarlier(supabase, id, paths);
   // Which clips Adam has kept past the 8-week tidy-up (needs 0035_set_video_cleanup.sql).
   const kept = new Set<string>();
   let canKeep = false;
@@ -285,6 +288,11 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                                   <a className="mini pink" href={signed[s.video_path!]} target="_blank" rel="noopener">
                                     ▶ Set {s.set_number}
                                   </a>
+                                  {comparable.has(s.video_path!) ? (
+                                    <Link className="mini pink" href={`/coach/clients/${id}/compare?v=${encodeURIComponent(s.video_path!)}&log=${l.id}`} title="Side by side with an earlier video of this exercise">
+                                      ⇆ Compare
+                                    </Link>
+                                  ) : null}
                                   {canKeep ? (
                                     <form action={keepSetVideo}>
                                       <input type="hidden" name="path" value={s.video_path!} />

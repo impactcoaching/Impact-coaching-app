@@ -127,7 +127,10 @@ export async function keepSetVideo(form: FormData) {
   const path = z.string().min(3).max(300).parse(form.get("path"));
   const keep = form.get("keep") === "1";
   const { data } = await supabase.from("set_logs").update({ video_keep: keep }).eq("video_path", path).select("client_id");
-  if (data?.[0]) revalidatePath(trainingPath(data[0].client_id as string));
+  if (data?.[0]) {
+    revalidatePath(trainingPath(data[0].client_id as string));
+    revalidatePath(`/coach/clients/${data[0].client_id}/compare`);
+  }
 }
 
 // ---------- client ----------
