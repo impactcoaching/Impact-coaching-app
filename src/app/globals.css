@@ -758,3 +758,11 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .pc-opt > summary::after { content: "›"; color: var(--pink-hi); transition: transform .15s; }
 .pc-opt[open] > summary::after { transform: rotate(90deg); }
 .pc-opt[open] { background: rgba(255, 255, 255, 0.02); }
+
+/* Self-guided streaks on Home */
+.streak-row { display: flex; flex-direction: column; gap: 6px; }
+.streak-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.streak-dots span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.streak-dots i { width: 100%; max-width: 34px; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); display: block; }
+.streak-dots span.on i { background: var(--pink); box-shadow: 0 0 6px var(--pink-glow); }
+.streak-dots span:last-child { color: var(--fg); font-weight: 700; }

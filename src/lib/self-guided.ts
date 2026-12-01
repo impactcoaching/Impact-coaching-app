@@ -334,3 +334,42 @@ export const SUB_LABEL: Record<string, string> = {
   canceled: "Cancelled",
   paused: "Paused",
 };
+
+/** A moment in time as a date in their time zone. */
+export function dateIn(ts: number, tz: string | null) {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: tz || "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts));
+  } catch {
+    return new Date(ts).toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * The day their check-in fell due, even if that was a while ago (nextCheckinOn moves an overdue one to today).
+ * For the reminder emails: one on the day, one 3 days later.
+ */
+export function checkinDueDate(startedAt: string, lastReviewAt: string | null, lastCheckinAt: string | null, tz: string | null) {
+  const start = +new Date(startedAt);
+  // Week 1 skipped altogether: by 2 weeks in, it's the first fortnightly review that's due.
+  const week1 = !lastReviewAt && !(lastCheckinAt && +new Date(lastCheckinAt) >= start + 5 * 86_400_000) && Date.now() < start + RULES.reviewEveryDays * 86_400_000;
+  const from = week1 ? start : lastReviewAt ? +new Date(lastReviewAt) : start;
+  return { due: dateIn(from + (week1 ? 7 : RULES.reviewEveryDays) * 86_400_000, tz), week1 };
+}
+
+export type Streak = { dots: boolean[]; week: number; inRow: number; fortnight: number; last: string | null };
+
+/** Days logged: the last 7 as dots (oldest first), how many in a row up to today (or yesterday), and this fortnight's count. */
+export function streak(dates: string[], today: string): Streak {
+  const have = new Set(dates);
+  const dots = Array.from({ length: 7 }, (_, i) => have.has(addDays(today, i - 6)));
+  let d = have.has(today) ? today : addDays(today, -1);
+  let inRow = 0;
+  while (have.has(d)) {
+    inRow++;
+    d = addDays(d, -1);
+  }
+  const from = addDays(today, -13);
+  const fortnight = [...have].filter((x) => x >= from && x <= today).length;
+  const last = [...have].filter((x) => x <= today).sort().pop() ?? null;
+  return { dots, week: dots.filter(Boolean).length, inRow, fortnight, last };
+}

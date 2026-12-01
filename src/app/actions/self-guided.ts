@@ -96,3 +96,10 @@ export async function subscriptionActive() {
   if (ok) revalidatePath("/app", "layout");
   return ok;
 }
+
+/** Reminder emails (check-in due, no weigh-ins) on or off. Needs 0048_reminders.sql. */
+export async function setReminderEmails(form: FormData) {
+  const { supabase } = await requireProfile();
+  await supabase.rpc("set_reminder_emails", { on_off: form.get("on") === "1" });
+  revalidatePath("/app/subscribe");
+}

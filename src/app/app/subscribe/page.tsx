@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
-import { openBilling, startCheckout } from "@/app/actions/self-guided";
+import { openBilling, setReminderEmails, startCheckout } from "@/app/actions/self-guided";
 import { SELF_GUIDED, SUB_LABEL, subscriptionOk } from "@/lib/self-guided";
 import { showsKj } from "@/lib/nutrition";
 import { syncFromStripe } from "@/lib/subscription-sync";
@@ -35,7 +35,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
     if (count) {
       const { data: me } = await supabase.auth.getUser();
       const r = await syncFromStripe(user.id, me.user?.email);
-      if (r.ok) redirect(sp.pending ? "/app?welcome=self" : "/app/subscribe");
+      if (r.ok) redirect(sp.pending ? "/app/how-it-works?new=1" : "/app/subscribe");
       if (r.why) why = [why, r.why].filter(Boolean).join("; ");
     }
   }
@@ -48,6 +48,9 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
   const goal = GOALS.find((g) => g.value === intake?.goal)?.label;
 
   if (ok && sub) {
+    // Before 0048 there's no column: the setting just doesn't show.
+    const { data: rem } = await supabase.from("sg_plans").select("reminder_emails").eq("client_id", user.id).maybeSingle();
+    const reminders = rem && "reminder_emails" in rem ? (rem.reminder_emails as boolean) : null;
     return (
       <>
         <Link href="/app" className="small">
@@ -80,6 +83,22 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
           ) : null}
           <span className="muted small">Opens Stripe&apos;s secure billing page. Card details are never stored in this app.</span>
         </div>
+        {reminders != null ? (
+          <div className="card">
+            <h2>Reminder emails</h2>
+            <p className="muted small" style={{ margin: 0 }}>
+              {reminders
+                ? "On. We'll email you when your check-in is due, and if you haven't weighed in for 3 days."
+                : "Off. You won't get emails about check-ins or weigh-ins. Your Home page still shows when your check-in is due."}
+            </p>
+            {!readOnly ? (
+              <form action={setReminderEmails}>
+                <input type="hidden" name="on" value={reminders ? "0" : "1"} />
+                <button className="btn small">{reminders ? "Turn them off" : "Turn them on"}</button>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
         <div className="card">
           <h2>Want me in your corner?</h2>
           <p className="muted small" style={{ margin: 0 }}>

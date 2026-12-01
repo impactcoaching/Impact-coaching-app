@@ -21,5 +21,5 @@ export default async function CheckoutDone({ searchParams }: { searchParams: Pro
     ok = r.ok;
     if (!ok) why = [why, r.why].filter(Boolean).join("; ");
   }
-  redirect(ok ? "/app?welcome=self" : `/app/subscribe?pending=1&why=${encodeURIComponent(why.slice(0, 200))}`);
+  redirect(ok ? "/app/how-it-works?new=1" : `/app/subscribe?pending=1&why=${encodeURIComponent(why.slice(0, 200))}`);
 }
