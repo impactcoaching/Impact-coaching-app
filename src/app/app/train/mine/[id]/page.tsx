@@ -5,11 +5,11 @@ import { deleteOwnWorkout } from "@/app/actions/own-plans";
 import { OwnWorkoutBuilder, type BuilderRow } from "./OwnWorkoutBuilder";
 import type { LibExercise } from "@/components/ExerciseSearch";
 
-/** A self-guided client building or editing one of their own workouts. */
+/** A client building or editing one of their own workouts. */
 export default async function OwnWorkoutPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user, profile } = await requireClientView();
-  if (profile.status !== "self_guided") redirect("/app/train");
+  if (!["active", "trial", "self_guided", "paused"].includes(profile.status)) redirect("/app/train");
   const isNew = id === "new";
   const [{ data: lib }, { data: w }] = await Promise.all([
     supabase.from("exercises").select("id, name, muscle, equipment").order("name"),

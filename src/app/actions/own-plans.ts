@@ -1,7 +1,7 @@
 "use server";
 
-// Self-guided clients' own workouts and meal days. Row level security (0040_own_plans.sql) only lets a
-// self-guided client write their own "My workouts" programme and their own days; these actions add Adam's limits.
+// Clients' own workouts (every plan, 0050_client_extras.sql) and self-guided clients' own meal days (0040_own_plans.sql).
+// Row level security only lets a client write their own "My workouts" programme and their own days; these actions add Adam's limits.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -11,7 +11,14 @@ import { SETS, workingSets } from "@/lib/own-plans";
 
 const uuid = z.string().uuid();
 const NEEDS_SQL = "This needs a quick update on Adam's side first. Please try again later.";
-const PAID = "Your subscription needs sorting before you can save new things. See Account.";
+const PAID = "New things can't be saved on your account right now. See Account, or message Adam.";
+
+/** Own workouts are for every client. Adam's programme stays the plan; theirs sit alongside it in My workouts. */
+async function anyClient() {
+  const ctx = await requireProfile();
+  if (!["active", "trial", "self_guided", "paused"].includes(ctx.profile.status)) redirect("/app");
+  return ctx;
+}
 
 async function selfGuided() {
   const ctx = await requireProfile();
@@ -61,7 +68,7 @@ const workoutInput = z.object({
 });
 
 export async function saveOwnWorkout(input: z.input<typeof workoutInput>): Promise<{ error?: string }> {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await anyClient();
   const parsed = workoutInput.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the numbers and try again." };
   const { id, name, exercises } = parsed.data;
@@ -108,7 +115,7 @@ export async function saveOwnWorkout(input: z.input<typeof workoutInput>): Promi
 
 /** Copy one of Adam's workouts into My workouts and open it to edit. */
 export async function copyWorkout(form: FormData) {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await anyClient();
   const id = uuid.safeParse(form.get("workout_id"));
   if (!id.success) redirect("/app/train");
   const { data: w } = await supabase.from("workouts").select("name, workout_exercises(*)").eq("id", id.data).eq("client_id", user.id).maybeSingle();
@@ -149,7 +156,7 @@ export async function copyWorkout(form: FormData) {
 }
 
 export async function deleteOwnWorkout(form: FormData) {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await anyClient();
   const id = uuid.safeParse(form.get("workout_id"));
   if (id.success && (await ownWorkout(supabase, user.id, id.data))) await supabase.from("workouts").delete().eq("id", id.data);
   revalidatePath("/app/train");
@@ -158,7 +165,7 @@ export async function deleteOwnWorkout(form: FormData) {
 
 /** An empty workout: exercises get added as they go, and it can be saved at the end. */
 export async function startEmptyWorkout() {
-  const { supabase, user, profile } = await selfGuided();
+  const { supabase, user, profile } = await anyClient();
   const prog = await ownProgramme(supabase, user.id);
   if (!prog.id) redirect(`/app/train?err=${encodeURIComponent(prog.error ?? "")}`);
   // Any earlier empty workout that was never finished goes.
@@ -170,7 +177,7 @@ export async function startEmptyWorkout() {
 }
 
 export async function addExerciseToWorkout(input: { workoutId: string; exerciseId: string }): Promise<{ error?: string }> {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await anyClient();
   const w = uuid.safeParse(input.workoutId);
   const e = uuid.safeParse(input.exerciseId);
   if (!w.success || !e.success || !(await ownWorkout(supabase, user.id, w.data))) return { error: "Couldn't add that." };
@@ -203,7 +210,7 @@ export async function addExerciseToWorkout(input: { workoutId: string; exerciseI
 
 /** After an empty workout: keep it in My workouts under a name, or let it go (the log stays either way). */
 export async function keepWorkout(form: FormData) {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await anyClient();
   const id = uuid.safeParse(form.get("workout_id"));
   const name = String(form.get("name") ?? "").trim().slice(0, 60);
   if (!id.success || !(await ownWorkout(supabase, user.id, id.data))) redirect("/app/train");

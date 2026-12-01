@@ -25,13 +25,16 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
 
   // Drops and mini-sets come with 0024_intensifier_logs.sql; read without them until it's run.
-  const recentLogs = (parts: boolean) =>
+  // "added" (sets and exercises the client added on the day) comes with 0050_client_extras.sql.
+  const recentLogs = (cols: "all" | "parts" | "basic") =>
     supabase
       .from("workout_logs")
       .select(
-        parts
-          ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, intensifier_parts, video_path)"
-          : "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path)",
+        cols === "all"
+          ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path, intensifier_parts, added)"
+          : cols === "parts"
+            ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path, intensifier_parts)"
+            : "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path)",
       )
       .eq("client_id", id)
       .order("started_at", { ascending: false })
@@ -40,7 +43,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     supabase.from("exercises").select("id, name, muscle, equipment, demo_url, cues").order("muscle").order("name"),
-    recentLogs(true).then((r) => (r.error ? recentLogs(false) : r)),
+    recentLogs("all").then(async (r) => (r.error ? ((await recentLogs("parts")).error ? recentLogs("basic") : recentLogs("parts")) : r)),
     templateChoices(supabase, "training"),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
@@ -209,14 +212,20 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                 <div className="tbl-wrap">
                   <table className="table">
                     <tbody>
-                      {[...byEx.entries()].map(([name, sets]) => (
+                      {[...byEx.entries()].map(([name, sets]) => {
+                        const isAdded = (s: unknown) => !!(s as { added?: boolean }).added;
+                        const wholeAdded = sets.every(isAdded);
+                        return (
                         <tr key={name}>
-                          <td>{name}</td>
+                          <td>
+                            {name}
+                            {wholeAdded ? <span className="muted small"> · added by {first}</span> : null}
+                          </td>
                           <td className="num muted">
                             {sets
                               .map((s) => {
                                 const extra = partsText((s as { intensifier_parts?: IntensifierPart[] | null }).intensifier_parts);
-                                return `${s.weight_kg ?? "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}`;
+                                return `${s.weight_kg ?? "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}${!wholeAdded && isAdded(s) ? " (extra set)" : ""}`;
                               })
                               .join(", ")}
                           </td>
@@ -241,7 +250,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                               ))}
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

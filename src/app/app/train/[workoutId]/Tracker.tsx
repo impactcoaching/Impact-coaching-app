@@ -8,7 +8,9 @@ import { finishWorkout } from "@/app/actions/training";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_VIDEO_SECONDS, VideoTooLong, shrinkVideo } from "@/lib/shrink-video";
 import { DemoPlayer } from "@/components/DemoPlayer";
-import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type DraftPart, type DraftRow } from "@/lib/workout-draft";
+import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type AddedExercise, type DraftPart, type DraftRow } from "@/lib/workout-draft";
+import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
+import { SETS, isAbs, workingSets } from "@/lib/own-plans";
 import { effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 
 export type TrackerExercise = PlanExercise & {
@@ -20,7 +22,15 @@ export type TrackerExercise = PlanExercise & {
   last: Record<string, string>; // "work1" -> "90 × 10"
   lastParts: Record<string, IntensifierPart[]>; // "work3" -> drops / mini-sets last time
   swappedFrom?: string | null; // holiday mode: the exercise this replaces
+  muscle?: string | null;
+  /** Working sets in the plan. Anything above this was added by the client today. */
+  planned?: number;
+  /** An exercise the client added today, not in the plan. */
+  added?: boolean;
 };
+
+/** The exercise library, for adding an exercise mid-session. */
+export type TrackerLibExercise = LibExercise & { has_demo: boolean; cues: string | null };
 
 type Part = DraftPart;
 type Row = DraftRow;
@@ -36,16 +46,19 @@ export function Tracker({
   workoutId,
   name,
   notes,
-  exercises,
+  exercises: plannedList,
   userId,
   holidayNote,
   videos = true,
   extra,
+  library,
 }: {
   workoutId: string;
   name: string;
   notes: string | null;
   exercises: TrackerExercise[];
+  /** When given, the client can add exercises for this session only (Adam's programme doesn't change). */
+  library?: TrackerLibExercise[];
   userId: string;
   holidayNote?: string | null;
   /** Videos to Adam. Off for self-guided clients, who don't get form feedback. */
@@ -67,9 +80,75 @@ export function Tracker({
   const openedAt = useRef(new Date().toISOString());
   const fileFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
+  const [addBusy, setAddBusy] = useState(false);
+  // Sets and exercises added today live in the draft on the phone, so they're there after leaving the page too.
+  const extraSets = draft?.extra;
+  const addedList = draft?.added;
+  const exercises = useMemo<TrackerExercise[]>(() => {
+    const more = (id: string) => extraSets?.[id] ?? 0;
+    return [
+      ...plannedList.map((e) => ({ ...e, planned: e.work_sets, work_sets: e.work_sets + more(e.id) })),
+      ...(addedList ?? []).map((a) => addedExercise(a, more(`add-${a.uid}`))),
+    ];
+  }, [plannedList, extraSets, addedList]);
   const labels = setLabels(exercises);
   const total = useMemo(() => exercises.reduce((a, e) => a + e.warmup_sets + e.work_sets, 0), [exercises]);
+  const working = workingSets(exercises);
   const change = (fn: Parameters<typeof updateDraft>[2]) => updateDraft(userId, { workoutId, name, startedAt: openedAt.current, total }, fn);
+  useEffect(() => {
+    // Keep the "x of y sets" on the in-progress bar right after a set is added or removed.
+    if (draft && draft.total !== total) change((d) => d);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, total]);
+  const capText = `That would take you past ${SETS.max} working sets, which is plenty for one session. Abs don't count, so you can still add those.`;
+
+  function addSet(e: TrackerExercise) {
+    setError(null);
+    if (!isAbs(e) && working + 1 > SETS.max) return setError(capText);
+    change((d) => ({ ...d, extra: { ...d.extra, [e.id]: (d.extra?.[e.id] ?? 0) + 1 } }));
+  }
+  function removeSet(e: TrackerExercise) {
+    const k = key(e.id, "work", e.work_sets);
+    change((d) => {
+      const rows2 = { ...d.rows };
+      delete rows2[k];
+      return { ...d, rows: rows2, extra: { ...d.extra, [e.id]: (d.extra?.[e.id] ?? 0) - 1 } };
+    });
+  }
+  async function addExercise(ex: TrackerLibExercise) {
+    setError(null);
+    const abs = isAbs(ex);
+    if (!abs && working + SETS.sets > SETS.max) return setError(capText);
+    setAddBusy(true);
+    // Last time's numbers for it, if they've done it before.
+    const last: Record<string, string> = {};
+    try {
+      const { data } = await createClient()
+        .from("set_logs")
+        .select("set_kind, set_number, weight_kg, reps, log_id")
+        .eq("client_id", userId)
+        .eq("exercise_name", ex.name)
+        .order("created_at", { ascending: false })
+        .limit(40);
+      const logId = data?.[0]?.log_id;
+      (data ?? []).filter((s) => s.log_id === logId).forEach((s) => (last[`${s.set_kind}${s.set_number}`] = `${s.weight_kg ?? "BW"} × ${s.reps ?? "–"}`));
+    } catch {
+      // No signal: it still goes in, just without last time's numbers.
+    }
+    const a: AddedExercise = { uid: crypto.randomUUID().slice(0, 8), exercise_id: ex.id, name: ex.name, muscle: ex.muscle, has_demo: ex.has_demo, cues: ex.cues, last };
+    change((d) => ({ ...d, added: [...(d.added ?? []), a] }));
+    setAddBusy(false);
+    setAdding(false);
+  }
+  function removeExercise(e: TrackerExercise) {
+    change((d) => {
+      const rows2 = Object.fromEntries(Object.entries(d.rows).filter(([k]) => !k.startsWith(`${e.id}:`)));
+      const extra2 = { ...d.extra };
+      delete extra2[e.id];
+      return { ...d, rows: rows2, extra: extra2, added: (d.added ?? []).filter((a) => `add-${a.uid}` !== e.id) };
+    });
+  }
   const setRest = (r: { end: number; total: number } | null) => change((d) => ({ ...d, rest: r }));
   const setNote = (v: string) => change((d) => ({ ...d, note: v }));
 
@@ -165,7 +244,8 @@ export function Tracker({
           if (!r.done && !r.weight && !r.reps && !r.int && !anyPart && !r.video) return [];
           return [
             {
-              workout_exercise_id: e.id,
+              workout_exercise_id: e.added ? null : e.id,
+              added: !!e.added || (kind === "work" && j + 1 > (e.planned ?? e.work_sets)),
               exercise_name: e.name,
               set_kind: kind,
               set_number: j + 1,
@@ -211,7 +291,8 @@ export function Tracker({
     return n;
   };
   const loggedText = (r: Row) => partsText(r.parts.map((p) => ({ weight_kg: num(p.weight), reps: num(p.reps) })));
-  const intOn = (e: TrackerExercise, n: number) => !!e.intensifier && (e.intensifier_on === "all" || e.intensifier.type === "cluster" || n === e.work_sets);
+  // On the last set of the plan; a set added after it is a plain set.
+  const intOn = (e: TrackerExercise, n: number) => !!e.intensifier && n <= (e.planned ?? e.work_sets) && (e.intensifier_on === "all" || e.intensifier.type === "cluster" || n === (e.planned ?? e.work_sets));
 
   return (
     <>
@@ -257,6 +338,7 @@ export function Tracker({
                   {linked && !e.linked_to_previous ? ` · ${groupName(groupSizeFrom(i))}, no rest between` : ""}
                 </span>
                 <h2>{e.name}</h2>
+                {e.added ? <div className="muted small">Added today · just this session</div> : null}
                 {e.swappedFrom ? (
                   <div className="st-swapped">
                     Holiday swap for <s>{e.swappedFrom}</s>
@@ -321,12 +403,45 @@ export function Tracker({
                 );
               }),
             )}
+            <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              <button type="button" className="mini" onClick={() => addSet(e)}>
+                + Add a set
+              </button>
+              {e.work_sets > (e.added ? 1 : (e.planned ?? e.work_sets)) ? (
+                <button type="button" className="mini" onClick={() => removeSet(e)}>
+                  Remove last set
+                </button>
+              ) : null}
+              {e.added ? (
+                <button type="button" className="mini" onClick={() => removeExercise(e)}>
+                  Remove exercise
+                </button>
+              ) : null}
+            </div>
             {videos && !e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
           </section>
         );
       })}
 
       {extra}
+      {library ? (
+        adding ? (
+          <div className="card stack" style={{ gap: 8 }}>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+              <span className="eyebrow">Add an exercise</span>
+              <button type="button" className="linkbtn small" onClick={() => setAdding(false)}>
+                Close
+              </button>
+            </div>
+            <ExerciseSearch library={library} busy={addBusy} onPick={(ex) => addExercise(ex as TrackerLibExercise)} />
+            <span className="muted small">It goes in with {SETS.sets} sets for today only. {videos ? "Adam's programme stays as it is, and he'll see it in your workout." : "Your plan stays as it is."}</span>
+          </div>
+        ) : (
+          <button type="button" className="btn" onClick={() => setAdding(true)}>
+            + Add an exercise
+          </button>
+        )
+      ) : null}
       <section className="card">
         <label className="field">
           <span>
@@ -517,4 +632,35 @@ function SendVideo({ e, rows, row, onPick }: { e: TrackerExercise; rows: Record<
       ) : null}
     </div>
   );
+}
+
+/** An exercise added today, in the shape the tracker uses. */
+function addedExercise(a: AddedExercise, more: number): TrackerExercise {
+  const abs = isAbs(a);
+  return {
+    id: `add-${a.uid}`,
+    exercise_id: a.exercise_id,
+    name: a.name,
+    muscle: a.muscle,
+    has_demo: a.has_demo,
+    cues: a.cues,
+    last: a.last ?? {},
+    lastParts: {},
+    added: true,
+    planned: 0,
+    linked_to_previous: false,
+    warmup_sets: 0,
+    work_sets: Math.max(1, SETS.sets + more),
+    reps_type: "range",
+    reps_min: abs ? 12 : SETS.repsMin,
+    reps_max: abs ? 15 : SETS.repsMax,
+    tempo: null,
+    effort_type: "RIR",
+    effort_value: "1-2",
+    rest_seconds: abs ? 60 : SETS.rest,
+    intensifier: null,
+    intensifier_on: "last",
+    film_set: null,
+    notes: null,
+  };
 }
