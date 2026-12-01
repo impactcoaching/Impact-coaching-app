@@ -111,7 +111,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
     <>
       <div className="home-hello">
         <span className="eyebrow">Home</span>
-        <EditHome choices={h.choices} variant="pill" readOnly={readOnly} />
+        <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} />
       </div>
       <h1>
         Hi {first}
@@ -178,7 +178,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
 
       {on("goal") && countdown ? <CountdownCard days={goalDays!} title={countdown.title} sub={countdown.sub} /> : null}
       {h.weighIns === "daily" ? <WeighInCard date={today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
-      {sg?.started ? <StreakCard weigh={sg.weigh} food={sg.food} today={today} /> : null}
+      {sg?.started && on("streaks") ? <StreakCard weigh={sg.weigh} food={sg.food} today={today} /> : null}
       {showPrep && prep ? <PrepCard done={prep.done} total={prep.total} next={prep.next} /> : null}
       {on("food") && holidayFood === "simple" ? (
         <HolidayFoodCard protein={h.food.eaten.protein_g} proteinTarget={h.food.target?.protein_g ?? null} steps={h.steps.today} stepsTarget={h.steps.target ?? null} />
@@ -222,7 +222,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
-      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} />
+      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} selfGuided={selfGuided} />
 
       {!pending ? (
         <div className="row" style={{ justifyContent: "center" }}>
