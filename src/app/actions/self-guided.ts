@@ -6,6 +6,7 @@ import { requireProfile } from "@/lib/auth";
 import { POLICY_VERSION } from "@/lib/options";
 import { returnOrigin, stripe, stripeReady } from "@/lib/stripe";
 import { startBreak } from "@/lib/self-guided-server";
+import { subscriptionOk } from "@/lib/self-guided";
 
 /** Ticked the terms (start now, cooling-off right) and tapped Start: off to Stripe's own checkout page. */
 export async function startCheckout(form: FormData) {
@@ -84,4 +85,14 @@ export async function takeBreak() {
   const r = await startBreak(user.id);
   revalidatePath("/app", "layout");
   redirect(r.error ? `/app/checkin?break=${encodeURIComponent(r.error)}` : "/app/checkin?break=ok");
+}
+
+/** For the "add your card" banner: is their subscription live yet? */
+export async function subscriptionActive() {
+  const { supabase, user, profile } = await requireProfile();
+  if (profile.status !== "self_guided") return true;
+  const { data } = await supabase.from("subscriptions").select("status, past_due_since").eq("client_id", user.id).maybeSingle();
+  const ok = subscriptionOk(data);
+  if (ok) revalidatePath("/app", "layout");
+  return ok;
 }

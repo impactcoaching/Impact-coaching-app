@@ -10,6 +10,7 @@ import { Tour } from "@/components/Tour";
 import Link from "next/link";
 import { trialOver } from "@/lib/trial";
 import { subscriptionOk } from "@/lib/self-guided";
+import { SubBanner } from "@/components/SubBanner";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const { supabase, profile, mode } = await requireClientView();
@@ -59,11 +60,7 @@ export default async function ClientLayout({ children }: { children: React.React
             Your free trial has finished, so you can look back at everything but not add anything new. <b>See coaching options ›</b>
           </Link>
         ) : null}
-        {mode !== "me" && subNote ? (
-          <Link href="/app/subscribe#start" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
-            {subNote} <b>Sort it here ›</b>
-          </Link>
-        ) : null}
+        {mode !== "me" && subNote ? <SubBanner text={subNote} /> : null}
         {mode === "view" ? (
           <fieldset disabled className="readonly">
             {children}
