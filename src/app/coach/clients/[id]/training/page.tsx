@@ -145,8 +145,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
             ) : null}
             {current ? <WorkoutDays key={current.id} workoutId={current.id} initial={workoutDays(current)} first={first} /> : null}
             <div className="row" style={{ justifyContent: "flex-end" }}>
-              <PdfDownload href={`/api/pdf?client=${c.id}&kind=programme&programme=${prog.id}`} label="Programme PDF" />
-              {current ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=workout&workout=${current.id}`} label={`${current.name} PDF`} /> : null}
+              <PdfDownload href={`/api/pdf?client=${c.id}&kind=programme&programme=${prog.id}`} label="Programme PDF" text />
+              {current ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=workout&workout=${current.id}`} label={`${current.name} PDF`} text /> : null}
             </div>
           </div>
 

@@ -218,9 +218,9 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
               </div>
             </div>
           ) : null}
-          {hasDays ? <h2 style={{ margin: "8px 0 0" }}>All sessions</h2> : null}
-          <div className="row" style={{ justifyContent: "flex-end" }}>
-            <PdfDownload href={`/api/pdf?client=${user.id}&kind=programme`} label="Programme PDF" />
+          <div className="title-row" style={{ alignItems: "center", marginTop: hasDays ? 8 : 0, justifyContent: hasDays ? "space-between" : "flex-end" }}>
+            {hasDays ? <h2 style={{ margin: 0 }}>All sessions</h2> : null}
+            <PdfDownload href={`/api/pdf?client=${user.id}&kind=programme`} label="Download my programme" title="Save my programme" />
           </div>
           {list.map((w) => {
             const n = (w.workout_exercises as unknown as { count: number }[])[0]?.count ?? 0;
