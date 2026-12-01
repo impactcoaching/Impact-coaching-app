@@ -11,6 +11,7 @@ import { nextHoliday } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN, holidayKit, holidaySwap } from "@/lib/stage";
 import Link from "next/link";
 import { AddExercise } from "./AddExercise";
+import { RAMP_SETS, blockSetting, blocksFor, rampIndex, readWarmSettings } from "@/lib/warmups";
 
 export default async function WorkoutPage({ params }: { params: Promise<{ workoutId: string }> }) {
   const { workoutId } = await params;
@@ -94,6 +95,21 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       swappedFrom: swapped ? (p.exercise as Lib).name : null,
     };
   });
+  // Warm-up, cool-down and extra mobility, built from this session's muscles (0054_warmups.sql adds Adam's switches).
+  const { data: cs } = await supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle();
+  const warmSettings = readWarmSettings(cs as Record<string, unknown> | null);
+  const session = exercises.map((e) => {
+    const p = (plan ?? []).find((x) => x.id === e.id);
+    const ex = p ? shown(p) : null;
+    return { name: e.name, muscle: e.muscle, work_sets: e.work_sets, warmup_sets: e.warmup_sets, reps_type: e.reps_type, equipment: ex?.equipment ?? [] };
+  });
+  const blocks = blocksFor(session, warmSettings, blockSetting(w.warmup), blockSetting(w.cooldown), w.name);
+  // Two lighter build-up sets on the first lift, if Adam hasn't set any.
+  const ramp = warmSettings.ramp_sets ? rampIndex(session) : -1;
+  if (ramp >= 0) exercises[ramp] = { ...exercises[ramp], warmup_sets: RAMP_SETS, rampHints: true };
+  const moveDemos: Record<string, string> = {};
+  library.forEach((e) => e.has_demo && (moveDemos[e.name.toLowerCase()] = e.id));
+
   const holidayNote =
     away && holiday && kit
       ? swaps.size
@@ -109,8 +125,10 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
         </p>
       ) : null}
       <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"}
-        extra={own ? <AddExercise workoutId={w.id} library={library.map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
-        library={own ? undefined : library}
+        extra={own ? <AddExercise workoutId={w.id} library={library.filter((e) => e.muscle !== "Mobility").map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
+        library={own ? undefined : library.filter((e) => e.muscle !== "Mobility")}
+        blocks={exercises.length ? blocks : undefined}
+        moveDemos={moveDemos}
         action={<PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Download this workout" title="Save this workout" />}
       />
       {own && !w.draft ? (

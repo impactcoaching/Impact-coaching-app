@@ -156,24 +156,25 @@ const finishSchema = z.object({
   startedAt: z.string().datetime(),
   note: z.string().max(2000).nullable(),
   sets: z.array(setLog).max(300),
+  warm: z.record(z.enum(["warmup", "cooldown", "mobility"]), z.enum(["done", "part", "skipped"])).nullable().optional(),
 });
 
 export async function finishWorkout(input: z.input<typeof finishSchema>): Promise<{ error?: string }> {
   const { supabase, user } = await requireProfile();
   const parsed = finishSchema.safeParse(input);
   if (!parsed.success) return { error: "Something in this workout couldn't be saved. Check the numbers and try again." };
-  const { workoutId, startedAt, note, sets } = parsed.data;
+  const { workoutId, startedAt, note, sets, warm } = parsed.data;
   // "*" so this works before 0040_own_plans.sql adds workouts.draft.
   const { data: w } = await supabase.from("workouts").select("*").eq("id", workoutId).single();
   if (!w) return { error: "This session isn't in your programme any more." };
   // Videos must be in the client's own folder.
   if (sets.some((s) => s.video_path && !inFolder(s.video_path, user.id))) return { error: "That video couldn't be attached." };
   if (sets.filter((s) => s.video_path).length > 6) return { error: "You can send up to 6 videos in one workout." };
-  const { data: log, error } = await supabase
-    .from("workout_logs")
-    .insert({ client_id: user.id, workout_id: workoutId, workout_name: w.name, started_at: startedAt, finished_at: new Date().toISOString(), client_note: note })
-    .select("id")
-    .single();
+  const base = { client_id: user.id, workout_id: workoutId, workout_name: w.name, started_at: startedAt, finished_at: new Date().toISOString(), client_note: note };
+  const insertLog = (row: Record<string, unknown>) => supabase.from("workout_logs").insert(row).select("id").single();
+  let { data: log, error } = await insertLog(warm ? { ...base, warm_done: warm } : base);
+  // Before 0054_warmups.sql is run there's no warm_done column, so save without it.
+  if (warm && (error?.code === "PGRST204" || error?.code === "42703")) ({ data: log, error } = await insertLog(base));
   if (error?.code === "42501") return { error: "Your free trial has finished, so new workouts can't be saved. See coaching options on your home screen." };
   if (error || !log) return { error: "Couldn't save your workout. Please try again." };
   if (sets.length) {
@@ -238,4 +239,50 @@ export async function deleteWorkoutLog(form: FormData) {
   if (!error && videos.length) await supabase.storage.from("set-videos").remove(videos);
   revalidatePath("/app/train");
   redirect("/app/train?removed=1");
+}
+
+// ---------- coach: warm-ups, cool-downs and extra mobility (0054_warmups.sql) ----------
+
+const needsSql = (e: { code?: string } | null) => !!e && (e.code === "PGRST204" || e.code === "42703");
+const SQL_FIRST = "Warm-ups need a quick database update first: run 0054_warmups.sql in Supabase.";
+
+const warmSettingsSchema = z.object({
+  warmups: z.boolean(),
+  cooldowns: z.boolean(),
+  ramp_sets: z.boolean(),
+  mobility: z.array(z.enum(["hips", "ankles", "upperback", "shoulders", "hamstrings", "lowerback"])).max(6),
+});
+
+/** Adam's switches for one client: warm-ups, cool-downs, build-up sets and extra mobility areas. */
+export async function saveWarmSettings(clientId: string, settings: z.input<typeof warmSettingsSchema>): Promise<{ error?: string }> {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(clientId);
+  const s = warmSettingsSchema.safeParse(settings);
+  if (!id.success || !s.success) return { error: "Something went wrong. Please refresh and try again." };
+  const { error } = await supabase
+    .from("client_settings")
+    .upsert({ client_id: id.data, ...s.data, mobility: [...new Set(s.data.mobility)], updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+  if (needsSql(error)) return { error: SQL_FIRST };
+  if (error) return { error: "Couldn't save. Please try again." };
+  revalidatePath(trainingPath(id.data));
+  revalidatePath("/app/train", "layout");
+  return {};
+}
+
+const moveSchema = z.object({ name: z.string().trim().min(1).max(80), dose: z.string().trim().max(80) });
+const blockSchema = z.union([z.null(), z.object({ off: z.literal(true) }), z.object({ moves: z.array(moveSchema).max(12) })]);
+
+/** One session's warm-up or cool-down: automatic (null), off, or Adam's own moves. */
+export async function setWorkoutBlock(workoutId: string, which: "warmup" | "cooldown", setting: z.input<typeof blockSchema>): Promise<{ error?: string }> {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(workoutId);
+  const w = z.enum(["warmup", "cooldown"]).safeParse(which);
+  const s = blockSchema.safeParse(setting);
+  if (!id.success || !w.success || !s.success) return { error: "Check each move has a name, then try again." };
+  const { data, error } = await supabase.from("workouts").update({ [w.data]: s.data }).eq("id", id.data).select("client_id").single();
+  if (needsSql(error)) return { error: SQL_FIRST };
+  if (error || !data) return { error: "Couldn't save. Please try again." };
+  revalidatePath(trainingPath(data.client_id));
+  revalidatePath("/app/train", "layout");
+  return {};
 }

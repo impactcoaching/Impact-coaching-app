@@ -26,6 +26,9 @@ export type Draft = {
   extra?: Record<string, number>;
   /** Exercises added this session. */
   added?: AddedExercise[];
+  /** Warm-up, cool-down and mobility moves ticked off ("warmup:0"), and blocks skipped. */
+  warm?: Record<string, boolean>;
+  skipped?: string[];
 };
 type Drafts = Record<string, Draft>; // workoutId -> draft
 
