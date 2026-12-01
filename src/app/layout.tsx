@@ -13,6 +13,8 @@ const body = Inter({ subsets: ["latin"], variable: "--font-body" });
 export const metadata: Metadata = {
   title: "Impact Coaching",
   description: "Your training, nutrition and check-ins with Adam, in one place.",
+  applicationName: "Impact Coaching",
+  appleWebApp: { capable: true, title: "Impact", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
