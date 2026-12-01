@@ -14,15 +14,16 @@ function Submit({ label, busy, danger, disabled }: { label: string; busy: string
 }
 
 /** End coaching (reversible) and permanent delete, kept together at the bottom of a client's page. */
-export function ManageClient({ id, name, status }: { id: string; name: string; status: string }) {
+/** bare: no card or heading, for inside a fold (client Overview). */
+export function ManageClient({ id, name, status, bare }: { id: string; name: string; status: string; bare?: boolean }) {
   const [endState, endAction] = useActionState<StatusResult, FormData>(setClientStatus, {});
   const [delState, delAction] = useActionState<DeleteResult, FormData>(deleteClient, {});
   const [typed, setTyped] = useState("");
   const matches = !!name.trim() && typed.trim().toLowerCase() === name.trim().toLowerCase();
 
   return (
-    <section className="card stack manage">
-      <h2 style={{ margin: 0 }}>Manage client</h2>
+    <section className={bare ? "stack manage" : "card stack manage"}>
+      {bare ? null : <h2 style={{ margin: 0 }}>Manage client</h2>}
 
       {status !== "ended" ? (
         <div className="stack" style={{ gap: 8 }}>
