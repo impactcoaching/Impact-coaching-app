@@ -178,6 +178,7 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     // Starts the 14 days. Everyone gets a programme (class, or goal for non-competitors) and a nutrition plan, unless their health
     // answers mean Adam should set things himself. When all trial places are taken, they join the review list instead.
     const { data: started, error: trialError } = await supabase.rpc("start_trial");
+    await supabase.rpc("trim_my_programme");
     if (trialError) {
       console.error("start_trial", trialError);
       return { error: "Something went wrong starting your trial. Please try again." };
