@@ -111,15 +111,13 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"}
         extra={own ? <AddExercise workoutId={w.id} library={library.map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
         library={own ? undefined : library}
+        action={<PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Download this workout" title="Save this workout" />}
       />
       {own && !w.draft ? (
         <Link href={`/app/train/mine/${w.id}`} className="btn small" style={{ alignSelf: "center" }}>
           Edit this workout
         </Link>
       ) : null}
-      <div className="row" style={{ justifyContent: "center", paddingTop: 4 }}>
-        <PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Print this workout" />
-      </div>
     </>
   );
 }
