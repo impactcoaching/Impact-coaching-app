@@ -118,6 +118,7 @@ export function Diary({
   const [picker, setPicker] = useState<{ meal: string; eatingOut?: boolean } | null>(null);
   const [swap, setSwap] = useState<{ meal: number; item: number } | null>(null);
   const [swaps, setSwaps] = useState<Record<string, { food_id: string; grams: number }>>({});
+  const [showPlan, setShowPlan] = useState<number[]>([]);
   const [outPanel, setOutPanel] = useState(false);
   const [edit, setEdit] = useState<{ id: string; grams: string; meal: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -204,7 +205,6 @@ export function Diary({
       .map((r) => r.name.replace(/\s*\(.*\)$/, ""))
       .join(" and ")
       .slice(0, 60);
-  const loggedMeal = (name: string) => logs.some((l) => l.meal === name);
 
   return (
     <>
@@ -388,46 +388,81 @@ export function Diary({
           {t.meals.map((m, mi) => {
             const items = m.items.map((_, ii) => itemFor(mi, ii));
             const mt = sum(items.map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));
-            const done = loggedMeal(m.name);
+            const rows = logs.filter((l) => l.meal === m.name);
+            // Logged the plan (every planned food is in the diary), or had their own instead.
+            const done = rows.length > 0 && items.length > 0 && items.every((it) => rows.some((l) => l.food_id === it.food_id));
+            const own = rows.length > 0 && !done;
+            const folded = own && !showPlan.includes(mi);
+            const ot = sum(rows);
             return (
               <div key={mi} className="bx">
                 <div className="bx-head">
                   <div>
                     <b>{m.name}</b>
                     <div className="muted small">
-                      {energyText(mt.kcal, kj)} · P {mt.protein_g} · C {mt.carbs_g} · F {mt.fat_g}
+                      {own ? "Your own: " : ""}
+                      {energyText(own ? ot.kcal : mt.kcal, kj)} · P {own ? ot.protein_g : mt.protein_g} · C {own ? ot.carbs_g : mt.carbs_g} · F{" "}
+                      {own ? ot.fat_g : mt.fat_g}
                     </div>
                   </div>
-                  <button
-                    className={`mini ${done ? "done" : "pink"}`}
-                    data-tour="ate-this"
-                    disabled={busy || done || !items.length}
-                    onClick={() => run(() => logFoods({ date, meal: m.name, entries: items.map((it) => ({ food_id: it.food_id, grams: it.grams })) }))}
-                  >
-                    {done ? "Logged ✓" : "Ate this"}
-                  </button>
-                </div>
-                {m.notes ? <span className="muted small">{m.notes}</span> : null}
-                {items.map((it, ii) => {
-                  const f = byId.get(it.food_id);
-                  const swapped = !!swaps[`${mi}:${ii}`];
-                  return (
-                    <div key={ii} className="frow">
-                      <span>
-                        {f?.name ?? "Food"}
-                        {swapped ? <span className="chip pink" style={{ marginLeft: 6 }}>swapped</span> : null}
-                      </span>
-                      <span className="num muted small">{Math.round(it.grams)} g</span>
-                      <button className="mini" data-tour="swap" onClick={() => setSwap({ meal: mi, item: ii })} disabled={done}>
-                        Swap
+                  {own ? (
+                    <button className="mini done" disabled>
+                      Own meal ✓
+                    </button>
+                  ) : done ? (
+                    <button className="mini done" data-tour="ate-this" disabled>
+                      Logged ✓
+                    </button>
+                  ) : (
+                    <div className="meal-acts">
+                      <button
+                        className="mini pink"
+                        data-tour="ate-this"
+                        disabled={busy || !items.length}
+                        onClick={() => run(() => logFoods({ date, meal: m.name, entries: items.map((it) => ({ food_id: it.food_id, grams: it.grams })) }))}
+                      >
+                        Ate this
+                      </button>
+                      <button className="link small" onClick={() => setPicker({ meal: m.name })} disabled={busy}>
+                        Had my own
                       </button>
                     </div>
-                  );
-                })}
+                  )}
+                </div>
+                {own ? (
+                  <div className="row" style={{ justifyContent: "space-between" }}>
+                    <span className="muted small">Plan was {energyText(mt.kcal, kj)}</span>
+                    <button
+                      className="link small"
+                      onClick={() => setShowPlan((cur) => (folded ? [...cur, mi] : cur.filter((x) => x !== mi)))}
+                    >
+                      {folded ? "Show plan" : "Hide plan"}
+                    </button>
+                  </div>
+                ) : null}
+                {!folded && m.notes ? <span className="muted small">{m.notes}</span> : null}
+                {folded
+                  ? null
+                  : items.map((it, ii) => {
+                      const f = byId.get(it.food_id);
+                      const swapped = !!swaps[`${mi}:${ii}`];
+                      return (
+                        <div key={ii} className="frow">
+                          <span>
+                            {f?.name ?? "Food"}
+                            {swapped ? <span className="chip pink" style={{ marginLeft: 6 }}>swapped</span> : null}
+                          </span>
+                          <span className="num muted small">{Math.round(it.grams)} g</span>
+                          <button className="mini" data-tour="swap" onClick={() => setSwap({ meal: mi, item: ii })} disabled={busy}>
+                            Swap
+                          </button>
+                        </div>
+                      );
+                    })}
               </div>
             );
           })}
-          <span className="muted small">Ate something different? Add it below instead.</span>
+          <span className="muted small">Ate something different? Tap Had my own, or add it below.</span>
         </div>
       ) : null}
 
@@ -659,8 +694,16 @@ export function Diary({
           })()}
           onSaved={remember}
           onClose={() => setSwap(null)}
-          onPick={(f, g) => {
+          onPick={async (f, g) => {
             remember(f);
+            // Already logged this meal? Swap the food in the diary too, so the totals follow.
+            const meal = t.meals[swap.meal].name;
+            const from = itemFor(swap.meal, swap.item).food_id;
+            const row = logs.find((l) => l.meal === meal && l.food_id === from);
+            if (row) {
+              const r = await updateFoodLog({ id: row.id, grams: g, meal, food_id: f.id });
+              if (r.error) return r;
+            }
             setSwaps((cur) => ({ ...cur, [`${swap.meal}:${swap.item}`]: { food_id: f.id, grams: g } }));
             setSwap(null);
           }}
