@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { workoutxReady } from "@/lib/workoutx";
 import { ExerciseEditor } from "./ExerciseEditor";
+import { MUSCLES } from "@/lib/options";
 
 export default async function ExercisePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
@@ -18,7 +19,7 @@ export default async function ExercisePage({ params, searchParams }: { params: P
     supabase.from("exercises").select("muscle"),
     supabase.from("workout_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id),
   ]);
-  const muscleList = [...new Set(["Quads", "Hamstrings", "Glutes", "Chest", "Back", "Shoulders", "Arms", "Core", "Calves", "Cardio", "Full body", ...(muscles ?? []).map((m) => m.muscle)])];
+  const muscleList = [...new Set([...MUSCLES, ...(muscles ?? []).map((m) => m.muscle)])];
   return (
     <>
       <Link href="/coach/library" className="small muted">

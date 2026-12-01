@@ -36,8 +36,11 @@ const SAME: Record<string, string> = {
 // Words people type that don't narrow anything down.
 const FILLER = new Set(["with", "the", "a", "an", "on", "for", "and", "of", "using", "to", "in"]);
 
-// Muscle groups also answer to the muscles inside them, so "triceps" finds Arms exercises.
+// Muscle groups also answer to the muscles inside them, so "arms" finds biceps, triceps and forearms.
 const INSIDE: Record<string, string> = {
+  Biceps: "arms",
+  Triceps: "arms",
+  Forearms: "arms grip",
   Arms: "biceps triceps forearms",
   Back: "lats traps",
   Shoulders: "delts",
