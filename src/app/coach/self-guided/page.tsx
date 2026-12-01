@@ -3,6 +3,8 @@ import { requireCoach } from "@/lib/auth";
 import { SELF_GUIDED, SUB_LABEL, subscriptionOk } from "@/lib/self-guided";
 import { INJURY_AREAS, SCREENING } from "@/lib/options";
 import { approveSelfGuided, offerCoachingInstead } from "@/app/actions/coach";
+import { acceptCoaching, declineCoaching } from "@/app/actions/upgrade";
+import { PLANS } from "@/lib/trial";
 
 type Row = {
   id: string;
@@ -30,12 +32,24 @@ const HOLD_NOTE: Record<string, string> = {
   error: "Something went wrong. Please try again.",
 };
 
+type Ask = { client_id: string; plan: string; note: string | null; created_at: string; profiles: { full_name: string | null } | null };
+
+const ASK_NOTE: Record<string, string> = {
+  accepted: "Done. They're now one of your coaching clients and their £29 has stopped in Stripe. Send them your bank details as usual.",
+  stripe: "They're now one of your coaching clients, but their Stripe subscription couldn't be stopped from here. Please cancel it in Stripe so they aren't charged again.",
+  declined: "Closed. They carry on with self-guided.",
+  sql: "This needs a quick database update first: run 0052_coaching_requests.sql in Supabase.",
+  error: "Something went wrong. Please try again.",
+};
+
 const short = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** Adam's view of the self-guided tier. Nothing here needs a reply: flags are for information only. */
-export default async function SelfGuidedPage({ searchParams }: { searchParams: Promise<{ hold?: string }> }) {
+export default async function SelfGuidedPage({ searchParams }: { searchParams: Promise<{ hold?: string; ask?: string }> }) {
   const { supabase } = await requireCoach();
-  const { hold: holdNote } = await searchParams;
+  const { hold: holdNote, ask: askNote } = await searchParams;
+  // Asked to join coaching (0052; nobody before that SQL).
+  const asks = ((await supabase.from("coaching_requests").select("client_id, plan, note, created_at, profiles(full_name)").eq("status", "open").order("created_at")).data ?? []) as unknown as Ask[];
   // Waiting for Adam's OK (0044). Before that SQL there's no table, so nobody is listed.
   const holds = ((await supabase.from("sg_holds").select("client_id, reason, created_at, profiles(full_name)").order("created_at")).data ?? []) as unknown as Hold[];
   const holdIntake = holds.length
@@ -72,6 +86,34 @@ export default async function SelfGuidedPage({ searchParams }: { searchParams: P
         £{SELF_GUIDED.monthly} a month each. Their targets update by your rules every 2 weeks. Flags are for your information; nobody is waiting on a reply.
       </p>
       {holdNote && HOLD_NOTE[holdNote] ? <p className={`alert small${holdNote === "approved" || holdNote === "coaching" ? " ok" : ""}`}>{HOLD_NOTE[holdNote]}</p> : null}
+      {askNote && ASK_NOTE[askNote] ? <p className={`alert small${askNote === "accepted" || askNote === "declined" ? " ok" : ""}`}>{ASK_NOTE[askNote]}</p> : null}
+      {asks.length ? (
+        <div className="card plan-main">
+          <h2>Want coaching</h2>
+          {asks.map((a) => (
+            <div key={a.client_id} className="stack" style={{ gap: 6, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+              <Link href={`/coach/clients/${a.client_id}`}>
+                <b>{a.profiles?.full_name || "Self-guided client"}</b>
+              </Link>
+              <span className="muted small">
+                {PLANS.find((p) => p.key === a.plan)?.name ?? a.plan} · asked {short(a.created_at)}
+              </span>
+              {a.note ? <span className="small">“{a.note}”</span> : null}
+              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                <form action={acceptCoaching}>
+                  <input type="hidden" name="id" value={a.client_id} />
+                  <button className="btn primary small">Accept as a coaching client</button>
+                </form>
+                <form action={declineCoaching}>
+                  <input type="hidden" name="id" value={a.client_id} />
+                  <button className="btn small">Not right now</button>
+                </form>
+              </div>
+              <span className="muted small">Accept stops their £{SELF_GUIDED.monthly} in Stripe straight away.</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {holds.length ? (
         <div className="card">
           <h2>Waiting for your OK</h2>

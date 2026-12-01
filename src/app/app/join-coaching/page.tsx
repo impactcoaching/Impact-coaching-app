@@ -3,6 +3,7 @@ import { requireClientView } from "@/lib/auth";
 import { TrialEnd } from "../TrialHome";
 import { switchToSelfGuided } from "@/app/actions/self-guided";
 import { SELF_GUIDED } from "@/lib/self-guided";
+import { SelfGuidedUpgrade } from "./SelfGuidedUpgrade";
 
 const SELF_NOTE: Record<string, string> = {
   health: "Because of your health or injury answers, Adam will check self-guided is right for you before you switch. You'll get a message once he's confirmed. Nothing is charged until then.",
@@ -11,9 +12,18 @@ const SELF_NOTE: Record<string, string> = {
   error: "Something went wrong. Please try again.",
 };
 
-export default async function JoinCoachingPage({ searchParams }: { searchParams: Promise<{ self?: string }> }) {
+export default async function JoinCoachingPage({ searchParams }: { searchParams: Promise<{ self?: string; ask?: string }> }) {
   const { supabase, profile, readOnly } = await requireClientView();
-  const { self } = await searchParams;
+  const { self, ask } = await searchParams;
+  if (profile.status === "self_guided")
+    return (
+      <>
+        <Link href="/app" className="small">
+          ← Home
+        </Link>
+        <SelfGuidedUpgrade supabase={supabase} profile={profile} ask={ask} readOnly={readOnly} />
+      </>
+    );
   return (
     <>
       <Link href="/app" className="small">

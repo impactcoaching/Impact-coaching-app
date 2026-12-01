@@ -26,6 +26,8 @@ import { recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/st
 import { addDays } from "@/lib/nutrition";
 import { nextCheckinOn, streak } from "@/lib/self-guided";
 import { StreakCard } from "@/components/home/StreakCard";
+import { UpgradeCard } from "@/components/home/UpgradeCard";
+import { upgradeNudge } from "@/lib/upgrade";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -63,6 +65,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         };
       })
     : null;
+  // "Upgrade to coaching", only now and then (lib/upgrade.ts).
+  const nudge = selfGuided && sg?.started ? await upgradeNudge(supabase, user.id, today) : null;
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   // Holiday mode, recovery after a show, and My prep for competitors.
   const [{ holiday, away }, recovery, stage] = await Promise.all([nextHoliday(supabase, user.id, today), recoveryPlan(supabase, user.id), stageBasics(supabase, user.id)]);
@@ -180,6 +184,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
+      {nudge ? <UpgradeCard kind={nudge} readOnly={readOnly} /> : null}
       {on("goal") && countdown ? <CountdownCard days={goalDays!} title={countdown.title} sub={countdown.sub} /> : null}
       {h.weighIns === "daily" ? <WeighInCard date={today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
       {sg?.started && on("streaks") ? <StreakCard weigh={sg.weigh} food={sg.food} today={today} /> : null}
@@ -214,15 +219,9 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       {on("supps") ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
       {on("week") ? <WeekCard days={h.week} todayIndex={h.todayIndex} /> : null}
 
-      {selfGuided ? (
+      {sg?.breakUntil && sg.breakUntil > today ? (
         <div className="card">
-          {sg?.breakUntil && sg.breakUntil > today ? <p className="small" style={{ margin: 0 }}>On a maintenance fortnight until {shortDate(sg.breakUntil)}.</p> : null}
-          <div className="row" style={{ justifyContent: "space-between", gap: 10 }}>
-            <span className="small">Want me in your corner? Weekly video replies and your own plan.</span>
-            <Link href="/app/join-coaching" className="small" style={{ fontWeight: 700, flex: "none" }}>
-              See coaching
-            </Link>
-          </div>
+          <p className="small" style={{ margin: 0 }}>On a maintenance fortnight until {shortDate(sg.breakUntil)}.</p>
         </div>
       ) : null}
 
