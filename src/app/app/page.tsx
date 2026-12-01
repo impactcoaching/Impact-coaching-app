@@ -23,7 +23,7 @@ import { hasConsent } from "@/lib/checkins-server";
 import { nextHoliday, recoveryPlan, stageBasics } from "@/lib/stage-server";
 import { recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
 import { addDays } from "@/lib/nutrition";
-import { nextReviewOn } from "@/lib/self-guided";
+import { nextCheckinOn } from "@/lib/self-guided";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -45,7 +45,11 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
     ? await Promise.all([
         supabase.from("sg_plans").select("started_at, break_until").eq("client_id", user.id).maybeSingle(),
         supabase.from("sg_reviews").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      ]).then(([p, r]) => ({ next: nextReviewOn(p.data?.started_at ?? null, r.data?.created_at ?? null, today), breakUntil: p.data?.break_until as string | null }))
+        supabase.from("checkins").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ]).then(([p, r, c]) => {
+        const n = nextCheckinOn(p.data?.started_at ?? null, r.data?.created_at ?? null, c.data?.created_at ?? null, today);
+        return { next: n.on, week1: n.week1, breakUntil: p.data?.break_until as string | null };
+      })
     : null;
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   // Holiday mode, recovery after a show, and My prep for competitors.
@@ -182,11 +186,11 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         h.steps.target ? (
           <div className="home-tiles">
             <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} />
-            {sg ? <SelfCheckinTile next={sg.next} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />}
+            {sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />}
           </div>
         ) : (
           // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
-          sg ? <SelfCheckinTile next={sg.next} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
+          sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
         )
       ) : null}
       {on("water") ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
@@ -232,7 +236,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
 }
 
 /** Self-guided check-ins: every 2 weeks, and the app updates their targets straight away. */
-function SelfCheckinTile({ next, today }: { next: string; today: string }) {
+function SelfCheckinTile({ next, week1, today }: { next: string; week1: boolean; today: string }) {
   const due = next <= today;
   const days = Math.round((+new Date(`${next}T12:00:00Z`) - +new Date(`${today}T12:00:00Z`)) / 86_400_000);
   return (
@@ -241,7 +245,9 @@ function SelfCheckinTile({ next, today }: { next: string; today: string }) {
       <span className="home-big" style={{ fontSize: 30 }}>
         {due ? "Today" : shortDate(next)}
       </span>
-      <span className="small muted">{due ? "Your targets update straight after" : `Next review in ${days} day${days === 1 ? "" : "s"}`}</span>
+      <span className="small muted">
+        {week1 ? (due ? "Your week 1 check-in: tweak anything in your plan" : `Week 1 check-in in ${days} day${days === 1 ? "" : "s"}`) : due ? "Your targets update straight after" : `Next review in ${days} day${days === 1 ? "" : "s"}`}
+      </span>
       <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
         {due ? "Start ›" : "Check in any time ›"}
       </span>

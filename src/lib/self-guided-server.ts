@@ -276,3 +276,22 @@ export async function startBreak(clientId: string): Promise<{ error?: string; kc
   });
   return { kcal: maint };
 }
+
+/** Their current average day, in kcal, from the live plan. */
+export async function currentKcal(clientId: string) {
+  const db = adminClient();
+  if (!db) return null;
+  return (await loadState(db, clientId)).current.kcal || null;
+}
+
+/**
+ * After a new plan replaces the old one (a diet change), scale it to the calories their reviews had got them to,
+ * so changing what they eat never resets their progress. Fat stays at or above Adam's floor.
+ */
+export async function keepCalories(clientId: string, kcal: number | null) {
+  const db = adminClient();
+  if (!db || !kcal) return;
+  const { days, current } = await loadState(db, clientId);
+  const { data: w } = await db.from("weight_logs").select("weight_kg").eq("client_id", clientId).order("log_date", { ascending: false }).limit(1).maybeSingle();
+  await applyKcal(db, clientId, days, current.kcal, kcal, w?.weight_kg ? fatFloor(Number(w.weight_kg)) : 0);
+}

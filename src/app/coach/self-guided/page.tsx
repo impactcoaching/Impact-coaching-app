@@ -52,6 +52,12 @@ export default async function SelfGuidedPage({ searchParams }: { searchParams: P
   const { data: reviews } = ids.length
     ? await supabase.from("sg_reviews").select("client_id, created_at, outcome, lever, after, flag").in("client_id", ids).order("created_at", { ascending: false }).limit(500)
     : { data: [] };
+  // Their "Anything you'd like to change?" choices and notes (0045). Nothing here needs a reply.
+  const { data: planChanges } = ids.length
+    ? await supabase.from("sg_plan_changes").select("client_id, area, kind, summary, undone_at, created_at").in("client_id", ids).order("created_at", { ascending: false }).limit(300)
+    : { data: [] };
+  const changesFor = new Map<string, { area: string; kind: string; summary: string; undone_at: string | null; created_at: string }[]>();
+  (planChanges ?? []).forEach((c) => changesFor.set(c.client_id as string, [...(changesFor.get(c.client_id as string) ?? []), c as never]));
   const latest = new Map<string, Review>();
   ((reviews ?? []) as Review[]).forEach((r) => latest.has(r.client_id) || latest.set(r.client_id, r));
   const paying = rows.filter((r) => subscriptionOk(r.subscriptions)).length;
@@ -130,6 +136,11 @@ export default async function SelfGuidedPage({ searchParams }: { searchParams: P
                   ) : null}
                   {rev?.flag ? <span className="small" style={{ color: "var(--warn)" }}>{rev.flag}</span> : null}
                   {r.sg_plans?.break_until ? <span className="small muted">Maintenance fortnight until {short(r.sg_plans.break_until)}</span> : null}
+                  {(changesFor.get(r.id) ?? []).filter((c) => !c.undone_at).slice(0, 3).map((c, k) => (
+                    <span key={k} className="small" style={c.kind === "note" ? { fontStyle: "italic" } : { color: "var(--muted)" }}>
+                      {short(c.created_at)} · {c.kind === "note" ? `${c.area === "training" ? "Workouts" : "Nutrition"} note: “${c.summary}”` : c.summary}
+                    </span>
+                  ))}
                 </span>
                 <span className={`chip${ok ? "" : " pink"}`}>{SUB_LABEL[r.subscriptions?.status ?? "none"] ?? r.subscriptions?.status}</span>
               </Link>
