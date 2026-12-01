@@ -21,6 +21,8 @@ export default async function CoachDashboard() {
   const selfGuided = list.filter((c) => c.status === "self_guided");
   // Self-guided sign-ups waiting for Adam's OK after a health answer (0044; none before that SQL).
   const held = new Set((((await supabase.from("sg_holds").select("client_id")).data ?? []) as { client_id: string }[]).map((h) => h.client_id));
+  // Self-guided clients asking to join coaching (0052; none before that SQL).
+  const { count: wantCoaching } = await supabase.from("coaching_requests").select("id", { count: "exact", head: true }).eq("status", "open");
   const signups = [...pending, ...trials.filter((c) => held.has(c.id))];
   const needWorkouts = trials.filter((c) => !(c.programmes as { is_live: boolean }[] | null)?.some((p) => p.is_live));
   const first = (profile.full_name ?? "").split(" ")[0] || "Coach";
@@ -52,6 +54,11 @@ export default async function CoachDashboard() {
         <Link href="/coach/self-guided" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Self-guided</span>
           <h2 className="num" style={{ fontSize: 44 }}>{selfGuided.length}</h2>
+          {wantCoaching ? (
+            <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+              {wantCoaching} want{wantCoaching === 1 ? "s" : ""} coaching
+            </span>
+          ) : null}
         </Link>
         <Link href="/coach/checkins" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Check-ins to reply to</span>
