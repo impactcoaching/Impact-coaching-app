@@ -4,6 +4,7 @@ import { z } from "zod";
 export const HOME_CARDS = [
   { id: "goal", name: "Countdown", hint: "Weeks to your show or goal date", on: true },
   { id: "weigh", name: "Weigh-in", hint: "Always on", on: true, fixed: true },
+  { id: "streaks", name: "Your streaks", hint: "Weigh-ins and food logged this week", on: true, selfGuided: true },
   { id: "food", name: "Food today", hint: "What's left to eat today", on: true },
   { id: "workout", name: "Today's workout", hint: "Or rest day", on: true },
   { id: "tiles", name: "Check-in and steps", hint: "When your check-in is due, and your steps if Adam set a target", on: true },

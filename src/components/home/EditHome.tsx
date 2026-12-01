@@ -7,7 +7,7 @@ import { HOME_CARDS, cardOn, type HomeCardId, type HomeChoices } from "@/lib/hom
 import { Sheet } from "./Sheet";
 
 /** "Edit home": one switch per card. The weigh-in can't be switched off here. */
-export function EditHome({ choices: initial, variant, readOnly }: { choices: HomeChoices; variant: "pill" | "wide"; readOnly: boolean }) {
+export function EditHome({ choices: initial, variant, readOnly, selfGuided }: { choices: HomeChoices; variant: "pill" | "wide"; readOnly: boolean; selfGuided?: boolean }) {
   const [open, setOpen] = useState(false);
   const [choices, setChoices] = useState<HomeChoices>(initial);
   const [err, setErr] = useState("");
@@ -37,7 +37,7 @@ export function EditHome({ choices: initial, variant, readOnly }: { choices: Hom
             Switch on what you want to see. You can change it any time.
           </p>
           <div>
-            {HOME_CARDS.map((c) => {
+            {HOME_CARDS.filter((c) => selfGuided || !("selfGuided" in c)).map((c) => {
               const fixed = "fixed" in c && c.fixed;
               const on = cardOn(choices, c.id);
               return (

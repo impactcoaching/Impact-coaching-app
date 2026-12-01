@@ -23,7 +23,8 @@ import { hasConsent } from "@/lib/checkins-server";
 import { nextHoliday, recoveryPlan, stageBasics } from "@/lib/stage-server";
 import { recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
 import { addDays } from "@/lib/nutrition";
-import { nextCheckinOn } from "@/lib/self-guided";
+import { nextCheckinOn, streak } from "@/lib/self-guided";
+import { StreakCard } from "@/components/home/StreakCard";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -46,9 +47,19 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         supabase.from("sg_plans").select("started_at, break_until").eq("client_id", user.id).maybeSingle(),
         supabase.from("sg_reviews").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
         supabase.from("checkins").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      ]).then(([p, r, c]) => {
+        // Streaks: weigh-ins and food days, last 4 weeks.
+        supabase.from("weight_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
+        supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
+      ]).then(([p, r, c, w, f]) => {
         const n = nextCheckinOn(p.data?.started_at ?? null, r.data?.created_at ?? null, c.data?.created_at ?? null, today);
-        return { next: n.on, week1: n.week1, breakUntil: p.data?.break_until as string | null };
+        return {
+          next: n.on,
+          week1: n.week1,
+          breakUntil: p.data?.break_until as string | null,
+          started: !!p.data?.started_at,
+          weigh: streak((w.data ?? []).map((x) => x.log_date as string), today),
+          food: streak((f.data ?? []).map((x) => x.log_date as string), today),
+        };
       })
     : null;
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -100,7 +111,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
     <>
       <div className="home-hello">
         <span className="eyebrow">Home</span>
-        <EditHome choices={h.choices} variant="pill" readOnly={readOnly} />
+        <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} />
       </div>
       <h1>
         Hi {first}
@@ -167,6 +178,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
 
       {on("goal") && countdown ? <CountdownCard days={goalDays!} title={countdown.title} sub={countdown.sub} /> : null}
       {h.weighIns === "daily" ? <WeighInCard date={today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
+      {sg?.started && on("streaks") ? <StreakCard weigh={sg.weigh} food={sg.food} today={today} /> : null}
       {showPrep && prep ? <PrepCard done={prep.done} total={prep.total} next={prep.next} /> : null}
       {on("food") && holidayFood === "simple" ? (
         <HolidayFoodCard protein={h.food.eaten.protein_g} proteinTarget={h.food.target?.protein_g ?? null} steps={h.steps.today} stepsTarget={h.steps.target ?? null} />
@@ -210,7 +222,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
-      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} />
+      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} selfGuided={selfGuided} />
 
       {!pending ? (
         <div className="row" style={{ justifyContent: "center" }}>

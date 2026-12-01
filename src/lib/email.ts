@@ -1,0 +1,37 @@
+// Sending email through Resend (https://resend.com). Free up to 3,000 emails a month, 100 a day: plenty for 50 clients.
+// Needs RESEND_API_KEY in Vercel, and impactcoachingapp.com verified in Resend (a few DNS records). Without the key
+// nothing is sent and nothing breaks. Server only.
+
+export const emailReady = () => !!process.env.RESEND_API_KEY;
+
+export async function sendEmail(to: string, subject: string, text: string): Promise<{ ok: boolean; why?: string }> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return { ok: false, why: "RESEND_API_KEY not set" };
+  const from = process.env.EMAIL_FROM || "Adam at Impact Coaching <hello@impactcoachingapp.com>";
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject,
+      text,
+      html: html(text),
+      ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
+    }),
+  });
+  if (res.ok) return { ok: true };
+  return { ok: false, why: `Resend ${res.status}: ${(await res.text()).slice(0, 200)}` };
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Plain, on-brand HTML from the text version: paragraphs, and links made clickable. */
+function html(text: string) {
+  const paras = text
+    .split(/\n{2,}/)
+    .map((p) => esc(p).replace(/(https:\/\/\S+)/g, '<a href="$1" style="color:#ff2e88;font-weight:700">$1</a>').replace(/\n/g, "<br>"))
+    .map((p) => `<p style="margin:0 0 16px">${p}</p>`)
+    .join("");
+  return `<div style="background:#0b0b0d;padding:28px 16px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif"><div style="max-width:520px;margin:0 auto;background:#16161a;border-radius:16px;padding:24px;color:#f4f4f5;font-size:16px;line-height:1.5"><div style="font-weight:900;font-style:italic;letter-spacing:.04em;color:#ff2e88;margin-bottom:16px">IMPACT COACHING</div>${paras}</div></div>`;
+}
