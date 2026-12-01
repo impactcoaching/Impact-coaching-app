@@ -119,15 +119,14 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
           </span>
           <span style={{ color: "var(--pink-hi)", fontWeight: 700 }}>›</span>
         </Link>
-        <div className="card no-play">
-          <h2>Want me in your corner?</h2>
-          <p className="muted small" style={{ margin: 0 }}>
-            With Lifestyle or Prep coaching you get your own plan and a video reply from me every week. Everything you&apos;ve logged comes with you.
-          </p>
-          <Link href="/app/join-coaching" className="btn">
-            See coaching
-          </Link>
-        </div>
+        <Link href="/app/join-coaching" className="card row no-play" style={{ justifyContent: "space-between", textDecoration: "none", color: "var(--fg)" }}>
+          <span>
+            <b>Coaching with Adam</b>
+            <br />
+            <span className="muted small">Your own plan and a weekly video reply</span>
+          </span>
+          <span style={{ color: "var(--pink-hi)", fontWeight: 700 }}>›</span>
+        </Link>
         <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
           <Link href="/terms">Self-guided terms</Link> · <Link href="/privacy">Privacy policy</Link>
         </p>

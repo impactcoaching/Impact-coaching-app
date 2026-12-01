@@ -18,7 +18,7 @@ function encode(params: Record<string, unknown>, prefix = ""): string[] {
   return out;
 }
 
-export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST", path: string, params: Record<string, unknown> = {}): Promise<T> {
+export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST" | "DELETE", path: string, params: Record<string, unknown> = {}): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
   const body = encode(params).join("&");
