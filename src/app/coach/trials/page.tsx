@@ -95,7 +95,12 @@ export default async function TrialsPage() {
                 <div className="trialbar" aria-hidden="true">
                   <i style={{ width: `${Math.round((day / TRIAL_DAYS) * 100)}%` }} />
                 </div>
-                {auto.get(r.id)?.length ? <p className="muted small" style={{ margin: 0 }}>Given automatically: {auto.get(r.id)!.join(" · ")}</p> : null}
+                {auto.get(r.id)?.length ? (
+                  <p className="muted small" style={{ margin: 0 }}>
+                    Given automatically: {auto.get(r.id)!.join(" · ")} ·{" "}
+                    <Link href={`/coach/clients/${r.id}/repick`}>Re-pick</Link>
+                  </p>
+                ) : null}
                 {(() => {
                   const a = why.get(r.id);
                   const parts = [

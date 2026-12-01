@@ -12,6 +12,9 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { nextHoliday, stageBasics } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN } from "@/lib/stage";
 import { copyWorkout, startEmptyWorkout } from "@/app/actions/own-plans";
+import { ClientTrainDays } from "@/components/TrainDays";
+import { loadDaySessions, usualDays } from "@/lib/training-days-server";
+import { canSwapUpperLower } from "@/lib/training-days";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
@@ -38,7 +41,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const { data: prog } = await supabase.from("programmes").select("id, name, notes").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: prog } = await supabase.from("programmes").select("id, name, notes, template_name").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const { data: workouts } = prog
     ? await supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position")
     : { data: null };
@@ -89,6 +92,18 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   list.forEach((w) => workoutDays(w).slice(0, doneThisWeek.get(w.id) ?? 0).forEach((d) => ticked.add(`${w.id}:${d}`)));
   const weekPlan = WEEKDAYS.map((_, i) => list.filter((w) => workoutDays(w).includes(i + 1)));
   const todays = weekPlan[todayN - 1];
+
+  // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
+  const { data: daysRow, error: daysErr } = prog ? await supabase.from("client_intake").select("train_days").eq("client_id", user.id).maybeSingle() : { data: null, error: null };
+  const daySessions = prog && !daysErr && list.length > 1 ? await loadDaySessions(supabase, prog.id) : [];
+  const trainDays = daySessions.length ? (
+    <ClientTrainDays
+      initial={(daysRow?.train_days as number[] | null) ?? null}
+      sessions={daySessions}
+      canSwap={(profile.status === "trial" || profile.status === "self_guided") && canSwapUpperLower(prog?.template_name as string | null, daySessions)}
+      suggested={await usualDays(supabase, user.id, profile.time_zone)}
+    />
+  ) : null;
 
   const myWorkouts = (
       <section className="card stack" style={{ gap: 10 }}>
@@ -224,7 +239,10 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
                   );
                 })}
               </div>
+              {trainDays}
             </div>
+          ) : trainDays ? (
+            <div className="card">{trainDays}</div>
           ) : null}
           <div className="title-row" style={{ alignItems: "center", marginTop: hasDays ? 8 : 0, justifyContent: hasDays ? "space-between" : "flex-end" }}>
             {hasDays ? <h2 style={{ margin: 0 }}>All sessions</h2> : null}

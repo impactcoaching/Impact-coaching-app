@@ -1017,3 +1017,18 @@ a.ov-row:hover .n b { color: var(--pink-hi); }
 .cv-list b { font-size: 14px; display: block; }
 .cv-list .d { font-size: 11.5px; color: var(--muted); display: block; }
 .cv-showing { font-size: 12.5px; font-weight: 700; color: var(--pink-hi); }
+
+/* ---------- training days (0056): weekday picker and the week's sessions ---------- */
+.wdp { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.wdp button { min-height: 44px; padding: 0; border-radius: 11px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--fg); font-weight: 700; font-size: 13px; }
+.wdp button[aria-pressed="true"] { background: var(--pink); border-color: transparent; color: #fff; }
+.wdp button:disabled { opacity: 0.6; }
+.wk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.wk li { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 11px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); font-size: 13.5px; font-weight: 600; min-width: 0; }
+.wk li .d { flex: none; width: 34px; font-weight: 800; font-size: 12.5px; color: var(--pink-hi); text-transform: uppercase; letter-spacing: 0.06em; }
+.wk li .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk li .m { margin-left: auto; flex: none; max-width: 48%; text-align: right; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.wk li.rest { opacity: 0.55; font-weight: 500; }
+.wk li.bad { border-color: rgba(255, 200, 97, 0.55); }
+.fine { font-size: 11.5px; color: var(--muted); margin: 0; }
+.ask-card { border-color: rgba(255, 46, 136, 0.5); }

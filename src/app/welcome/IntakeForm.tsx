@@ -4,6 +4,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { saveIntake } from "@/app/actions/intake";
 import { BodyPicker } from "./BodyPicker";
+import { DayPicker } from "@/components/TrainDays";
+import { backToBack, pairText } from "@/lib/training-days";
 import {
   ALLERGIES,
   CLASS_FOCUS,
@@ -41,6 +43,9 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
   const [screen, setScreen] = useState<Record<string, string>>({});
   const [tz, setTz] = useState("");
   const [sex, setSex] = useState("");
+  // The days they usually train (0056). The number of days a week comes from these.
+  const [trainDays, setTrainDays] = useState<number[]>([]);
+  const [daysErr, setDaysErr] = useState(false);
   const [division, setDivision] = useState("");
   const [areas, setAreas] = useState<string[]>([]);
   const [allergies, setAllergies] = useState<string[]>([]);
@@ -68,6 +73,10 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
         f.reportValidity();
         return;
       }
+    }
+    if (section?.querySelector(".wdp") && !trainDays.length) {
+      setDaysErr(true);
+      return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
@@ -267,14 +276,6 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
               <input className="ctl num" name="start_weight_kg" required={sized} inputMode="decimal" type="number" min={30} max={300} step="0.1" />
             </label>
             <label className="field">
-              Days a week you can train
-              <select className="ctl" name="days_per_week" required defaultValue="4">
-                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
               Time per session
               <select className="ctl" name="session_minutes" required defaultValue="60">
                 {[30, 45, 60, 75, 90, 120].map((n) => (
@@ -284,6 +285,36 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
                 ))}
               </select>
             </label>
+          </div>
+          <div className="stack" style={{ gap: 6 }}>
+            <span style={{ fontWeight: 600, fontSize: 14 }}>Which days do you usually train?</span>
+            <DayPicker
+              value={trainDays}
+              name="train_days"
+              onChange={(d) => {
+                setTrainDays(d);
+                setDaysErr(false);
+              }}
+            />
+            <input type="hidden" name="days_per_week" value={trainDays.length || ""} />
+            {daysErr ? (
+              <p className="alert error small" role="alert" style={{ margin: 0 }}>
+                Tick the days you usually train.
+              </p>
+            ) : trainDays.length ? (
+              <p className="fine">
+                {trainDays.length} day{trainDays.length > 1 ? "s" : ""} a week.
+                {(() => {
+                  const b = backToBack(trainDays);
+                  if (!b.length) return null;
+                  return b.length === 1
+                    ? ` ${pairText(b[0][0], b[0][1])} are back to back, so they'll never train the same muscles.`
+                    : " Where days are back to back, they won't train the same muscles if we can help it.";
+                })()}
+              </p>
+            ) : (
+              <p className="fine">Pick the days you can most often get to train. You can change them later.</p>
+            )}
           </div>
           <label className="field">
             How long have you been training?

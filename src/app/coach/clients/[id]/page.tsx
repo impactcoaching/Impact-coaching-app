@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { dayList } from "@/lib/training-days";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
@@ -73,6 +74,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
         <div className="ov-acts">
           {c.status !== "signing_up" ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=full`} label="Download full plan" title="Full plan" /> : null}
+          {intake ? (
+            <Link href={`/coach/clients/${c.id}/repick`} className="btn small">
+              Re-pick plan
+            </Link>
+          ) : null}
           {c.status !== "signing_up" ? (
             <form action={viewAsClient}>
               <input type="hidden" name="id" value={c.id} />
@@ -166,7 +172,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <dl className="facts">
                 <dt>Availability</dt>
                 <dd>
-                  {intake.days_per_week ?? "–"} days a week, {intake.session_minutes ?? "–"} minutes
+                  {intake.days_per_week ?? "–"} days a week{Array.isArray(intake.train_days) && intake.train_days.length ? ` (${dayList(intake.train_days as number[])})` : ""}, {intake.session_minutes ?? "–"} minutes
                 </dd>
                 <dt>Experience</dt>
                 <dd>{label(EXPERIENCE, intake.experience)}</dd>

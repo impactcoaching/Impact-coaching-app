@@ -7,6 +7,9 @@ import type { Exercise, PlanExercise } from "@/lib/training";
 import { Builder } from "./Builder";
 import { ProgrammeEdit } from "./ProgrammeEdit";
 import { WorkoutDays } from "./WorkoutDays";
+import { CoachTrainDays } from "./CoachTrainDays";
+import { loadDaySessions, usualDays } from "@/lib/training-days-server";
+import { canSwapUpperLower } from "@/lib/training-days";
 import { partsText, workoutDays, type IntensifierPart } from "@/lib/training";
 import { WEEKDAYS } from "@/lib/cardio";
 import { AiDraft } from "@/components/AiDraft";
@@ -116,6 +119,26 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     data?.forEach((r) => r.video_keep && kept.add(r.video_path as string));
   }
 
+  // Training days (0056): the client's usual days and how the live programme sits on them. Hidden before the SQL is run.
+  const [{ data: daysRow, error: daysErr }, { data: liveProg }, { data: who }] = await Promise.all([
+    supabase.from("client_intake").select("train_days").eq("client_id", id).maybeSingle(),
+    supabase.from("programmes").select("id, template_name").eq("client_id", id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("profiles").select("time_zone").eq("id", id).maybeSingle(),
+  ]);
+  const daySessions = !self && !daysErr && daysRow && liveProg ? await loadDaySessions(supabase, liveProg.id as string) : [];
+  const trainDays =
+    daySessions.length > 1 ? (
+      <CoachTrainDays
+        key={(daysRow?.train_days as number[] | null)?.join() ?? "none"}
+        clientId={c.id}
+        first={first}
+        saved={(daysRow?.train_days as number[] | null) ?? null}
+        sessions={daySessions}
+        suggested={await usualDays(supabase, id, (who?.time_zone as string | null) ?? null)}
+        canSwap={canSwapUpperLower(liveProg?.template_name as string | null, daySessions)}
+      />
+    ) : null;
+
   return (
     <>
       <Link href="/coach/clients" className="small">
@@ -128,6 +151,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       <CopiedNote name={sp.copied} missing={sp.missing} cardio={sp.cardio} what="programme" />
 
       <AiDraft kind="training" clientId={c.id} first={first} aiOn={aiEnabled()} />
+      {trainDays}
       <TemplateTools kind="training" clientId={c.id} planId={prog?.id ?? null} first={first} templates={templates} open={!prog && !!templates?.length} />
 
       {!prog ? (
