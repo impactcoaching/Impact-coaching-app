@@ -8,6 +8,7 @@ import { finishWorkout } from "@/app/actions/training";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_VIDEO_SECONDS, VideoTooLong, shrinkVideo } from "@/lib/shrink-video";
 import { DemoPlayer } from "@/components/DemoPlayer";
+import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type DraftPart, type DraftRow } from "@/lib/workout-draft";
 import { effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 
 export type TrackerExercise = PlanExercise & {
@@ -21,8 +22,8 @@ export type TrackerExercise = PlanExercise & {
   swappedFrom?: string | null; // holiday mode: the exercise this replaces
 };
 
-type Part = { weight: string; reps: string };
-type Row = { weight: string; reps: string; done: boolean; int: boolean; parts: Part[]; video: string | null; uploading?: string | null };
+type Part = DraftPart;
+type Row = DraftRow;
 /** Videos a client can send in one workout, to keep uploads and storage sensible. */
 const MAX_VIDEOS = 6;
 const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
@@ -52,18 +53,25 @@ export function Tracker({
   /** Shown above Finish: a self-guided client's "Add an exercise". */
   extra?: ReactNode;
 }) {
-  const [rows, setRows] = useState<Record<string, Row>>({});
+  // Everything typed is kept on the phone (see workout-draft.ts), so leaving the page or closing the app doesn't lose it.
+  const draft = useDraft(userId, workoutId);
+  const rows = draft?.rows ?? {};
+  const note = draft?.note ?? "";
+  const rest = draft?.rest ?? null;
   const [panel, setPanel] = useState<{ ex: TrackerExercise; set: number } | null>(null);
   const [demoFor, setDemoFor] = useState<TrackerExercise | null>(null);
-  const [rest, setRest] = useState<{ end: number; total: number } | null>(null);
   const [now, setNow] = useState(Date.now());
-  const [note, setNote] = useState("");
+  const [clearing, setClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, start] = useTransition();
-  const startedAt = useRef(new Date().toISOString());
+  const openedAt = useRef(new Date().toISOString());
   const fileFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const labels = setLabels(exercises);
+  const total = useMemo(() => exercises.reduce((a, e) => a + e.warmup_sets + e.work_sets, 0), [exercises]);
+  const change = (fn: Parameters<typeof updateDraft>[2]) => updateDraft(userId, { workoutId, name, startedAt: openedAt.current, total }, fn);
+  const setRest = (r: { end: number; total: number } | null) => change((d) => ({ ...d, rest: r }));
+  const setNote = (v: string) => change((d) => ({ ...d, note: v }));
 
   useEffect(() => {
     if (!rest) return;
@@ -73,17 +81,18 @@ export function Tracker({
   const restLeft = rest ? Math.max(0, Math.ceil((rest.end - now) / 1000)) : 0;
   useEffect(() => {
     if (rest && restLeft === 0) {
-      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      // Only buzz if it ran out just now, not if it ran out while they were on another page.
+      if (navigator.vibrate && Date.now() - rest.end < 3000) navigator.vibrate([200, 100, 200]);
       setRest(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rest, restLeft]);
 
   const blank: Row = { weight: "", reps: "", done: false, int: false, parts: [], video: null };
   const row = (k: string): Row => rows[k] ?? blank;
-  // Works from the latest rows, so a video finishing in the background doesn't undo numbers typed meanwhile.
-  const set = (k: string, patch: Partial<Row>) => setRows((cur) => ({ ...cur, [k]: { ...(cur[k] ?? blank), ...patch } }));
+  // Works from the latest rows, so a video finishing in the background (even after they've left the page) doesn't undo numbers typed meanwhile.
+  const set = (k: string, patch: Partial<Row>) => change((d) => ({ ...d, rows: { ...d.rows, [k]: { ...(d.rows[k] ?? blank), ...patch } } }));
 
-  const total = useMemo(() => exercises.reduce((a, e) => a + e.warmup_sets + e.work_sets, 0), [exercises]);
   const done = Object.values(rows).filter((r) => r.done).length;
 
   function tick(e: TrackerExercise, i: number, kind: "warmup" | "work", n: number) {
@@ -116,6 +125,7 @@ export function Tracker({
   async function upload(file: File) {
     const k = fileFor.current;
     if (!k) return;
+    const before = row(k).video;
     set(k, { uploading: "Getting it ready…" });
     let small: File;
     try {
@@ -139,7 +149,6 @@ export function Tracker({
       setError("The video didn't upload. Check your signal and try again.");
       return;
     }
-    const before = row(k).video;
     set(k, { uploading: null, video: path });
     // A replaced clip isn't needed any more.
     if (before) void createClient().storage.from("set-videos").remove([before]);
@@ -174,9 +183,25 @@ export function Tracker({
       setError("Tick off at least one set before you finish.");
       return;
     }
+    const kept = draft;
     start(async () => {
-      const res = await finishWorkout({ workoutId, startedAt: startedAt.current, note: note.trim() || null, sets });
-      if (res?.error) setError(res.error);
+      // Cleared first because a saved workout moves straight on to the next page. Put back if it didn't save.
+      clearDraft(userId, workoutId);
+      try {
+        const res = await finishWorkout({ workoutId, startedAt: kept?.startedAt ?? openedAt.current, note: note.trim() || null, sets });
+        if (res?.error) {
+          if (kept) putDraft(userId, kept);
+          setError(res.error);
+        }
+      } catch (e) {
+        if (kept) putDraft(userId, kept);
+        // Next.js moves on to the next page by throwing; anything else is a real failure.
+        if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_REDIRECT")) {
+          clearDraft(userId, workoutId);
+          throw e;
+        }
+        setError("Couldn't save your workout. Check your signal and try again. Everything you've logged is still here.");
+      }
     });
   }
 
@@ -190,9 +215,25 @@ export function Tracker({
 
   return (
     <>
-      <Link href="/app/train" className="small">
-        ← All sessions
-      </Link>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <Link href="/app/train" className="small">
+          ← All sessions
+        </Link>
+        {draft && hasProgress(draft) ? (
+          clearing ? (
+            <span className="row small" style={{ gap: 10 }}>
+              <span className="muted">Clear everything logged?</span>
+              <button className="linkbtn" onClick={() => { clearDraft(userId, workoutId); setClearing(false); }}>Yes, clear</button>
+              <button className="linkbtn" onClick={() => setClearing(false)}>Keep</button>
+            </span>
+          ) : (
+            <button className="linkbtn small muted" onClick={() => setClearing(true)}>Start again</button>
+          )
+        ) : null}
+      </div>
+      {draft && hasProgress(draft) && done < total ? (
+        <p className="muted small" style={{ margin: 0 }}>Your sets save as you go, so you can pop to another page and come back.</p>
+      ) : null}
       <div className="stack" style={{ gap: 8 }}>
         <h1>{name}</h1>
         <span className="muted small num">

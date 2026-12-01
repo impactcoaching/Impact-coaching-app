@@ -220,6 +220,18 @@ dl.facts dd { margin: 0; }
 .mini.done { background: var(--pink); color: #fff; border-color: transparent; }
 .restbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 30; width: min(488px, calc(100% - 32px));
   display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 16px; background: rgba(20,16,20,.92); border: 1px solid rgba(255,46,136,.5); backdrop-filter: blur(12px); }
+/* "Workout in progress" bar: above the tab bar on every page but the workout itself */
+.wipbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 19; width: min(488px, calc(100% - 32px));
+  display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 16px; background: rgba(20,16,20,.94); border: 1px solid rgba(255,46,136,.5);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 30px -12px var(--pink-glow); color: var(--fg); text-decoration: none; }
+.wipbar-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 10px var(--pink-glow); animation: wipPulse 1.6s ease-in-out infinite; }
+.wipbar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wipbar-text b { font-family: var(--display); font-style: italic; font-weight: 800; font-size: 18px; text-transform: uppercase; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wipbar-go { flex: 0 0 auto; font-weight: 700; font-size: 14px; color: var(--pink-hi); }
+@keyframes wipPulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .wipbar-dot { animation: none; } }
+.capp:has(~ .wipbar) { padding-bottom: 190px; }
+.capp:has(~ .wipbar) .chat-input { bottom: calc(150px + env(safe-area-inset-bottom)); }
 .restbar b { font-family: var(--display); font-style: italic; font-size: 28px; }
 
 /* ---------- nutrition ---------- */
