@@ -8,7 +8,7 @@ function Row({ label, s, today, need }: { label: string; s: Streak; today: strin
   return (
     <div className="streak-row">
       <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-        <span style={{ fontWeight: 700 }}>{label}</span>
+        <h3 style={{ margin: 0 }}>{label}</h3>
         <span className="small muted">
           {s.week} of 7 this week{s.inRow >= 2 ? ` · ${s.inRow} days in a row` : ""}
         </span>
