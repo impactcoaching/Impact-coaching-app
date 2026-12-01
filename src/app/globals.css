@@ -868,3 +868,79 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .clspick li > button:hover { border-color: var(--pink); }
 .clspick li > button span { font-size: 11.5px; color: var(--muted); }
 .clspick li > button.more { justify-content: center; color: var(--muted); font-size: 13px; }
+/* Coach client overview (Adam, 2 Dec NZ): like the client's Home, at a glance first, details folded away.
+   Same tighter sizing as the client app (PR 85). */
+.ov h1 { font-size: 34px; line-height: 0.94; }
+.ov h2 { font-size: 19px; }
+.ov .eyebrow { font-size: 10.5px; }
+.ov .small { font-size: 12.5px; }
+.ov .card { padding: 14px; gap: 10px; border-radius: 16px; }
+.ov .btn { font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 11px; }
+.ov .btn.small { padding: 7px 12px; font-size: 13px; }
+.ov-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.ov-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ov-acts form { display: contents; }
+.ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.ov-grid > .wide { grid-column: 1 / -1; }
+@media (max-width: 760px) { .ov-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Four numbers across the top */
+.ov-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ov-tile { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-hi), var(--surface)); color: inherit; text-decoration: none; min-width: 0; }
+.ov-tile b { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 26px; line-height: 1; text-transform: uppercase; }
+.ov-tile b small { font-size: 14px; font-style: normal; font-weight: 700; margin-left: 3px; color: var(--muted); }
+.ov-tile.hot { border-color: rgba(255, 46, 136, 0.5); box-shadow: 0 8px 24px -14px var(--pink-glow); }
+.ov-tile .down { color: #7fe0a8; }
+.ov-tile .up { color: var(--warn); }
+
+/* Fold: a card that opens and closes */
+.ov details.fold, details.fold { padding: 0; gap: 0; }
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 13px 14px; min-height: 48px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary h2 { flex: none; }
+details.fold > summary .sum { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.fold > summary::after { content: ""; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--pink-hi); border-bottom: 2px solid var(--pink-hi);
+  transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.15s; }
+details.fold[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+details.fold > .fold-body { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+details.fold.warn { border-color: rgba(255, 200, 97, 0.45); background: rgba(255, 200, 97, 0.07); }
+details.fold.warn > summary h2 { color: var(--warn); }
+details.fold.danger > summary h2 { color: #ff8a8a; }
+.ov-sec { margin: 6px 0 -4px; }
+
+/* Rows: this week's sessions, cardio, habits */
+.ov-rows { display: flex; flex-direction: column; }
+.ov-row { display: grid; grid-template-columns: 38px 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px 0;
+  border-top: 1px solid var(--line); color: inherit; text-decoration: none; font-size: 14px; }
+.ov-row.nd { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.ov-row:first-child { border-top: 0; padding-top: 2px; }
+.ov-row .d { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.ov-row .d.today { color: var(--pink-hi); }
+.ov-row .n { min-width: 0; }
+.ov-row .n > span:not(.ov-new) { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-row .go { color: var(--pink-hi); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+a.ov-row:hover .n b { color: var(--pink-hi); }
+.ov-box { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, 0.22); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.ov-box.on { background: var(--pink); border-color: var(--pink); color: #fff; box-shadow: 0 0 8px var(--pink-glow); }
+.ov-box.miss { border-style: dashed; border-color: rgba(255, 200, 97, 0.6); }
+.ov-new { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; background: var(--pink); border-radius: 999px; padding: 2px 7px; margin-left: 6px; vertical-align: 2px; }
+
+/* Food this week, one column a day */
+.ov-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.ov-days div { display: flex; flex-direction: column; gap: 3px; align-items: center; font-size: 11px; color: var(--muted); }
+.ov-days div.today { color: var(--fg); font-weight: 700; }
+.ov-days i { display: block; width: 100%; max-width: 26px; height: 34px; border-radius: 6px; background: rgba(255, 255, 255, 0.07); position: relative; overflow: hidden; }
+.ov-days i em { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #ff5ca3, #ff2e88); }
+.ov-days i em.over { background: var(--warn); }
+.ov-days span { font-variant-numeric: tabular-nums; font-size: 10.5px; }
+.ov-meals { display: flex; flex-wrap: wrap; gap: 6px; }
+.ov-meals span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px 3px 4px; }
+.ov-meals span .ov-box { width: 16px; height: 16px; font-size: 10px; border-radius: 5px; }
+.ov-streaks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ov-streaks div { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.ov-streaks b { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 22px; line-height: 1; }
+/* The workout opened from the Overview */
+.bx-hl { border-color: rgba(255, 46, 136, 0.6); box-shadow: 0 0 0 1px rgba(255, 46, 136, 0.25); }
+.bx { scroll-margin-top: 16px; }

@@ -15,7 +15,7 @@ import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
 import { templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
 
-export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string }> }) {
+export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string; log?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
@@ -26,8 +26,9 @@ export default async function TrainingPage({ params, searchParams }: { params: P
 
   // Drops and mini-sets come with 0024_intensifier_logs.sql; read without them until it's run.
   // "added" (sets and exercises the client added on the day) comes with 0050_client_extras.sql.
-  const recentLogs = (cols: "all" | "parts" | "basic") =>
-    supabase
+  // ?log= (from the Overview) makes sure that workout is shown, even if it's older than the last 5.
+  const recentLogs = (cols: "all" | "parts" | "basic", only?: string) => {
+    const q = supabase
       .from("workout_logs")
       .select(
         cols === "all"
@@ -36,17 +37,25 @@ export default async function TrainingPage({ params, searchParams }: { params: P
             ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path, intensifier_parts)"
             : "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path)",
       )
-      .eq("client_id", id)
-      .order("started_at", { ascending: false })
-      .limit(5);
-  const [{ data: progs }, { data: gym }, { data: library }, { data: logs }, templates, { count: earlierLive }] = await Promise.all([
+      .eq("client_id", id);
+    return only ? q.eq("id", only) : q.order("started_at", { ascending: false }).limit(5);
+  };
+  const withFallback = (only?: string) =>
+    recentLogs("all", only).then(async (r) => (r.error ? ((await recentLogs("parts", only)).error ? recentLogs("basic", only) : recentLogs("parts", only)) : r));
+  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, { count: earlierLive }] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     supabase.from("exercises").select("id, name, muscle, equipment, demo_url, cues").order("muscle").order("name"),
-    recentLogs("all").then(async (r) => (r.error ? ((await recentLogs("parts")).error ? recentLogs("basic") : recentLogs("parts")) : r)),
+    withFallback(),
     templateChoices(supabase, "training"),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
+
+  const logs = recent ?? [];
+  if (sp.log && /^[0-9a-f-]{36}$/i.test(sp.log) && !logs.some((l) => l.id === sp.log)) {
+    const { data: one } = await withFallback(sp.log);
+    if (one?.length) logs.unshift(...one);
+  }
 
   // A self-guided client's own "My workouts" (0040_own_plans.sql) isn't Adam's programme, so skip it here.
   const prog = (progs ?? []).find((p) => !p.client_made) ?? null;
@@ -190,7 +199,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               .forEach((s) => byEx.set(s.exercise_name, [...(byEx.get(s.exercise_name) ?? []), s]));
             const mins = l.finished_at ? Math.round((+new Date(l.finished_at) - +new Date(l.started_at)) / 60000) : null;
             return (
-              <div key={l.id} className="bx">
+              <div key={l.id} id={`log-${l.id}`} className={`bx${l.id === sp.log ? " bx-hl" : ""}`}>
                 <div className="bx-head">
                   <div>
                     <b>{l.workout_name}</b>
