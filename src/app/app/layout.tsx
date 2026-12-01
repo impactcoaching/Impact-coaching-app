@@ -11,6 +11,7 @@ import Link from "next/link";
 import { trialOver } from "@/lib/trial";
 import { subscriptionOk } from "@/lib/self-guided";
 import { SubBanner } from "@/components/SubBanner";
+import { WorkoutInProgress } from "@/components/WorkoutInProgress";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const { supabase, profile, mode } = await requireClientView();
@@ -74,6 +75,7 @@ export default async function ClientLayout({ children }: { children: React.React
           children
         )}
       </div>
+      {mode !== "view" ? <WorkoutInProgress userId={profile.id} /> : null}
       <div className="tabbar">
         <nav aria-label="Main">
           <NavLink href="/app" exact>{Icon.home}Home</NavLink>
