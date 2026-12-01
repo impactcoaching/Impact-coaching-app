@@ -1,4 +1,5 @@
 import { loadHome } from "@/lib/home-server";
+import { TrainDaysAskCard } from "@/components/TrainDaysAskCard";
 import { WeighInCard } from "@/components/home/WeighInCard";
 import { WaterCard } from "@/components/home/WaterCard";
 import { HabitsToday } from "@/components/home/HabitsToday";
@@ -70,6 +71,8 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
           <i style={{ width: `${Math.round((day / TRIAL_DAYS) * 100)}%` }} />
         </div>
       </div>
+
+      <TrainDaysAskCard supabase={supabase} clientId={profile.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} />
 
       <div className="card">
         <span className="eyebrow">{next ? "Next workout" : "Your workouts"}</span>

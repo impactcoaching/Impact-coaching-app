@@ -121,8 +121,14 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   };
   // Competitors say whether they're in prep or growing (0042). The show date stays optional either way.
   const compPhase = d.competes === "yes" ? (d.comp_phase ?? (d.goal === "muscle" ? "offseason" : "prep")) : null;
+  // The days they usually train (0056). Sessions are put on these days so the same muscles aren't trained two days running.
+  const trainDays = [...new Set(form.getAll("train_days").map(Number))].filter((n) => Number.isInteger(n) && n >= 1 && n <= 7).sort((a, b) => a - b);
+  if (!trainDays.length) return { error: "Tick the days you usually train" };
+  intake.days_per_week = trainDays.length;
   const health = { injury_areas: injuryAreas, fit_to_train_at: otherYes && d.fit_to_train === "on" ? new Date().toISOString() : null };
-  let { error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase, ...health });
+  let { error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase, ...health, train_days: trainDays });
+  // Before 0056 there's no train_days column: save without it.
+  if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") ({ error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase, ...health }));
   // Before 0044 there's no injury_areas or fit_to_train_at column: save without them.
   if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") ({ error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase }));
   // Before 0042 there's no comp_phase column: save without it.
@@ -173,6 +179,8 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     const { data: started, error: sgError } = await supabase.rpc("start_self_guided");
     // Adam: no more than 15 working sets a workout (needs 0043_self_guided_sets.sql; harmless before it).
     await supabase.rpc("trim_my_programme");
+    // Sessions on the days they picked, never the same muscles two days running (0056; harmless before it).
+    await supabase.rpc("fit_my_week");
     if (sgError) {
       console.error("start_self_guided", sgError);
       return { error: "Something went wrong setting up your plan. Please try again." };
@@ -189,6 +197,7 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     // answers mean Adam should set things himself. When all trial places are taken, they join the review list instead.
     const { data: started, error: trialError } = await supabase.rpc("start_trial");
     await supabase.rpc("trim_my_programme");
+    await supabase.rpc("fit_my_week");
     if (trialError) {
       console.error("start_trial", trialError);
       return { error: "Something went wrong starting your trial. Please try again." };

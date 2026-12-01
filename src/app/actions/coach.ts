@@ -78,6 +78,8 @@ export async function givePlansNow(_prev: GivePlansResult, form: FormData): Prom
   const { data, error } = await supabase.rpc("coach_assign_trial", { client: id.data });
   // Adam: no more than 15 working sets a workout, even after the extra sets for chosen body areas (0043).
   await supabase.rpc("coach_trim_programme", { client: id.data });
+  // On the days they usually train, if they've said (0056; harmless before it).
+  await supabase.rpc("coach_fit_week", { client: id.data });
   if (error) {
     console.error("givePlansNow", error);
     if (error.code === "PGRST202" || error.code === "42883") return { error: "This needs a quick database update first: run 0026_trial_assign_reasons.sql in Supabase." };

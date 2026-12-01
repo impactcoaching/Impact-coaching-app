@@ -1,4 +1,5 @@
 import { ReplayTour } from "@/components/Tour";
+import { TrainDaysAskCard } from "@/components/TrainDaysAskCard";
 import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { daysUntil, shortDate } from "@/lib/peak";
@@ -202,6 +203,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           waiting={!h.food.hasPlan}
         />
       ) : null}
+      {!pending ? <TrainDaysAskCard supabase={supabase} clientId={user.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} /> : null}
       {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
       {on("tiles") ? (
         h.steps.target ? (
