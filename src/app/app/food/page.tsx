@@ -1,5 +1,6 @@
 import { clientNote } from "@/lib/notes";
 import Link from "next/link";
+import { ownDaysOn } from "@/lib/own-days";
 import { requireClientView } from "@/lib/auth";
 import { currentPeakWeek } from "@/lib/peak-server";
 import { aiEnabled } from "@/lib/ai";
@@ -60,7 +61,9 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     : { data: null };
 
   const planFoods = new Map<string, Food>();
-  const dayTypes: DayType[] = ((dayRows ?? []) as unknown as DayRow[]).map(({ plan_meals, ...d }) => ({
+  // Own days (0040/0053). If Adam has switched them off, theirs drop out of the diary's day picker too.
+  const ownOn = await ownDaysOn(supabase, profile);
+  const dayTypes: DayType[] = ((dayRows ?? []) as unknown as DayRow[]).filter((d) => ownOn || !(d as { client_made?: boolean }).client_made).map(({ plan_meals, ...d }) => ({
     ...d,
     meals: [...plan_meals]
       .sort((a, b) => a.position - b.position)
@@ -98,7 +101,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           <b>Peak week: {peakLabel(peakDay.day_offset).toLowerCase()}.</b> Follow Adam&apos;s peak week plan for today&apos;s carbs, water and sodium. See the plan →
         </Link>
       ) : null}
-      {profile.status === "self_guided" && plan ? (
+      {ownOn && plan ? (
         <Link href="/app/food/days" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
             <span className="eyebrow">My own days</span>

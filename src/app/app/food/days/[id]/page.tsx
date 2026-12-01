@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
 import { dayTypeLabel, showsKj, type Food } from "@/lib/nutrition";
 import { deleteOwnDay } from "@/app/actions/own-plans";
+import { ownDaysOn } from "@/lib/own-days";
 import { OwnDayBuilder, type BuilderMeal, type BaseDay } from "./OwnDayBuilder";
 
 type Row = {
@@ -20,12 +21,12 @@ type Row = {
 
 const DEFAULT_MEALS = ["Breakfast", "Lunch", "Dinner", "Before bed"];
 
-/** Build or edit one of a self-guided client's own days. */
+/** Build or edit one of a client's own days. */
 export default async function OwnDayPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, user, profile } = await requireClientView();
-  if (profile.status !== "self_guided") redirect("/app/food");
+  if (!(await ownDaysOn(supabase, profile))) redirect("/app/food");
   const isNew = id === "new";
   const { data: plan } = await supabase.from("nutrition_plans").select("id").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!plan) redirect("/app/food/days");
