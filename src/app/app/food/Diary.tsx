@@ -236,7 +236,7 @@ export function Diary({
       ))}
 
       {!style && trial ? (
-        <Link href="/app/join-coaching" className="card locked">
+        <Link href="/app/join-coaching" className="card locked no-play">
           <span className="eyebrow">Comes with coaching</span>
           <b>Calorie and macro targets</b>
           <span className="muted small">

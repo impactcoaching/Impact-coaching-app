@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlayNote } from "@/components/PlayNote";
 import { redirect } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
 import { openBilling, setReminderEmails, startCheckout } from "@/app/actions/self-guided";
@@ -58,14 +59,14 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
         </Link>
         <span className="eyebrow">Your subscription</span>
         <h1>
-          Self-guided<span>£{SELF_GUIDED.monthly} a month</span>
+          Self-guided<span className="no-play">£{SELF_GUIDED.monthly} a month</span>
         </h1>
         <div className="card">
           <div className="row" style={{ justifyContent: "space-between" }}>
             <b>Status</b>
             <span className="chip pink">{SUB_LABEL[sub.status] ?? sub.status}</span>
           </div>
-          {sub.status === "trialing" && sub.trial_end ? <p className="small" style={{ margin: 0 }}>Your free days end on {longDate(sub.trial_end)}. The first £{SELF_GUIDED.monthly} is taken then.</p> : null}
+          {sub.status === "trialing" && sub.trial_end ? <p className="small no-play" style={{ margin: 0 }}>Your free days end on {longDate(sub.trial_end)}. The first £{SELF_GUIDED.monthly} is taken then.</p> : null}
           {sub.status === "active" && sub.current_period_end ? (
             <p className="small" style={{ margin: 0 }}>
               {sub.cancel_at_period_end ? `Cancelled. You keep everything until ${longDate(sub.current_period_end)}.` : `Next payment of £${SELF_GUIDED.monthly} on ${longDate(sub.current_period_end)}.`}
@@ -77,11 +78,14 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
             </p>
           ) : null}
           {!readOnly ? (
-            <form action={openBilling}>
+            <form action={openBilling} className="no-play">
               <button className="btn block">Change card, see receipts or cancel</button>
             </form>
           ) : null}
-          <span className="muted small">Opens Stripe&apos;s secure billing page. Card details are never stored in this app.</span>
+          <span className="muted small no-play">Opens Stripe&apos;s secure billing page. Card details are never stored in this app.</span>
+          <PlayNote card={false}>
+            To change your card, see receipts or cancel, sign in at <b>impactcoachingapp.com</b> in your browser and tap Account.
+          </PlayNote>
         </div>
         {reminders != null ? (
           <div className="card">
@@ -107,7 +111,15 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
           </span>
           <span style={{ color: "var(--pink-hi)", fontWeight: 700 }}>›</span>
         </Link>
-        <div className="card">
+        <Link href="/app/delete-account" className="card row" style={{ justifyContent: "space-between", textDecoration: "none", color: "var(--fg)" }}>
+          <span>
+            <b>Delete my account</b>
+            <br />
+            <span className="muted small">Remove your account and everything in it</span>
+          </span>
+          <span style={{ color: "var(--pink-hi)", fontWeight: 700 }}>›</span>
+        </Link>
+        <div className="card no-play">
           <h2>Want me in your corner?</h2>
           <p className="muted small" style={{ margin: 0 }}>
             With Lifestyle or Prep coaching you get your own plan and a video reply from me every week. Everything you&apos;ve logged comes with you.
@@ -205,8 +217,12 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
           {ERRORS[sp.error]}
         </p>
       ) : null}
+      <PlayNote>
+        To {restarting ? "restart" : "start"} self-guided, visit <b>impactcoachingapp.com</b> in your browser and sign in with the same email.
+        Your plan is saved and waiting.
+      </PlayNote>
       {readOnly ? null : (
-        <form action={startCheckout} className="stack" id="start">
+        <form action={startCheckout} className="stack no-play" id="start">
           <label className="check">
             <input type="checkbox" name="agree" required />
             <span>

@@ -7,3 +7,4 @@
 - Peak week, water and sodium are coach-set only. AI features must never suggest water or sodium changes.
 - Every new table needs row level security: client sees own rows, coach (public.is_coach()) sees all.
 - Run `npm run typecheck` and `npm run build` before pushing.
+- Google Play app (docs/google-play.md): every price, buy/join button or link to a payment page needs `className="no-play"` (Play rules: sign-in only, no buying inside the app).

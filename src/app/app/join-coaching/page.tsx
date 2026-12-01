@@ -21,7 +21,7 @@ export default async function JoinCoachingPage({ searchParams }: { searchParams:
       </Link>
       <TrialEnd supabase={supabase} profile={profile} />
       {profile.status === "trial" ? (
-        <div className="card">
+        <div className="card no-play">
           <span className="eyebrow">Or on your own</span>
           <h2>Self-guided, £{SELF_GUIDED.monthly} a month</h2>
           <p className="muted small" style={{ margin: 0 }}>

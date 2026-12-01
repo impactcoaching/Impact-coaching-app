@@ -334,8 +334,8 @@ export const ARTICLES: HelpArticle[] = [
     title: "Your data and privacy",
     category: "bill",
     keywords: "data privacy delete account gdpr photos",
-    body: ["Your photos, logs and check-ins are private to you and me. The privacy policy explains what's kept and why. To have your account deleted, just ask."],
-    link: { href: "/privacy", label: "Read the privacy policy" },
+    body: ["Your photos, logs and check-ins are private to you and me. The privacy policy explains what's kept and why. To delete your account and everything in it, go to Help, then Delete my account at the bottom."],
+    link: { href: "/app/delete-account", label: "Delete my account" },
   },
 
   // Health and injuries

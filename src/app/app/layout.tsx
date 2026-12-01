@@ -62,9 +62,16 @@ export default async function ClientLayout({ children }: { children: React.React
           </div>
         ) : null}
         {mode !== "me" && trialOver(profile) ? (
-          <Link href="/app/join-coaching" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
-            Your free trial has finished, so you can look back at everything but not add anything new. <b>See coaching options ›</b>
-          </Link>
+          <>
+            <Link href="/app/join-coaching" className="alert no-play" style={{ textDecoration: "none", color: "var(--fg)" }}>
+              Your free trial has finished, so you can look back at everything but not add anything new. <b>See coaching options ›</b>
+            </Link>
+            <div className="play-only">
+              <p className="alert" style={{ margin: 0 }}>
+                Your free trial has finished, so you can look back at everything but not add anything new. To carry on, visit <b>impactcoachingapp.com</b> in your browser.
+              </p>
+            </div>
+          </>
         ) : null}
         {mode !== "me" && subNote ? <SubBanner text={subNote} /> : null}
         {mode === "view" ? (

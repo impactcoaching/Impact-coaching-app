@@ -1,0 +1,18 @@
+/**
+ * Shown only inside the Google Play app, in place of prices and buy buttons. Google allows us to say where to go,
+ * but not to link to it, so the address is plain text on purpose.
+ */
+export function PlayNote({ children, card = true }: { children?: React.ReactNode; card?: boolean }) {
+  const text = children ?? (
+    <>
+      Plans and joining are on our website. Visit <b>impactcoachingapp.com</b> in your browser, then sign in here with the same email.
+    </>
+  );
+  return (
+    <div className="play-only">
+      <p className={card ? "card small" : "small"} style={{ margin: 0 }}>
+        <span>{text}</span>
+      </p>
+    </div>
+  );
+}

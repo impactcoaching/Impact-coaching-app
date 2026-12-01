@@ -801,3 +801,14 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .sup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 960px) { .sup-grid { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
 .capp-top-right { display: flex; align-items: center; gap: 14px; }
+
+/* Google Play app (see src/lib/play.ts): no prices or buy buttons inside it. */
+.play-only {
+  display: none;
+}
+html[data-store="play"] .play-only {
+  display: contents;
+}
+html[data-store="play"] .no-play {
+  display: none !important;
+}

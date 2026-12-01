@@ -213,7 +213,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       {selfGuided ? (
         <div className="card">
           {sg?.breakUntil && sg.breakUntil > today ? <p className="small" style={{ margin: 0 }}>On a maintenance fortnight until {shortDate(sg.breakUntil)}.</p> : null}
-          <div className="row" style={{ justifyContent: "space-between", gap: 10 }}>
+          <div className="row no-play" style={{ justifyContent: "space-between", gap: 10 }}>
             <span className="small">Want me in your corner? Weekly video replies and your own plan.</span>
             <Link href="/app/join-coaching" className="small" style={{ fontWeight: 700, flex: "none" }}>
               See coaching

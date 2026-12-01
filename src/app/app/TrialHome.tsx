@@ -3,6 +3,7 @@ import { WeighInCard } from "@/components/home/WeighInCard";
 import { WaterCard } from "@/components/home/WaterCard";
 import { HabitsToday } from "@/components/home/HabitsToday";
 import Link from "next/link";
+import { PlayNote } from "@/components/PlayNote";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/lib/auth";
 import { PLANS, TRIAL_DAYS, bookingUrl, deleteDate, longDate, noteFor, tenPercentOff, trialDay, trialOver } from "@/lib/trial";
@@ -126,10 +127,10 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
       </div>
       {day >= 10 ? <BookButton /> : null}
 
-      <span className="eyebrow" style={{ color: "var(--muted)" }}>
+      <span className="eyebrow no-play" style={{ color: "var(--muted)" }}>
         With coaching
       </span>
-      <div className="grid2">
+      <div className="grid2 no-play">
         <Link href="/app/join-coaching" className="card locked">
           <span className="eyebrow">Locked</span>
           <b>Your own programme</b>
@@ -141,7 +142,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
           <span className="muted small">Calories and macros set by Adam</span>
         </Link>
       </div>
-      <Link href="/app/join-coaching" className="small" style={{ textAlign: "center" }}>
+      <Link href="/app/join-coaching" className="small no-play" style={{ textAlign: "center" }}>
         See coaching options and prices ›
       </Link>
     </>
@@ -176,6 +177,10 @@ export async function TrialEnd({ supabase, profile }: { supabase: SupabaseClient
       </div>
       <p style={{ margin: 0 }}>That&apos;s a proper start. Imagine it with a plan built around you and a check-in with me every week.</p>
 
+      <PlayNote>
+        Want to carry on with me? Coaching options are on our website. Visit <b>impactcoachingapp.com/coaching</b> in your browser, and everything you&apos;ve logged comes with you.
+      </PlayNote>
+      <div className="no-play" style={{ display: "contents" }}>
       <div className="offer">
         <b>10%</b>
         <span>
@@ -226,6 +231,7 @@ export async function TrialEnd({ supabase, profile }: { supabase: SupabaseClient
       <Link href="/app/messages" className="btn block">
         I&apos;m ready to join
       </Link>
+      </div>
       {over && gone ? (
         <p className="muted small" style={{ margin: 0 }}>
           Not ready yet? That&apos;s fine. Your logs stay here to look back on until {longDate(gone)}, then your account and everything in it is deleted. You can message Adam to delete it sooner.
