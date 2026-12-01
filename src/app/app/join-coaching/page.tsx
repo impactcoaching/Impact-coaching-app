@@ -5,9 +5,9 @@ import { switchToSelfGuided } from "@/app/actions/self-guided";
 import { SELF_GUIDED } from "@/lib/self-guided";
 
 const SELF_NOTE: Record<string, string> = {
-  health: "Because of your health answers, self-guided isn't the right fit. Coaching with Adam is the way to go.",
+  health: "Because of your health or injury answers, Adam will check self-guided is right for you before you switch. You'll get a message once he's confirmed. Nothing is charged until then.",
   competitor: "With a show coming up, you'll want Adam's eyes on your prep, so Prep coaching is the one for you.",
-  needs_adam: "From your answers, Adam needs to set your plan himself, so coaching is the way to go.",
+  needs_adam: "From your answers, Adam will check your plan before you switch to self-guided. You'll get a message once he's confirmed. Nothing is charged until then.",
   error: "Something went wrong. Please try again.",
 };
 

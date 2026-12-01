@@ -17,6 +17,9 @@ export default async function CoachDashboard() {
   const active = list.filter((c) => c.status === "active");
   const trials = list.filter((c) => c.status === "trial");
   const selfGuided = list.filter((c) => c.status === "self_guided");
+  // Self-guided sign-ups waiting for Adam's OK after a health answer (0044; none before that SQL).
+  const held = new Set((((await supabase.from("sg_holds").select("client_id")).data ?? []) as { client_id: string }[]).map((h) => h.client_id));
+  const signups = [...pending, ...trials.filter((c) => held.has(c.id))];
   const needWorkouts = trials.filter((c) => !(c.programmes as { is_live: boolean }[] | null)?.some((p) => p.is_live));
   const first = (profile.full_name ?? "").split(" ")[0] || "Coach";
   return (
@@ -68,13 +71,13 @@ export default async function CoachDashboard() {
           ))}
         </div>
       ) : null}
-      {pending.length ? (
+      {signups.length ? (
         <div className="card">
           <h2>New sign-ups</h2>
-          {pending.map((c) => (
-            <Link key={c.id} href={`/coach/clients/${c.id}`} className="row" style={{ justifyContent: "space-between", textDecoration: "none", color: "var(--fg)" }}>
+          {signups.map((c) => (
+            <Link key={c.id} href={held.has(c.id) ? "/coach/self-guided" : `/coach/clients/${c.id}`} className="row" style={{ justifyContent: "space-between", textDecoration: "none", color: "var(--fg)" }}>
               <b>{c.full_name || "New client"}</b>
-              <span className="chip pink">Review answers</span>
+              <span className="chip pink">{held.has(c.id) ? "Self-guided: needs your OK" : "Review answers"}</span>
             </Link>
           ))}
         </div>

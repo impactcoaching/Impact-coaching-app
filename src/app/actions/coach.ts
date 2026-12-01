@@ -114,3 +114,39 @@ export async function saveDietaryRequirements(_prev: StatusResult, form: FormDat
   revalidatePath(`/coach/clients/${id}`, "layout");
   return {};
 }
+
+/**
+ * Self-guided page: a sign-up with a serious health answer (or plans that couldn't be given automatically) waits for
+ * Adam's OK (0044). Approving starts self-guided with Adam's templates and tells them in Messages; they then add their card.
+ */
+export async function approveSelfGuided(form: FormData) {
+  const { supabase, user } = await requireCoach();
+  const id = z.string().uuid().safeParse(form.get("id"));
+  if (!id.success) redirect("/coach/self-guided?hold=error");
+  const { data, error } = await supabase.rpc("coach_start_self_guided", { client: id.data });
+  if (error) {
+    console.error("approveSelfGuided", error);
+    redirect(error.code === "PGRST202" || error.code === "42883" ? "/coach/self-guided?hold=sql" : "/coach/self-guided?hold=error");
+  }
+  if (data !== "started") redirect("/coach/self-guided?hold=needs_adam");
+  // Injury swaps and the 15-set cap.
+  await supabase.rpc("coach_trim_programme", { client: id.data });
+  await supabase.from("messages").insert({
+    client_id: id.data,
+    sender_id: user.id,
+    body: "Good news, I've checked your answers and you're all set for self-guided. Your plan is ready: head to Home and add your card to start your free days.",
+  });
+  revalidatePath("/coach", "layout");
+  redirect("/coach/self-guided?hold=approved");
+}
+
+/** Self-guided isn't right for them: the hold goes, and they stay a coaching application (or a trial) for Adam to follow up. */
+export async function offerCoachingInstead(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = z.string().uuid().safeParse(form.get("id"));
+  if (!id.success) redirect("/coach/self-guided?hold=error");
+  const { error } = await supabase.from("sg_holds").delete().eq("client_id", id.data);
+  if (error) console.error("offerCoachingInstead", error);
+  revalidatePath("/coach", "layout");
+  redirect(error ? "/coach/self-guided?hold=error" : "/coach/self-guided?hold=coaching");
+}

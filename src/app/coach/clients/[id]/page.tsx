@@ -9,7 +9,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
 import { CoachWeight } from "@/components/home/CoachWeight";
-import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
+import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, INJURY_AREAS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
 const label = <T extends { value: string; label: string }>(list: readonly T[], v: string | null) => list.find((x) => x.value === v)?.label ?? v ?? "–";
 const fmtDate = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "–");
@@ -93,7 +93,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 ))}
               </ul>
               {intake.screening_details ? <p style={{ margin: "8px 0 0" }}>“{intake.screening_details}”</p> : null}
+              {intake.fit_to_train_at ? <p className="small" style={{ margin: "8px 0 0" }}>Ticked &quot;I&apos;m fit to train&quot; on {new Date(intake.fit_to_train_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.</p> : null}
             </div>
+          ) : null}
+          {intake?.injury_areas?.length ? (
+            <p className="small muted" style={{ margin: 0 }}>
+              Sore areas: {INJURY_AREAS.filter((a) => (intake.injury_areas as string[]).includes(a.value)).map((a) => a.label).join(", ")}. Auto-given programmes swap out exercises that load them.
+            </p>
           ) : null}
 
           <CoachWeight supabase={supabase} clientId={c.id} timeZone={c.time_zone} />
