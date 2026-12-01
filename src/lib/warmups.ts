@@ -50,6 +50,9 @@ const STRETCH: Record<string, Move> = {
   Chest: M("Doorway chest stretch", "30 s each side"),
   Back: M("Child's pose reach", "40 s, reach left then right"),
   Shoulders: M("Cross-body shoulder stretch", "30 s each arm"),
+  Triceps: M("Overhead triceps stretch", "30 s each arm"),
+  Biceps: M("Wall biceps stretch", "30 s each arm"),
+  Forearms: M("Wrist flexor stretch", "30 s each arm"),
   Arms: M("Overhead triceps stretch", "30 s each arm"),
 };
 const WALK = M("Walk it off", "30 s to 1 min easy, slow your breathing");
@@ -82,7 +85,7 @@ const LOWER = ["Quads", "Hamstrings", "Glutes", "Calves"];
 const GYM_KIT = ["barbell", "rack", "smith", "legpress", "hacksquat", "pendulum", "legext", "legcurl", "hipthrust", "abductor", "glutekick", "calf", "chestpress", "pecdeck", "shpress", "pulldown", "rowmachine", "assist", "cable", "backext"];
 const isCurl = (name: string) => /curl/i.test(name) && !/leg curl|hamstring/i.test(name);
 
-/** Working sets by muscle (abs left out, like the 15-set cap). Arms split into push (triceps) and pull (biceps). */
+/** Working sets by muscle (abs left out, like the 15-set cap). Triceps count as push, biceps and forearms as pull (old "Arms" rows split by name). */
 function setsBy(list: SessionExercise[]) {
   const by: Record<string, number> = {};
   let push = 0;
@@ -92,8 +95,8 @@ function setsBy(list: SessionExercise[]) {
     if (!m || m === "Core" || m === "Cardio" || m === "Mobility") continue;
     const n = Math.max(0, e.work_sets || 0);
     by[m] = (by[m] ?? 0) + n;
-    if (m === "Chest" || m === "Shoulders" || (m === "Arms" && !isCurl(e.name))) push += n;
-    if (m === "Back" || (m === "Arms" && isCurl(e.name))) pull += n;
+    if (m === "Chest" || m === "Shoulders" || m === "Triceps" || (m === "Arms" && !isCurl(e.name))) push += n;
+    if (m === "Back" || m === "Biceps" || m === "Forearms" || (m === "Arms" && isCurl(e.name))) pull += n;
   }
   return { by, push, pull };
 }
