@@ -1,6 +1,6 @@
 "use server";
 
-// Clients' own workouts (every plan, 0050_client_extras.sql) and self-guided clients' own meal days (0040_own_plans.sql).
+// Clients' own workouts (every plan, 0050_client_extras.sql) and own meal days (0040 self-guided, 0053 coaching clients).
 // Row level security only lets a client write their own "My workouts" programme and their own days; these actions add Adam's limits.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireProfile } from "@/lib/auth";
 import { SETS, workingSets } from "@/lib/own-plans";
+import { ownDaysOn } from "@/lib/own-days";
 
 const uuid = z.string().uuid();
 const NEEDS_SQL = "This needs a quick update on Adam's side first. Please try again later.";
@@ -20,9 +21,10 @@ async function anyClient() {
   return ctx;
 }
 
-async function selfGuided() {
+/** Own meal days: self-guided clients, and coaching clients unless Adam has switched them off (0053). */
+async function ownDaysClient() {
   const ctx = await requireProfile();
-  if (ctx.profile.status !== "self_guided") redirect("/app");
+  if (ctx.profile.role !== "client" || !(await ownDaysOn(ctx.supabase, ctx.profile))) redirect("/app/food");
   return ctx;
 }
 
@@ -247,7 +249,7 @@ const dayInput = z.object({
 });
 
 export async function saveOwnDay(input: z.input<typeof dayInput>): Promise<{ error?: string }> {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await ownDaysClient();
   const parsed = dayInput.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the amounts and try again." };
   const { id, name, based_on, meals } = parsed.data;
@@ -280,7 +282,7 @@ export async function saveOwnDay(input: z.input<typeof dayInput>): Promise<{ err
 }
 
 export async function deleteOwnDay(form: FormData) {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await ownDaysClient();
   const id = uuid.safeParse(form.get("day_id"));
   if (id.success) await supabase.from("day_types").delete().eq("id", id.data).eq("client_id", user.id).eq("client_made", true);
   revalidatePath("/app/food");
@@ -289,7 +291,7 @@ export async function deleteOwnDay(form: FormData) {
 
 /** Follow one of their own days today (or the day being looked at). */
 export async function followOwnDay(form: FormData) {
-  const { supabase, user } = await selfGuided();
+  const { supabase, user } = await ownDaysClient();
   const id = uuid.safeParse(form.get("day_id"));
   const date = String(form.get("date") ?? "");
   if (!id.success || !/^\d{4}-\d{2}-\d{2}$/.test(date)) redirect("/app/food");

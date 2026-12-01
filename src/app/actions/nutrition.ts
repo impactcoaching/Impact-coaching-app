@@ -4,6 +4,7 @@ import { inFolder } from "@/lib/paths";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCoach, requireProfile } from "@/lib/auth";
+import { baseTargets, moveOwnDays, syncOwnDays } from "@/lib/own-days-server";
 import { forGrams, type Food, type FoundFood } from "@/lib/nutrition";
 import { searchOff } from "@/lib/openfoodfacts";
 import { dayTypeInput } from "@/lib/schemas";
@@ -84,6 +85,8 @@ export async function setNutritionLive(form: FormData) {
   const id = uuid.parse(form.get("plan_id"));
   const live = form.get("live") === "true";
   const { data } = await supabase.from("nutrition_plans").update({ is_live: live }).eq("id", id).select("client_id").single();
+  // Their own days come with them to the new plan.
+  if (data && live) await moveOwnDays(supabase, data.client_id as string, id);
   if (data) revalidatePath(`/coach/clients/${data.client_id}/nutrition`);
 }
 
@@ -107,7 +110,9 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
   if (upErr) return { error: "Couldn't save. Please try again." };
 
   // Keep day types that still exist (so a client's past days keep their day type), add new ones, remove the rest.
-  const { data: existing } = await supabase.from("day_types").select("id").eq("plan_id", planId);
+  // The client's own days (client_made) are theirs: never touched here, only kept in step with Adam's targets below.
+  const before = await baseTargets(supabase, planId);
+  const { data: existing } = await supabase.from("day_types").select("id").eq("plan_id", planId).eq("client_made", false);
   const keep = new Set(dayTypes.map((d) => d.id).filter(Boolean));
   const gone = (existing ?? []).map((d) => d.id as string).filter((id) => !keep.has(id));
   if (gone.length) await supabase.from("day_types").delete().in("id", gone);
@@ -142,8 +147,19 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
       }
     }
   }
+  await syncOwnDays(supabase, planId, clientId, before);
   revalidatePath(`/coach/clients/${clientId}/nutrition`);
   return {};
+}
+
+/** Adam's per-client switch for My own days (0053). Self-guided clients always have them. */
+export async function setOwnDays(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(form.get("client_id"));
+  if (!id.success) return;
+  const { error } = await supabase.from("client_settings").upsert({ client_id: id.data, own_days: form.get("on") === "1" }, { onConflict: "client_id" });
+  if (error) console.error("setOwnDays", error);
+  revalidatePath(`/coach/clients/${id.data}/nutrition`);
 }
 
 export async function replyEatingOut(form: FormData) {
