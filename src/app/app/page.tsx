@@ -5,6 +5,7 @@ import { daysUntil, shortDate } from "@/lib/peak";
 import { currentPeakWeek } from "@/lib/peak-server";
 import { TrialHome } from "./TrialHome";
 import { PdfDownload } from "@/components/PdfDownload";
+import { Icon } from "@/components/Icons";
 import { loadHome } from "@/lib/home-server";
 import { cardOn } from "@/lib/home";
 import { GOALS } from "@/lib/options";
@@ -111,7 +112,10 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
     <>
       <div className="home-hello">
         <span className="eyebrow">Home</span>
-        <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} />
+        <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+          {!pending ? <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="Download my plan" title="Save my plan" /> : null}
+          <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} />
+        </div>
       </div>
       <h1>
         Hi {first}
@@ -225,13 +229,14 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       <EditHome choices={h.choices} variant="wide" readOnly={readOnly} selfGuided={selfGuided} />
 
       {!pending ? (
-        <div className="row" style={{ justifyContent: "center" }}>
-          <Link href="/app/progress" className="btn">
+        <div className="qlinks">
+          <Link href="/app/progress">
+            {Icon.camera}
             Progress photos
           </Link>
-          <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="My plan as a PDF" />
           {holiday ? null : (
-            <Link href="/app/holiday" className="btn">
+            <Link href="/app/holiday">
+              {Icon.sun}
               Going away?
             </Link>
           )}

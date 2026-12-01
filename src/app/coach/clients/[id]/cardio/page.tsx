@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
+import { classTypeLabel } from "@/lib/classes";
 import { addDays, todayIn } from "@/lib/nutrition";
 import { WEEKDAYS, countedMinutes, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import { CardioEditor } from "./CardioEditor";
@@ -59,7 +60,7 @@ export default async function CardioPage({ params }: { params: Promise<{ id: str
                   {WEEKDAYS[dates.indexOf(l.log_date)]} · {l.kind} · {l.minutes} min
                 </b>
                 <span className="muted small">
-                  {[l.session_id ? "Set session" : "Extra", l.effort ? `effort ${l.effort}/10` : null, l.avg_hr ? `${l.avg_hr} bpm avg` : null, l.distance_km ? `${Number(l.distance_km)} km` : null]
+                  {[l.class_type ? `Class · ${classTypeLabel(l.class_type)}${l.class_type === "cardio" ? "" : ", not counted"}` : l.session_id ? "Set session" : "Extra", l.effort ? `effort ${l.effort}/10` : null, l.avg_hr ? `${l.avg_hr} bpm avg` : null, l.distance_km ? `${Number(l.distance_km)} km` : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>

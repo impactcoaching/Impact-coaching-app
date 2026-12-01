@@ -250,6 +250,17 @@ export const ARTICLES: HelpArticle[] = [
     body: ["In your workout, tap Demo next to the exercise to watch how it's done, where there's a video. If you're not sure, pick a weight you can control and focus on a smooth, full range."],
   },
 
+  {
+    slug: "gym-classes",
+    title: "Logging a gym class",
+    category: "train",
+    keywords: "class classes les mills bodypump spin pilates yoga city fitness group",
+    body: [
+      "On Train, tap + Log a class in the Classes card. Pick your class, check whether it was cardio, weights, core or recovery, then add your minutes.",
+      "Can't see your class? Tap Create your own and it's saved for next time. Only cardio classes count towards your weekly cardio minutes.",
+    ],
+  },
+
   // Billing and account
   {
     slug: "cancel-self",

@@ -102,7 +102,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   const [{ data: cPlan }, { data: cLogs }, { data: cSteps }] = ciDate
     ? await Promise.all([
         supabase.from("cardio_plans").select("weekly_minutes, daily_steps, extra_counts").eq("client_id", id).maybeSingle(),
-        supabase.from("cardio_logs").select("minutes, session_id").eq("client_id", id).gte("log_date", addDays(ciDate, -6)).lte("log_date", ciDate),
+        supabase.from("cardio_logs").select("minutes, session_id, class_type").eq("client_id", id).gte("log_date", addDays(ciDate, -6)).lte("log_date", ciDate),
         supabase.from("step_logs").select("steps").eq("client_id", id).gte("log_date", addDays(ciDate, -6)).lte("log_date", ciDate),
       ])
     : [{ data: null }, { data: null }, { data: null }];

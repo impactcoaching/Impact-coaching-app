@@ -7,3 +7,10 @@ if (existsSync(from)) {
   mkdirSync("public/zxing", { recursive: true });
   cpSync(from, "public/zxing/zxing_reader.wasm");
 }
+
+// The PDF reader's worker (pdf.js), used to turn plan PDFs into PNG images on the phone.
+const pdfWorker = "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs";
+if (existsSync(pdfWorker)) {
+  mkdirSync("public/pdfjs", { recursive: true });
+  cpSync(pdfWorker, "public/pdfjs/pdf.worker.min.mjs");
+}

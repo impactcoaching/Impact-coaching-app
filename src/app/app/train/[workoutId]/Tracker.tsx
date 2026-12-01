@@ -52,6 +52,7 @@ export function Tracker({
   videos = true,
   extra,
   library,
+  action,
 }: {
   workoutId: string;
   name: string;
@@ -65,6 +66,8 @@ export function Tracker({
   videos?: boolean;
   /** Shown above Finish: a self-guided client's "Add an exercise". */
   extra?: ReactNode;
+  /** Small button beside the workout name (the download arrow). */
+  action?: ReactNode;
 }) {
   // Everything typed is kept on the phone (see workout-draft.ts), so leaving the page or closing the app doesn't lose it.
   const draft = useDraft(userId, workoutId);
@@ -316,7 +319,14 @@ export function Tracker({
         <p className="muted small" style={{ margin: 0 }}>Your sets save as you go, so you can pop to another page and come back.</p>
       ) : null}
       <div className="stack" style={{ gap: 8 }}>
-        <h1>{name}</h1>
+        {action ? (
+          <div className="title-row">
+            <h1>{name}</h1>
+            {action}
+          </div>
+        ) : (
+          <h1>{name}</h1>
+        )}
         <span className="muted small num">
           {done} of {total} sets done
         </span>
