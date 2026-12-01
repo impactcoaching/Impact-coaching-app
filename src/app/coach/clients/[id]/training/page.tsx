@@ -14,6 +14,8 @@ import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
 import { templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
+import { ClientWarmSettings, SessionBlocks } from "./WarmControls";
+import { autoCooldown, autoWarmup, blockSetting, readWarmSettings, type WarmDone } from "@/lib/warmups";
 
 export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string; log?: string }> }) {
   const { id } = await params;
@@ -70,6 +72,28 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   const { data: plan } = current
     ? await supabase.from("workout_exercises").select("*").eq("workout_id", current.id).order("position")
     : { data: null };
+
+  // Warm-ups, cool-downs and mobility (0054_warmups.sql). Before it's run, the defaults show and saving says to run it.
+  const { data: cs } = await supabase.from("client_settings").select("*").eq("client_id", id).maybeSingle();
+  const warmSettings = readWarmSettings(cs as Record<string, unknown> | null);
+  const libById = new Map((library ?? []).map((e) => [e.id as string, e]));
+  const session = (plan ?? []).map((p) => {
+    const e = libById.get(p.exercise_id as string);
+    return { name: e?.name ?? "", muscle: e?.muscle ?? null, work_sets: p.work_sets as number, equipment: (e?.equipment as string[] | null) ?? [] };
+  });
+  const mobilityNames = (library ?? []).filter((e) => e.muscle === "Mobility").map((e) => e.name as string);
+  const warmLogs = new Map<string, WarmDone>();
+  if (logs.length) {
+    const { data } = await supabase.from("workout_logs").select("id, warm_done").in("id", logs.map((l) => l.id));
+    (data ?? []).forEach((r) => r.warm_done && warmLogs.set(r.id as string, r.warm_done as WarmDone));
+  }
+  const warmText = (d: WarmDone | undefined) =>
+    d
+      ? (["warmup", "cooldown", "mobility"] as const)
+          .filter((k) => d[k])
+          .map((k) => `${k === "warmup" ? "Warm-up" : k === "cooldown" ? "Cool-down" : "Mobility"} ${d[k] === "done" ? "✓" : d[k] === "part" ? "partly" : "skipped"}`)
+          .join(" · ")
+      : "";
 
   // Signed links for any set videos in the recent logs (valid for an hour).
   const paths = (logs ?? []).flatMap((l) => l.set_logs.map((s) => s.video_path).filter((p): p is string => !!p));
@@ -153,6 +177,18 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               </div>
             ) : null}
             {current ? <WorkoutDays key={current.id} workoutId={current.id} initial={workoutDays(current)} first={first} /> : null}
+            {current ? (
+              <SessionBlocks
+                key={`wb-${current.id}`}
+                workoutId={current.id}
+                warmup={blockSetting(current.warmup)}
+                cooldown={blockSetting(current.cooldown)}
+                autoWarm={autoWarmup(session, current.name)}
+                autoCool={autoCooldown(session)}
+                extraNames={mobilityNames}
+                settings={warmSettings}
+              />
+            ) : null}
             <div className="row" style={{ justifyContent: "flex-end" }}>
               <PdfDownload href={`/api/pdf?client=${c.id}&kind=programme&programme=${prog.id}`} label="Programme PDF" text />
               {current ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=workout&workout=${current.id}`} label={`${current.name} PDF`} text /> : null}
@@ -184,6 +220,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
         </>
       )}
 
+      <ClientWarmSettings clientId={c.id} initial={warmSettings} first={first} />
+
       <div className="card">
         <h2>Recent workouts</h2>
         {!logs?.length ? (
@@ -207,6 +245,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                       {new Date(l.started_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
                       {mins ? ` · ${mins} min` : ""}
                     </div>
+                    {warmText(warmLogs.get(l.id)) ? <div className="muted small">{warmText(warmLogs.get(l.id))}</div> : null}
                   </div>
                   {l.coach_seen_at ? (
                     <span className="chip">Seen</span>

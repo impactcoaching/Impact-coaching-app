@@ -11,6 +11,8 @@ import { DemoPlayer } from "@/components/DemoPlayer";
 import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type AddedExercise, type DraftPart, type DraftRow } from "@/lib/workout-draft";
 import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
+import { WarmBlock, type BlockKind } from "./WarmBlock";
+import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups";
 import { effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 
 export type TrackerExercise = PlanExercise & {
@@ -27,6 +29,8 @@ export type TrackerExercise = PlanExercise & {
   planned?: number;
   /** An exercise the client added today, not in the plan. */
   added?: boolean;
+  /** Build-up sets added automatically: show "about half your working weight" hints. */
+  rampHints?: boolean;
 };
 
 /** The exercise library, for adding an exercise mid-session. */
@@ -53,7 +57,13 @@ export function Tracker({
   extra,
   library,
   action,
+  blocks,
+  moveDemos = {},
 }: {
+  /** Warm-up, cool-down and Adam's extra mobility for this session. */
+  blocks?: { warm: Block | null; cool: Block | null; mobility: Block | null };
+  /** Library exercise id by lower-case name, for moves that have a demo. */
+  moveDemos?: Record<string, string>;
   workoutId: string;
   name: string;
   notes: string | null;
@@ -75,7 +85,7 @@ export function Tracker({
   const note = draft?.note ?? "";
   const rest = draft?.rest ?? null;
   const [panel, setPanel] = useState<{ ex: TrackerExercise; set: number } | null>(null);
-  const [demoFor, setDemoFor] = useState<TrackerExercise | null>(null);
+  const [demoFor, setDemoFor] = useState<{ exercise_id: string; name: string; cues: string | null } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,6 +162,42 @@ export function Tracker({
       return { ...d, rows: rows2, extra: extra2, added: (d.added ?? []).filter((a) => `add-${a.uid}` !== e.id) };
     });
   }
+  // Warm-up, cool-down and mobility: ticks live in the draft too. They aren't sets, so the set count ignores them.
+  const warm = draft?.warm ?? {};
+  const skipped = draft?.skipped ?? [];
+  const tickMove = (k: string) => change((d) => ({ ...d, warm: { ...d.warm, [k]: !d.warm?.[k] } }));
+  const skipBlock = (kind: BlockKind) => (skip: boolean) =>
+    change((d) => ({ ...d, skipped: skip ? [...new Set([...(d.skipped ?? []), kind])] : (d.skipped ?? []).filter((x) => x !== kind) }));
+  const demoId = (m: Move) => moveDemos[m.name.toLowerCase()];
+  const blockFor = (kind: BlockKind, block: Block | null | undefined, note?: string | null) =>
+    block ? (
+      <WarmBlock
+        kind={kind}
+        block={block}
+        ticked={warm}
+        skipped={skipped.includes(kind)}
+        onTick={tickMove}
+        onSkip={skipBlock(kind)}
+        hasDemo={(m) => !!demoId(m)}
+        onDemo={(m) => demoId(m) && setDemoFor({ exercise_id: demoId(m)!, name: m.name, cues: null })}
+        note={note}
+        adam={videos}
+      />
+    ) : null;
+  function warmDone(): WarmDone | null {
+    const out: WarmDone = {};
+    (["warmup", "cooldown", "mobility"] as const).forEach((kind) => {
+      const b = kind === "warmup" ? blocks?.warm : kind === "cooldown" ? blocks?.cool : blocks?.mobility;
+      if (!b) return;
+      const count = b.steps.flatMap((s) => s.moves).length;
+      const ticked = Array.from({ length: count }, (_, i) => !!warm[`${kind}:${i}`]).filter(Boolean).length;
+      out[kind] = ticked === count ? "done" : ticked ? "part" : kind !== "mobility" ? "skipped" : undefined;
+      if (!out[kind]) delete out[kind];
+    });
+    return Object.keys(out).length ? out : null;
+  }
+  const rampNote = exercises.some((e) => e.rampHints) ? "Then your first lift starts with 2 lighter build-up sets (W1, W2). They don't count as working sets." : null;
+
   const setRest = (r: { end: number; total: number } | null) => change((d) => ({ ...d, rest: r }));
   const setNote = (v: string) => change((d) => ({ ...d, note: v }));
 
@@ -271,7 +317,7 @@ export function Tracker({
       // Cleared first because a saved workout moves straight on to the next page. Put back if it didn't save.
       clearDraft(userId, workoutId);
       try {
-        const res = await finishWorkout({ workoutId, startedAt: kept?.startedAt ?? openedAt.current, note: note.trim() || null, sets });
+        const res = await finishWorkout({ workoutId, startedAt: kept?.startedAt ?? openedAt.current, note: note.trim() || null, sets, warm: warmDone() });
         if (res?.error) {
           if (kept) putDraft(userId, kept);
           setError(res.error);
@@ -336,6 +382,7 @@ export function Tracker({
       </div>
       {notes ? <p className="alert">{notes}</p> : null}
       {holidayNote ? <p className="alert ok small">{holidayNote}</p> : null}
+      {blockFor("warmup", blocks?.warm, rampNote)}
 
       {exercises.map((e, i) => {
         const linked = e.linked_to_previous || (i + 1 < exercises.length && exercises[i + 1].linked_to_previous);
@@ -391,7 +438,7 @@ export function Tracker({
                     <button className="tick" data-tour="tick" aria-pressed={r.done} onClick={() => tick(e, i, kind, n)} aria-label={`Set ${n} done`}>
                       ✓
                     </button>
-                    {prev ? <span className="prev">Last time {prev}</span> : null}
+                    {prev ? <span className="prev">Last time {prev}</span> : kind === "warmup" && e.rampHints && RAMP_HINTS[j] ? <span className="prev">{RAMP_HINTS[j]}</span> : null}
                     {hasInt || film ? (
                       <div className="srow-extra">
                         {/* Intensifier sits beside its set and opens a side panel */}
@@ -452,6 +499,8 @@ export function Tracker({
           </button>
         )
       ) : null}
+      {blockFor("cooldown", blocks?.cool)}
+      {blockFor("mobility", blocks?.mobility)}
       <section className="card">
         <label className="field">
           <span>
