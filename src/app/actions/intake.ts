@@ -161,6 +161,8 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     // Self-guided: Adam's templates are given straight away. Health answers, a show within 20 weeks, or a food or
     // medical note that needs Adam send them to him as a coaching application instead.
     const { data: started, error: sgError } = await supabase.rpc("start_self_guided");
+    // Adam: no more than 15 working sets a workout (needs 0043_self_guided_sets.sql; harmless before it).
+    await supabase.rpc("trim_my_programme");
     if (sgError) {
       console.error("start_self_guided", sgError);
       return { error: "Something went wrong setting up your plan. Please try again." };

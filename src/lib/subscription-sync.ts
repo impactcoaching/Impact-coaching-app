@@ -1,0 +1,51 @@
+// Saves a self-guided client's Stripe subscription. Used by the Stripe webhook and, as a backstop, when the client
+// comes back from Stripe's checkout page (so the app knows straight away even if the webhook is slow or failing).
+import { adminClient } from "@/lib/supabase/admin";
+import { stripe, type StripeSubscription } from "@/lib/stripe";
+
+const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
+const KNOWN = new Set(["incomplete", "incomplete_expired", "trialing", "active", "past_due", "unpaid", "canceled", "paused"]);
+const UUID = /^[0-9a-f-]{36}$/i;
+
+export async function saveSubscription(sub: StripeSubscription, clientHint?: string | null) {
+  const db = adminClient();
+  if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  // Find whose it is: the subscription id we stored, else the client id we put on it at checkout.
+  const { data: found } = await db.from("subscriptions").select("client_id, past_due_since, status").eq("stripe_subscription_id", sub.id).maybeSingle();
+  const clientId = found?.client_id ?? (UUID.test(sub.metadata?.client_id ?? "") ? sub.metadata!.client_id : clientHint && UUID.test(clientHint) ? clientHint : null);
+  if (!clientId) return;
+  const { data: row } = found ? { data: found } : await db.from("subscriptions").select("client_id, past_due_since, status").eq("client_id", clientId).maybeSingle();
+  const status = KNOWN.has(sub.status) ? sub.status : "incomplete";
+  const failing = status === "past_due" || status === "unpaid";
+  const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null;
+  const { error } = await db.from("subscriptions").upsert(
+    {
+      client_id: clientId,
+      stripe_customer_id: sub.customer,
+      stripe_subscription_id: sub.id,
+      status,
+      trial_end: iso(sub.trial_end),
+      current_period_end: iso(periodEnd),
+      cancel_at_period_end: !!sub.cancel_at_period_end,
+      past_due_since: failing ? (row?.past_due_since ?? new Date().toISOString()) : null,
+      ...(sub.trial_end ? { trial_used: true } : {}),
+    },
+    { onConflict: "client_id" },
+  );
+  if (error) throw new Error(`subscriptions upsert: ${error.message}`);
+}
+
+/**
+ * The client is back from Stripe's checkout page: look the session up with Stripe and save the subscription.
+ * Only saves it for the person signed in, and only if the session was started for them.
+ */
+export async function syncCheckout(sessionId: string, userId: string): Promise<boolean> {
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return false;
+  const session = await stripe<{ client_reference_id: string | null; mode: string; subscription: string | null; status: string }>("GET", `checkout/sessions/${sessionId}`);
+  if (session.client_reference_id !== userId || session.mode !== "subscription" || !session.subscription) return false;
+  const sub = await stripe<StripeSubscription>("GET", `subscriptions/${session.subscription}`);
+  await saveSubscription(sub, userId);
+  return sub.status === "trialing" || sub.status === "active";
+}
+
+

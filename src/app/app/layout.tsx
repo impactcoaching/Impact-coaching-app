@@ -60,7 +60,7 @@ export default async function ClientLayout({ children }: { children: React.React
           </Link>
         ) : null}
         {mode !== "me" && subNote ? (
-          <Link href="/app/subscribe" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <Link href="/app/subscribe#start" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
             {subNote} <b>Sort it here ›</b>
           </Link>
         ) : null}
