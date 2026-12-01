@@ -1,0 +1,431 @@
+// Help centre (Adam, 1 Dec 2026 NZ): short articles in Adam's voice, matched to each client's plan.
+// The starter articles live here. Adam can add his own from Coach > Support (table help_articles, SQL 0049).
+// Shared by server and client components, so nothing server-only in here.
+
+import { SELF_GUIDED } from "@/lib/self-guided";
+
+export type HelpPlan = "self" | "coached" | "trial";
+export type HelpCategory = "start" | "plan" | "food" | "train" | "bill" | "health";
+
+export type HelpArticle = {
+  slug: string;
+  title: string;
+  category: HelpCategory;
+  /** Who sees it. Left out: everyone. */
+  plans?: HelpPlan[];
+  /** Extra words people might search with. */
+  keywords: string;
+  /** Paragraphs. */
+  body: string[];
+  link?: { href: string; label: string };
+};
+
+export const CATEGORIES: { key: HelpCategory; label: string }[] = [
+  { key: "start", label: "Getting started" },
+  { key: "plan", label: "Plan and check-ins" },
+  { key: "food", label: "Food and swaps" },
+  { key: "train", label: "Training" },
+  { key: "bill", label: "Billing and account" },
+  { key: "health", label: "Health and injuries" },
+];
+
+export const PLAN_LABEL: Record<HelpPlan, string> = { self: "Self-guided", coached: "Lifestyle or Prep", trial: "Free trial" };
+
+export const TOPICS = [
+  { value: "app", label: "App problem" },
+  { value: "billing", label: "Billing" },
+  { value: "plan", label: "My plan" },
+  { value: "other", label: "Something else" },
+] as const;
+export type Topic = (typeof TOPICS)[number]["value"];
+export const topicLabel = (t: string) => TOPICS.find((x) => x.value === t)?.label ?? "Something else";
+
+/** Which set of articles a client sees. Pending (applied, not yet accepted) counts as coached. */
+export function helpPlanFor(status: string): HelpPlan {
+  if (status === "self_guided") return "self";
+  if (status === "trial") return "trial";
+  return "coached";
+}
+
+/** Self-guided and trial clients use the Contact support form; coached clients message Adam as usual. */
+export const usesSupportForm = (plan: HelpPlan) => plan !== "coached";
+
+/** Promised reply time, in working days (Mon to Fri). */
+export const REPLY_WORKING_DAYS = 2;
+
+const PRICE = SELF_GUIDED.monthly;
+
+export const ARTICLES: HelpArticle[] = [
+  // Getting started
+  {
+    slug: "how-self-guided-works",
+    title: "How self-guided works",
+    category: "start",
+    plans: ["self"],
+    keywords: "start begin how works plan habits",
+    body: [
+      `Your plan is written by me and adjusts itself every 2 weeks, based on what you log. There are no weekly messages or check-in replies from me, which is how it stays at £${PRICE} a month.`,
+      "Four habits make it work: weigh in each morning, log your food, log your sets, and check in when it's due. Home shows your streaks so you can see how you're getting on.",
+    ],
+    link: { href: "/app/how-it-works", label: "See the 4 habits" },
+  },
+  {
+    slug: "how-coaching-works",
+    title: "How coaching with me works",
+    category: "start",
+    plans: ["coached"],
+    keywords: "start begin how works coaching adam reply video",
+    body: [
+      "I write your plan and change it from your check-ins. Check in each week and I'll reply, often with a short video.",
+      "For anything between check-ins, use Messages. I'm in New Zealand, so if you're in the UK my replies usually land overnight for you.",
+    ],
+  },
+  {
+    slug: "how-the-trial-works",
+    title: "How your free trial works",
+    category: "start",
+    plans: ["trial"],
+    keywords: "start begin trial free how works days",
+    body: [
+      "You've got 14 days with a starter plan picked from your answers. Log your food, weigh-ins and workouts and see how the app fits your week.",
+      "When it ends you can still look back at everything, and pick a plan if you'd like to carry on.",
+    ],
+  },
+  {
+    slug: "weighing-in",
+    title: "How to weigh in properly",
+    category: "start",
+    keywords: "weigh weight scales morning average bodyweight",
+    body: [
+      "First thing in the morning, after the loo, before food or drink, same scales on a hard floor.",
+      "Don't read too much into one day. Water, salt, sleep and your cycle all move the number. Your 7-day average is what matters.",
+    ],
+  },
+  {
+    slug: "add-to-home-screen",
+    title: "Putting the app on your home screen",
+    category: "start",
+    keywords: "install home screen icon iphone android app store download",
+    body: [
+      "On iPhone, open the app in Safari, tap the Share button, then Add to Home Screen. On Android, open it in Chrome, tap the three dots, then Add to Home screen.",
+      "It then opens like any other app, no App Store needed.",
+    ],
+  },
+  {
+    slug: "sign-in-trouble",
+    title: "I can't sign in",
+    category: "start",
+    keywords: "sign in login password forgot reset email confirm locked",
+    body: [
+      "Check you're using the same email you signed up with. If you've forgotten your password, tap Forgotten your password on the sign-in page and we'll email you a link.",
+      "Just signed up? Look for the confirmation email, including your junk folder, and tap the link in it first.",
+    ],
+  },
+
+  // Plan and check-ins
+  {
+    slug: "check-in-due",
+    title: "When is my check-in due?",
+    category: "plan",
+    plans: ["self"],
+    keywords: "check-in checkin due when fortnight review reminder",
+    body: [
+      "Your first check-in is 7 days after you start. After that it's every 2 weeks from your last one.",
+      "Any day suits. You'll get an email reminder when it's due, and Home shows it too.",
+    ],
+  },
+  {
+    slug: "weekly-check-in",
+    title: "Your weekly check-in",
+    category: "plan",
+    plans: ["coached", "trial"],
+    keywords: "check-in checkin due when week reply photos",
+    body: [
+      "Fill it in on the Check-in tab. Honest answers help far more than perfect ones, so tell me how the week really went.",
+      "I read every one and reply, often with a video. Going away? Holiday mode pauses check-ins while you're off.",
+    ],
+    link: { href: "/app/checkin", label: "Go to Check-in" },
+  },
+  {
+    slug: "calories-didnt-change",
+    title: "Why didn't my calories change?",
+    category: "plan",
+    plans: ["self"],
+    keywords: "calories change same review why stuck targets",
+    body: [
+      "If things are moving at the right speed, the best change is no change.",
+      "Your plan also holds steady if there wasn't enough logged to be fair (at least 8 weigh-ins and enough food days a fortnight), or if you ticked holiday or ill.",
+    ],
+  },
+  {
+    slug: "change-my-plan-self",
+    title: "Changing exercises, days or meals",
+    category: "plan",
+    plans: ["self"],
+    keywords: "swap exercise days change plan shorter session meals",
+    body: [
+      "At each check-in, use Anything you'd like to change? to swap an exercise, train fewer days, shorten sessions or change your meals. It changes straight away and you can undo it.",
+      "You can also build your own workouts under Train and your own meal days under Nutrition.",
+    ],
+  },
+  {
+    slug: "change-my-plan-coached",
+    title: "Changing my plan",
+    category: "plan",
+    plans: ["coached", "trial"],
+    keywords: "swap exercise days change plan calories programme",
+    body: [
+      "Tell me in your check-in or in Messages and I'll update it. To swap a single food, tap Swap next to it on your Nutrition page.",
+    ],
+  },
+  {
+    slug: "streaks",
+    title: "How streaks work",
+    category: "plan",
+    plans: ["self"],
+    keywords: "streak streaks home missed",
+    body: [
+      "Home counts your weigh-ins and food days over the fortnight. You need 8 of each for a fair review.",
+      "Missed a day? Just carry on. It's the fortnight that counts, not perfection.",
+    ],
+  },
+  {
+    slug: "going-on-holiday",
+    title: "Going on holiday",
+    category: "plan",
+    keywords: "holiday away travel trip hotel pause",
+    body: ["Set your dates in Holiday mode. Your workouts switch to what you'll have with you, food can get simpler, and check-ins pause until you're back."],
+    link: { href: "/app/holiday", label: "Open Holiday mode" },
+  },
+
+  // Food and swaps
+  {
+    slug: "swap-a-food",
+    title: "Swapping a food",
+    category: "food",
+    keywords: "swap food don't like replace alternative",
+    body: ["Tap Swap next to any food on your Nutrition page. You'll see 2 recommended swaps with the grams worked out, or you can search for anything else."],
+  },
+  {
+    slug: "eating-out",
+    title: "Eating out",
+    category: "food",
+    keywords: "restaurant eating out menu takeaway pub",
+    body: ["Tap Get help choosing and take a photo of the menu. You'll get a few sensible picks from what's actually on it, then log what you had as normal."],
+  },
+  {
+    slug: "barcode",
+    title: "Scanning a barcode",
+    category: "food",
+    keywords: "barcode scan scanner camera food packet",
+    body: [
+      "In the food picker, tap Scan and point your camera at the barcode. If it isn't found, you can add it yourself and it's saved for next time.",
+      "Camera won't open on iPhone? Go to Settings, then Safari, then Camera, and choose Allow.",
+    ],
+  },
+  {
+    slug: "logging-food-fast",
+    title: "Logging food quicker",
+    category: "food",
+    keywords: "log food quick fast saved meals same as yesterday diary",
+    body: ["Eat the same breakfast most days? Save it as a meal and add it in one tap, or use Same as yesterday. Your recent foods show first when you search."],
+  },
+
+  // Training
+  {
+    slug: "logging-sets",
+    title: "Logging sets and drop sets",
+    category: "train",
+    keywords: "log sets reps weight drop set intensifier rir rpe",
+    body: [
+      "Tap each set to log your weight and reps. For drop sets, mini-sets and clusters, tap the panel beside the set and log each part.",
+      "Got a set wrong after you finished? Open the workout under Recent workouts on Train and fix it.",
+    ],
+  },
+  {
+    slug: "exercise-demos",
+    title: "How do I do this exercise?",
+    category: "train",
+    keywords: "demo video how exercise form technique",
+    body: ["In your workout, tap Demo next to the exercise to watch how it's done, where there's a video. If you're not sure, pick a weight you can control and focus on a smooth, full range."],
+  },
+
+  // Billing and account
+  {
+    slug: "cancel-self",
+    title: "How do I cancel?",
+    category: "bill",
+    plans: ["self"],
+    keywords: "cancel stop subscription end leave",
+    body: [
+      "Go to Account, then Change card, see receipts or cancel. Tap Cancel plan and that's it, no need to message anyone.",
+      "You keep full use of your app until the end of the month you've paid for. After that you can still look back at everything, you just can't add anything new.",
+    ],
+    link: { href: "/app/subscribe", label: "Go to Account" },
+  },
+  {
+    slug: "card-self",
+    title: "Changing my card or a failed payment",
+    category: "bill",
+    plans: ["self"],
+    keywords: "card payment failed declined update billing receipts invoice",
+    body: [
+      "Go to Account, then Change card, see receipts or cancel. You can update your card and download receipts there.",
+      "If a payment fails, you've got 7 days to sort it before your app goes read-only.",
+    ],
+    link: { href: "/app/subscribe", label: "Go to Account" },
+  },
+  {
+    slug: "when-charged",
+    title: "When am I charged?",
+    category: "bill",
+    plans: ["self"],
+    keywords: "charged charge free days trial pay when price twice",
+    body: [
+      `Your ${SELF_GUIDED.freeDays} free days start when you add your card. Your first £${PRICE} is taken when they end, then on the same date each month.`,
+      "Seeing two payments? Your bank may show a small hold from when your card was checked. It drops off by itself within a few days.",
+    ],
+  },
+  {
+    slug: "refunds",
+    title: "Refunds",
+    category: "bill",
+    plans: ["self"],
+    keywords: "refund money back cooling off",
+    body: ["Send me a message through Contact support and I'll look at it with you. The details are in the self-guided terms."],
+    link: { href: "/terms", label: "Read the terms" },
+  },
+  {
+    slug: "move-to-coaching",
+    title: "Moving to coaching with me",
+    category: "bill",
+    plans: ["self", "trial"],
+    keywords: "upgrade coached coaching prep lifestyle adam personal",
+    body: ["If you'd like me checking in with you each week, have a look at Lifestyle and Prep coaching. Everything you've logged comes with you."],
+    link: { href: "/app/join-coaching", label: "See coaching options" },
+  },
+  {
+    slug: "paying-coached",
+    title: "Paying for coaching",
+    category: "bill",
+    plans: ["coached"],
+    keywords: "pay payment bank transfer charged price",
+    body: ["Coaching is paid by bank transfer. Pay 3 months upfront and you get 10% off. Your bank details are in your welcome message, or ask me in Messages."],
+  },
+  {
+    slug: "ending-coaching",
+    title: "Pausing or ending coaching",
+    category: "bill",
+    plans: ["coached"],
+    keywords: "cancel stop end pause leave",
+    body: ["Just let me know in Messages before your next payment's due. No forms, no fuss."],
+  },
+  {
+    slug: "trial-ends",
+    title: "What happens when my trial ends?",
+    category: "bill",
+    plans: ["trial"],
+    keywords: "cancel end trial charged pay card finish",
+    body: ["Nothing is charged. Your app goes read-only, so you can look back at everything, and you can pick a plan from Coaching options if you'd like to carry on."],
+    link: { href: "/app/join-coaching", label: "See coaching options" },
+  },
+  {
+    slug: "my-data",
+    title: "Your data and privacy",
+    category: "bill",
+    keywords: "data privacy delete account gdpr photos",
+    body: ["Your photos, logs and check-ins are private to you and me. The privacy policy explains what's kept and why. To have your account deleted, just ask."],
+    link: { href: "/privacy", label: "Read the privacy policy" },
+  },
+
+  // Health and injuries
+  {
+    slug: "injury",
+    title: "I've picked up an injury",
+    category: "health",
+    keywords: "injury injured pain hurt sore niggle",
+    body: [
+      "If something hurts sharply, stop that exercise and see your GP or a physio. The app can't diagnose anything.",
+      "For niggles, tell me so we can work around it. On self-guided, use Anything you'd like to change? at your check-in and tick Sore area: your plan swaps out the exercises that load it.",
+    ],
+  },
+  {
+    slug: "unwell",
+    title: "Ill, pregnant or on new medication",
+    category: "health",
+    keywords: "ill sick unwell pregnant pregnancy medication doctor condition",
+    body: [
+      "If you're ill, rest. Tick Ill at your next check-in and your plan holds steady.",
+      "If you're pregnant or have a new health condition or medication, please speak to your GP before carrying on, and let me know so I can pause or change your plan.",
+    ],
+  },
+];
+
+export type HelpItem = Omit<HelpArticle, "plans"> & { plans?: HelpPlan[] };
+
+/** Articles a plan sees, starter ones first then Adam's own. */
+export function articlesFor(plan: HelpPlan, extra: HelpItem[] = []) {
+  return [...ARTICLES, ...extra].filter((a) => !a.plans || a.plans.includes(plan));
+}
+
+export const MOST_ASKED: Record<HelpPlan, string[]> = {
+  self: ["cancel-self", "calories-didnt-change", "check-in-due", "injury"],
+  coached: ["paying-coached", "weekly-check-in", "going-on-holiday", "injury"],
+  trial: ["trial-ends", "how-the-trial-works", "weighing-in", "injury"],
+};
+
+/** Simple word match on title, keywords and text. Best matches first. */
+export function searchArticles<T extends Pick<HelpArticle, "title" | "keywords" | "body">>(q: string, list: T[]): T[] {
+  const words = q
+    .toLowerCase()
+    .split(/[^a-z0-9-]+/)
+    .filter((w) => w.length > 2);
+  if (!words.length) return [];
+  return list
+    .map((a) => {
+      const title = a.title.toLowerCase();
+      const keys = a.keywords.toLowerCase();
+      const text = a.body.join(" ").toLowerCase();
+      let score = 0;
+      for (const w of words) {
+        const stem = w.length > 4 ? w.replace(/(ing|ed|es|s)$/, "") : w;
+        if (title.includes(stem)) score += 3;
+        if (keys.includes(stem)) score += 2;
+        else if (text.includes(stem)) score += 1;
+      }
+      return { a, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((x, y) => y.score - x.score)
+    .map((x) => x.a);
+}
+
+/** The date a reply is due: N working days (Mon to Fri) after a moment, as YYYY-MM-DD in the given time zone. */
+export function replyByDate(from: string | Date, tz = "Europe/London", days = REPLY_WORKING_DAYS) {
+  const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(from));
+  const d = new Date(`${ymd}T12:00:00Z`);
+  let left = days;
+  while (left > 0) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) left--;
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+export const niceDate = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+export const shortDate = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Adam's own article from the database, in the same shape as the starter ones. */
+export function fromDb(r: { id: string; title: string; body: string; category: string; plans: string[] | null; keywords: string | null }): HelpItem {
+  return {
+    slug: `a-${r.id}`,
+    title: r.title,
+    category: (CATEGORIES.some((c) => c.key === r.category) ? r.category : "start") as HelpCategory,
+    plans: (r.plans ?? []).filter((p): p is HelpPlan => p === "self" || p === "coached" || p === "trial"),
+    keywords: r.keywords ?? "",
+    body: r.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean),
+  };
+}
+
+export const STATUS_LABEL: Record<string, string> = { open: "Waiting", answered: "Answered", closed: "Sorted" };

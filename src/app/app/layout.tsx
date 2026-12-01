@@ -35,9 +35,14 @@ export default async function ClientLayout({ children }: { children: React.React
         <div className="capp-top">
           <Brand href="/app" />
           {mode === "client" ? (
-            <form action={signOut}>
-              <button className="link small">Sign out</button>
-            </form>
+            <div className="capp-top-right">
+              <Link href="/app/help" className="small" style={{ color: "var(--fg)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.help}</span>Help
+              </Link>
+              <form action={signOut}>
+                <button className="link small">Sign out</button>
+              </form>
+            </div>
           ) : (
             <form action={backToCoach}>
               <input type="hidden" name="to" value={mode === "view" ? "client" : "coach"} />
