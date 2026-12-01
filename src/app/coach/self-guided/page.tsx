@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { SELF_GUIDED, SUB_LABEL, subscriptionOk } from "@/lib/self-guided";
+import { INJURY_AREAS, SCREENING } from "@/lib/options";
+import { approveSelfGuided, offerCoachingInstead } from "@/app/actions/coach";
 
 type Row = {
   id: string;
@@ -12,11 +14,33 @@ type Row = {
 type Review = { client_id: string; created_at: string; outcome: string; lever: string | null; after: { kcal?: number; steps?: number; cardio?: number }; flag: string | null };
 
 const GOAL: Record<string, string> = { fat_loss: "Fat loss", muscle: "Build muscle", maintain: "Fitter and healthier" };
+type Hold = {
+  client_id: string;
+  reason: string;
+  created_at: string;
+  profiles: { full_name: string | null } | null;
+};
+type HoldIntake = { client_id: string; screening: Record<string, boolean> | null; screening_details: string | null; injury_areas: string[] | null; injuries: string | null };
+
+const HOLD_NOTE: Record<string, string> = {
+  approved: "Approved. They've had a message to add their card and start.",
+  coaching: "Done. They're on your New sign-ups list as a coaching application.",
+  needs_adam: "Their plans couldn't be given automatically, so they're still waiting. Give them a programme and nutrition plan yourself, then approve again.",
+  sql: "This needs a quick database update first: run 0044_health_holds.sql in Supabase.",
+  error: "Something went wrong. Please try again.",
+};
+
 const short = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** Adam's view of the self-guided tier. Nothing here needs a reply: flags are for information only. */
-export default async function SelfGuidedPage() {
+export default async function SelfGuidedPage({ searchParams }: { searchParams: Promise<{ hold?: string }> }) {
   const { supabase } = await requireCoach();
+  const { hold: holdNote } = await searchParams;
+  // Waiting for Adam's OK (0044). Before that SQL there's no table, so nobody is listed.
+  const holds = ((await supabase.from("sg_holds").select("client_id, reason, created_at, profiles(full_name)").order("created_at")).data ?? []) as unknown as Hold[];
+  const holdIntake = holds.length
+    ? (((await supabase.from("client_intake").select("client_id, screening, screening_details, injury_areas, injuries").in("client_id", holds.map((h) => h.client_id))).data ?? []) as HoldIntake[])
+    : [];
   const { data } = await supabase
     .from("profiles")
     .select("id, full_name, created_at, subscriptions(status, past_due_since, current_period_end, cancel_at_period_end), sg_plans(goal, start_kcal, break_until)")
@@ -41,6 +65,46 @@ export default async function SelfGuidedPage() {
       <p className="muted small" style={{ margin: 0 }}>
         £{SELF_GUIDED.monthly} a month each. Their targets update by your rules every 2 weeks. Flags are for your information; nobody is waiting on a reply.
       </p>
+      {holdNote && HOLD_NOTE[holdNote] ? <p className={`alert small${holdNote === "approved" || holdNote === "coaching" ? " ok" : ""}`}>{HOLD_NOTE[holdNote]}</p> : null}
+      {holds.length ? (
+        <div className="card">
+          <h2>Waiting for your OK</h2>
+          {holds.map((h) => {
+            const i = holdIntake.find((x) => x.client_id === h.client_id);
+            const yes = SCREENING.filter((q) => i?.screening?.[q.key]);
+            const sore = INJURY_AREAS.filter((a) => i?.injury_areas?.includes(a.value)).map((a) => a.label);
+            return (
+              <div key={h.client_id} className="stack" style={{ gap: 6, padding: "10px 0", borderTop: "1px solid var(--line)" }}>
+                <Link href={`/coach/clients/${h.client_id}`}>
+                  <b>{h.profiles?.full_name || "New sign-up"}</b>
+                </Link>
+                <span className="muted small">
+                  {h.reason === "health" ? "Health answer" : "Plans couldn't be given automatically"} · {short(h.created_at)}
+                </span>
+                {yes.length ? (
+                  <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                    {yes.map((q) => (
+                      <li key={q.key}>{q.q}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {i?.screening_details ? <span className="small">“{i.screening_details}”</span> : null}
+                {sore.length || i?.injuries ? <span className="small muted">Injuries: {[sore.join(", "), i?.injuries].filter(Boolean).join(" · ")}</span> : null}
+                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                  <form action={approveSelfGuided}>
+                    <input type="hidden" name="id" value={h.client_id} />
+                    <button className="btn primary small">Approve self-guided</button>
+                  </form>
+                  <form action={offerCoachingInstead}>
+                    <input type="hidden" name="id" value={h.client_id} />
+                    <button className="btn small">Offer coaching instead</button>
+                  </form>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
       {rows.length === 0 ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>

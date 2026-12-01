@@ -38,6 +38,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
 
   const on = (id: Parameters<typeof cardOn>[1]) => cardOn(h.choices, id);
   const pending = profile.status === "pending";
+  // Self-guided waiting for Adam's OK after a health answer (0044). Before that SQL there's no table: no hold.
+  const hold = pending ? ((await supabase.from("sg_holds").select("reason").eq("client_id", user.id).maybeSingle()).data as { reason: string } | null) : null;
   const selfGuided = profile.status === "self_guided";
   const sg = selfGuided
     ? await Promise.all([
@@ -107,7 +109,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         <p className="alert ok">You&apos;re in. Your free days have started, and your plan is ready below.</p>
       ) : sp.welcome === "health" || sp.welcome === "needs_adam" ? (
         <p className="alert ok">
-          Thanks! {sp.welcome === "health" ? "Because of your health answers" : "From your answers"}, self-guided isn&apos;t quite the right fit, so your answers have gone straight to Adam as a coaching application. He&apos;ll be in touch. Nothing has been charged.
+          Thanks! {sp.welcome === "health" ? "Because of your health or injury answers" : "From your answers"}, Adam will check self-guided is right for you before your plan starts. Nothing has been charged.
         </p>
       ) : sp.welcome === "competitor" ? (
         <p className="alert ok">Thanks! With a show coming up, you&apos;ll want Adam&apos;s eyes on your prep, so your answers have gone straight to him for Prep coaching. He&apos;ll be in touch. Nothing has been charged.</p>
@@ -140,7 +142,17 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         />
       ) : null}
 
-      {pending ? (
+      {hold ? (
+        <div className="card">
+          <h2>Awaiting Adam&apos;s OK</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            {hold.reason === "health"
+              ? "Because of your health or injury answers, Adam is checking self-guided is safe and right for you."
+              : "Adam is checking your answers so your plan fits you."}{" "}
+            Once he&apos;s confirmed, you&apos;ll get a message here and can start your free days. Nothing is charged until then.
+          </p>
+        </div>
+      ) : pending ? (
         <div className="card">
           <h2>What happens next</h2>
           <p className="muted" style={{ margin: 0 }}>

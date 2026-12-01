@@ -17,6 +17,7 @@ import {
   FEDERATIONS,
   GOALS,
   GYM_PRESETS,
+  INJURY_AREAS,
   MAX_FOCUS_AREAS,
   NUTRITION_STYLES,
   SCREENING,
@@ -55,6 +56,9 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
   }, [step]);
 
   const flagged = Object.values(screen).includes("yes");
+  // Serious answers wait for Adam's OK; the others tick "fit to train" and carry on (0044).
+  const serious = SCREENING.some((s) => s.serious && screen[s.key] === "yes");
+  const otherYes = SCREENING.some((s) => !s.serious && screen[s.key] === "yes");
 
   function next() {
     const section = formRef.current?.querySelector<HTMLElement>(`[data-step="${step}"]`);
@@ -445,10 +449,40 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
               </div>
             </fieldset>
           ))}
+          {screen.joints === "yes" ? (
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="stack">
+              <legend className="small" style={{ fontWeight: 600, marginBottom: 6 }}>
+                Where is it? <span className="hint">(tick any)</span>
+              </legend>
+              <div className="choices">
+                {INJURY_AREAS.map((a) => (
+                  <label key={a.value} className="choice">
+                    <input type="checkbox" name="injury_areas" value={a.value} />
+                    {a.label}
+                  </label>
+                ))}
+              </div>
+              {start !== "apply" ? <span className="muted small">Your programme swaps out exercises that load these areas.</span> : null}
+            </fieldset>
+          ) : null}
           {flagged ? (
             <label className="field">
               Tell Adam a little more about your yes answers
               <textarea className="ctl" name="screening_details" required />
+            </label>
+          ) : null}
+          {serious ? (
+            start === "apply" ? null : (
+              <p className="alert small" style={{ margin: 0 }}>
+                {start === "self"
+                  ? "Thanks for being honest. Adam will check your answers before your plan starts, to make sure self-guided is right for you. Nothing is charged while you wait."
+                  : "Thanks for being honest. Adam will check your answers before your plan is given."}
+              </p>
+            )
+          ) : otherYes ? (
+            <label className="check">
+              <input type="checkbox" name="fit_to_train" required />
+              <span>I&apos;m fit to train. I&apos;ve checked with my GP or physio if I&apos;m unsure, and I&apos;ll stop any exercise that causes pain.</span>
             </label>
           ) : null}
         </section>

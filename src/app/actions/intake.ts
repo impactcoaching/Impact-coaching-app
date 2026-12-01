@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
-import { ALLERGIES, ALL_EQUIPMENT, CLASS_FOCUS, EATS, FOCUS_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
+import { ALLERGIES, ALL_EQUIPMENT, CLASS_FOCUS, EATS, FOCUS_AREAS, INJURY_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
 
 export type IntakeState = { error?: string } | undefined;
 
@@ -58,6 +58,7 @@ const schema = z.object({
   consent_photos: z.enum(["on"]).optional(),
   consent_marketing: z.enum(["on"]).optional(),
   consent_contact: z.enum(["on"]).optional(),
+  fit_to_train: z.enum(["on"]).optional(),
   start: z.enum(["trial", "apply", "self"]).default("apply"),
 });
 
@@ -82,7 +83,13 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     if (v !== "yes" && v !== "no") return { error: "Please answer every health question" };
     screening[s.key] = v === "yes";
   }
-  const screeningFlag = Object.values(screening).some(Boolean);
+  // Only the serious answers wait for Adam (0044). A joint problem, another condition or medication: they confirm they're fit to train.
+  const screeningFlag = SCREENING.some((s) => s.serious && screening[s.key]);
+  const otherYes = SCREENING.some((s) => !s.serious && screening[s.key]);
+  if (otherYes && !screeningFlag && d.fit_to_train !== "on") return { error: "Please tick that you're fit to train" };
+  // Sore areas, ticked or written in "Any injuries": auto-given programmes swap out exercises that load them.
+  const areaTicks = form.getAll("injury_areas").map(String);
+  const injuryAreas = INJURY_AREAS.filter((a) => areaTicks.includes(a.value) || a.words.test(d.injuries ?? "")).map((a) => a.value as string);
 
   const intake = {
     client_id: user.id,
@@ -114,7 +121,10 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   };
   // Competitors say whether they're in prep or growing (0042). The show date stays optional either way.
   const compPhase = d.competes === "yes" ? (d.comp_phase ?? (d.goal === "muscle" ? "offseason" : "prep")) : null;
-  let { error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase });
+  const health = { injury_areas: injuryAreas, fit_to_train_at: otherYes && d.fit_to_train === "on" ? new Date().toISOString() : null };
+  let { error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase, ...health });
+  // Before 0044 there's no injury_areas or fit_to_train_at column: save without them.
+  if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") ({ error: intakeError } = await supabase.from("client_intake").upsert({ ...intake, comp_phase: compPhase }));
   // Before 0042 there's no comp_phase column: save without it.
   if (intakeError?.code === "42703" || intakeError?.code === "PGRST204") ({ error: intakeError } = await supabase.from("client_intake").upsert(intake));
   // Before 0030 (eats, allergies) or 0020/0026/0027 (focus, focus_areas) those columns are missing: save the rest without.
@@ -158,8 +168,8 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     if (d.height_cm == null || d.start_weight_kg == null) return { error: "Please add your height and weight, so your nutrition plan fits you" };
     const { error: placeError } = await supabase.from("profiles").update({ country: d.country, time_zone: d.time_zone ?? null }).eq("id", user.id);
     if (placeError) return { error: "Something went wrong. Please try again." };
-    // Self-guided: Adam's templates are given straight away. Health answers, a show within 20 weeks, or a food or
-    // medical note that needs Adam send them to him as a coaching application instead.
+    // Self-guided: Adam's templates are given straight away. A serious health answer, or a food or medical note that
+    // needs Adam, waits for his OK (nothing charged). A show within 20 weeks goes to him for Prep coaching.
     const { data: started, error: sgError } = await supabase.rpc("start_self_guided");
     // Adam: no more than 15 working sets a workout (needs 0043_self_guided_sets.sql; harmless before it).
     await supabase.rpc("trim_my_programme");

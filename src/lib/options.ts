@@ -178,15 +178,25 @@ export const COUNTRIES = [
 ] as const;
 
 // Health screening, based on the widely used PAR-Q questions.
+// serious: a yes waits for Adam's OK before an auto-given plan (self-guided, trials). The others tick "fit to train" (0044).
 export const SCREENING = [
-  { key: "heart", q: "Has a doctor ever said you have a heart condition or high blood pressure?" },
-  { key: "chest_pain", q: "Do you get chest pain at rest, in daily life, or when you exercise?" },
-  { key: "dizzy", q: "Have you lost your balance from dizziness, or lost consciousness, in the last 12 months?" },
-  { key: "condition", q: "Do you have any other long-term medical condition, such as diabetes?" },
-  { key: "medication", q: "Do you take any prescribed medication for a long-term condition?" },
-  { key: "joints", q: "Do you have a bone, joint or soft tissue problem that could get worse with exercise?" },
-  { key: "pregnant", q: "Are you pregnant, or have you given birth in the last 12 months?" },
-  { key: "eating", q: "Have you ever had, or been treated for, an eating disorder?" },
+  { key: "heart", q: "Has a doctor ever said you have a heart condition or high blood pressure?", serious: true },
+  { key: "chest_pain", q: "Do you get chest pain at rest, in daily life, or when you exercise?", serious: true },
+  { key: "dizzy", q: "Have you lost your balance from dizziness, or lost consciousness, in the last 12 months?", serious: true },
+  { key: "condition", q: "Do you have any other long-term medical condition, such as diabetes?", serious: false },
+  { key: "medication", q: "Do you take any prescribed medication for a long-term condition?", serious: false },
+  { key: "joints", q: "Do you have a bone, joint or soft tissue problem that could get worse with exercise?", serious: false },
+  { key: "pregnant", q: "Are you pregnant, or have you given birth in the last 12 months?", serious: true },
+  { key: "eating", q: "Have you ever had, or been treated for, an eating disorder?", serious: true },
+] as const;
+
+/** Sore areas. Auto-given programmes swap out exercises that load them (0044 injury_rules). */
+export const INJURY_AREAS = [
+  { value: "knees", label: "Knees", words: /knee/i },
+  { value: "lower_back", label: "Lower back", words: /lower back|back pain|bad back|spine|disc|sciatica|lumbar/i },
+  { value: "shoulders", label: "Shoulders", words: /shoulder|rotator/i },
+  { value: "hips", label: "Hips", words: /\bhips?\b/i },
+  { value: "wrists", label: "Wrists or elbows", words: /wrist|elbow/i },
 ] as const;
 
 export const POLICY_VERSION = "2026-11-draft";
