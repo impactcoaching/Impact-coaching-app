@@ -18,6 +18,11 @@ const she = process.env.NEXT_PUBLIC_COACH_PRONOUN?.trim().toLowerCase() === "she
 /** Where the coach is based, for the privacy policy and terms. */
 export const COACH_COUNTRY = pick(process.env.NEXT_PUBLIC_COACH_COUNTRY, "New Zealand");
 
+const sydney = process.env.NEXT_PUBLIC_DATA_REGION?.trim().toLowerCase() === "sydney";
+/** Where the database and app server run (NEXT_PUBLIC_DATA_REGION: london or sydney), for the privacy policy. */
+export const DATA_CITY = sydney ? "Sydney, Australia" : "London, UK";
+export const DATA_COUNTRY = sydney ? "Australia" : "the UK";
+
 /** "he" or "she" (NEXT_PUBLIC_COACH_PRONOUN). */
 export const HE = she ? "she" : "he";
 /** "him" or "her". */

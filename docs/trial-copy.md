@@ -1,13 +1,13 @@
 # Setting up a copy of the app for another coach
 
-A separate copy runs from this same code, with its own website and its own database. The other coach and their clients can never see Adam's clients, and Adam's app doesn't change at all. Cost: NZ$0 on the free Supabase and Vercel plans.
+A separate copy runs from this same code, with its own website and its own database. The other coach and their clients can never see Adam's clients, and Adam's app doesn't change at all. Cost: NZ$0 on a free Supabase organisation, or about NZ$17 a month as a project in your Pro one. Vercel is free.
 
 Takes about 30 minutes. You'll need the other coach's name, email address and (optionally) a colour.
 
 ## 1. Database (Supabase, free)
 
-1. Sign in at [supabase.com](https://supabase.com). Top left, open the organisation menu and pick **New organisation**. Name it after the coach, and pick the **Free** plan. (A new project inside your own Pro organisation would cost about NZ$17 a month, so keep it separate.)
-2. In that new organisation, **New project**. Give it a name, make a strong database password (save it somewhere), and pick the region **West EU (London)**. The privacy page says data is stored in London, so keep it there.
+1. Sign in at [supabase.com](https://supabase.com). Either use your own organisation (about NZ$17 a month extra, with backups) or make a **New organisation** on the **Free** plan (NZ$0, pauses after a week unused).
+2. In that new organisation, **New project**. Give it a name, make a strong database password (save it somewhere), and pick the region nearest the coach's clients: **Oceania (Sydney)** for NZ or Australia, **West EU (London)** for the UK. If it asks about compute size, leave it on the smallest.
 3. When it's ready, open **SQL Editor**, then **New query**. Paste the whole of `part-01-of-04.sql`, press **Run**, and wait for "Part 1 of 4 done". Then do part 2, 3 and 4 the same way, in order. If it asks you to confirm a "destructive operation" on part 4, say yes: it only clears your templates out of the copy.
 4. **Authentication > URL Configuration**: set **Site URL** to the copy's web address from step 2.2 below (for example `https://sam-coaching.vercel.app`), and add the same address followed by `/**` under **Redirect URLs**.
 5. **Authentication > Emails > Templates**, change the two links so they work in any email app:
@@ -33,10 +33,13 @@ Takes about 30 minutes. You'll need the other coach's name, email address and (o
 | `NEXT_PUBLIC_COACH_PRONOUN` | `he` or `she` |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | the coach's email |
 
+   Also add `NEXT_PUBLIC_DATA_REGION` = `sydney` if the database is in Sydney (the privacy page says where data is kept).
+
    Optional: `NEXT_PUBLIC_ACCENT` (a colour like `#4f9dff`; plain blue if left out), `NEXT_PUBLIC_WORDMARK` (the word top left; the first word of the business name if left out), `NEXT_PUBLIC_COACH_COUNTRY` (New Zealand if left out).
 
    Leave out everything Stripe, Resend and Anthropic. Self-guided, the free trial, reminder emails and the AI helpers stay off in the copy.
 4. Press **Deploy**.
+5. **Settings > Functions > Function Region**: pick the same city as the database (Sydney, `syd1`, or London, `lhr1`), save, then **Deployments > ... > Redeploy**. Keeping the app server next to the database keeps it quick.
 
 ## 3. Make them the coach
 
