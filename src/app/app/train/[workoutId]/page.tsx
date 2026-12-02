@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { loadMuscles } from "@/lib/muscles-load";
 import { needsGpCheck } from "@/lib/trial-server";
 import { requireClientView } from "@/lib/auth";
 import type { IntensifierPart, PlanExercise } from "@/lib/training";
@@ -95,6 +96,9 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       swappedFrom: swapped ? (p.exercise as Lib).name : null,
     };
   });
+  // Muscles worked, for the chips under each exercise (empty until 0061_exercise_guides.sql is run).
+  const muscles = await loadMuscles(supabase, exercises.map((e) => e.exercise_id));
+  exercises.forEach((e) => Object.assign(e, muscles[e.exercise_id] ?? {}));
   // Warm-up, cool-down and extra mobility, built from this session's muscles (0054_warmups.sql adds Adam's switches).
   const { data: cs } = await supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle();
   const warmSettings = readWarmSettings(cs as Record<string, unknown> | null);

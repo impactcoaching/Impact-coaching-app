@@ -8,6 +8,8 @@ import { finishWorkout } from "@/app/actions/training";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_VIDEO_SECONDS, VideoTooLong, shrinkVideo } from "@/lib/shrink-video";
 import { DemoPlayer } from "@/components/DemoPlayer";
+import { InfoButton, MuscleChips } from "@/components/ExerciseGuide";
+import type { MuscleKey } from "@/lib/muscles";
 import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type AddedExercise, type DraftPart, type DraftRow } from "@/lib/workout-draft";
 import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
@@ -25,6 +27,9 @@ export type TrackerExercise = PlanExercise & {
   lastParts: Record<string, IntensifierPart[]>; // "work3" -> drops / mini-sets last time
   swappedFrom?: string | null; // holiday mode: the exercise this replaces
   muscle?: string | null;
+  /** Muscles worked (0061_exercise_guides.sql). */
+  main?: MuscleKey[];
+  also?: MuscleKey[];
   /** Working sets in the plan. Anything above this was added by the client today. */
   planned?: number;
   /** An exercise the client added today, not in the plan. */
@@ -394,7 +399,10 @@ export function Tracker({
                   {labels[i]}
                   {linked && !e.linked_to_previous ? ` · ${groupName(groupSizeFrom(i))}, no rest between` : ""}
                 </span>
-                <h2>{e.name}</h2>
+                <div className="nm">
+                  <h2>{e.name}</h2>
+                  <InfoButton exerciseId={e.exercise_id} name={e.name} />
+                </div>
                 {e.added ? <div className="muted small">Added today · just this session</div> : null}
                 {e.swappedFrom ? (
                   <div className="st-swapped">
@@ -407,6 +415,7 @@ export function Tracker({
                   {e.tempo ? ` · tempo ${e.tempo}` : ""}
                   {e.rest_seconds ? ` · rest ${mmss(e.rest_seconds)}` : ""}
                 </div>
+                <MuscleChips main={e.main ?? []} also={e.also ?? []} max={3} />
               </div>
               {e.has_demo ? (
                 <button className="mini pink" onClick={() => setDemoFor(e)} data-tour="demo">
