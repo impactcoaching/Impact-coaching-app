@@ -37,7 +37,7 @@ where id = (select id from auth.users where email = 'YOUR EMAIL');
 
 ## A copy for another coach
 
-The same code can run as a separate app for another coach, with its own database, name and colours. See [docs/trial-copy.md](docs/trial-copy.md). Coach name, business name, colours and contact email live in `src/lib/brand.ts`; use those constants in new client-facing text instead of writing "Adam" or "Impact".
+The same code can run as a separate app for another coach, with its own database, name and colours. See [docs/trial-copy.md](docs/trial-copy.md). The server region is set in each Vercel project (Settings > Functions), not in vercel.json, so each copy can sit next to its own database. Adam's is London (lhr1). Coach name, business name, colours and contact email live in `src/lib/brand.ts`; use those constants in new client-facing text instead of writing "Adam" or "Impact".
 
 ## Privacy and security
 
