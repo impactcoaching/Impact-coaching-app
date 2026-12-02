@@ -340,3 +340,20 @@ export async function addOwnExercise(input: z.input<typeof ownExerciseInput>): P
   if (error || !data) return { error: errText(error) };
   return { exercise: data as { id: string; name: string; muscle: string; equipment: string[] } };
 }
+
+/** Set or clear the intensifier on an exercise in the client's own (or empty) workout, from the workout screen. */
+export async function setOwnIntensifier(input: { workoutId: string; rowId: string; intensifier: unknown; intensifier_on: "last" | "all" }): Promise<{ error?: string }> {
+  const { supabase, user } = await anyClient();
+  const w = uuid.safeParse(input.workoutId);
+  const r = uuid.safeParse(input.rowId);
+  const i = intensifier.safeParse(input.intensifier);
+  if (!w.success || !r.success || !i.success || !(await ownWorkout(supabase, user.id, w.data))) return { error: "Couldn't save that." };
+  const { error } = await supabase
+    .from("workout_exercises")
+    .update({ intensifier: i.data, intensifier_on: input.intensifier_on === "all" ? "all" : "last" })
+    .eq("id", r.data)
+    .eq("workout_id", w.data);
+  if (error) return { error: errText(error) };
+  revalidatePath(`/app/train/${w.data}`);
+  return {};
+}

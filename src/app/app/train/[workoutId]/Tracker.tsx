@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { finishWorkout } from "@/app/actions/training";
+import { setOwnIntensifier } from "@/app/actions/own-plans";
+import { IntensifierPanel } from "@/components/IntensifierPanel";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_VIDEO_SECONDS, VideoTooLong, shrinkVideo } from "@/lib/shrink-video";
 import { DemoPlayer } from "@/components/DemoPlayer";
@@ -15,7 +18,7 @@ import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
 import { WarmBlock, type BlockKind } from "./WarmBlock";
 import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups";
-import { effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
+import { type Intensifier, effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 
 export type TrackerExercise = PlanExercise & {
   id: string;
@@ -64,7 +67,10 @@ export function Tracker({
   action,
   blocks,
   moveDemos = {},
+  ownIntensifiers = false,
 }: {
+  /** The client's own (or empty) workout: they can set an intensifier on each exercise from here. */
+  ownIntensifiers?: boolean;
   /** Warm-up, cool-down and Adam's extra mobility for this session. */
   blocks?: { warm: Block | null; cool: Block | null; mobility: Block | null };
   /** Library exercise id by lower-case name, for moves that have a demo. */
@@ -99,6 +105,20 @@ export function Tracker({
   const fileFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
+  // Own workouts: the intensifier being set for one exercise, saved to the workout on Done.
+  const [intEdit, setIntEdit] = useState<{ rowId: string; name: string; intensifier: Intensifier | null; on: "last" | "all" } | null>(null);
+  const [intSaving, startInt] = useTransition();
+  const router = useRouter();
+  function saveIntensifier() {
+    if (!intEdit) return;
+    const edit = intEdit;
+    startInt(async () => {
+      const res = await setOwnIntensifier({ workoutId, rowId: edit.rowId, intensifier: edit.intensifier, intensifier_on: edit.on });
+      if (res.error) setError(res.error);
+      setIntEdit(null);
+      router.refresh();
+    });
+  }
   const [addBusy, setAddBusy] = useState(false);
   // Sets and exercises added today live in the draft on the phone, so they're there after leaving the page too.
   const extraSets = draft?.extra;
@@ -439,6 +459,9 @@ export function Tracker({
                 const prev = e.last[`${kind}${n}`];
                 const film = videos && kind === "work" && e.film_set === n;
                 const hasInt = kind === "work" && intOn(e, n);
+                // Own workouts: "+ Intensifier" (or Change) beside the last planned set.
+                const canSet = ownIntensifiers && !e.added && kind === "work" && n === (e.planned ?? e.work_sets);
+                const openSet = () => setIntEdit({ rowId: e.id, name: e.name, intensifier: e.intensifier, on: e.intensifier_on });
                 return (
                   <div key={k} className="srow" data-tour="set">
                     <span className={`n${kind === "warmup" ? " w" : ""}`}>{kind === "warmup" ? `W${n}` : n}</span>
@@ -448,7 +471,7 @@ export function Tracker({
                       ✓
                     </button>
                     {prev ? <span className="prev">Last time {prev}</span> : kind === "warmup" && e.rampHints && RAMP_HINTS[j] ? <span className="prev">{RAMP_HINTS[j]}</span> : null}
-                    {hasInt || film ? (
+                    {hasInt || film || canSet ? (
                       <div className="srow-extra">
                         {/* Intensifier sits beside its set and opens a side panel */}
                         {hasInt ? (
@@ -456,6 +479,11 @@ export function Tracker({
                             ⚡ {INTENSIFIERS[e.intensifier!.type].label}
                             {r.int ? " ✓" : ""}
                             {r.int && loggedText(r) ? <span className="num" style={{ fontWeight: 500 }}> · {loggedText(r)}</span> : null}
+                          </button>
+                        ) : null}
+                        {canSet ? (
+                          <button type="button" className="mini" onClick={openSet} disabled={intSaving}>
+                            {e.intensifier ? "Change intensifier" : "+ Intensifier"}
                           </button>
                         ) : null}
                         {film ? (
@@ -548,6 +576,16 @@ export function Tracker({
 
       {demoFor ? <DemoPlayer exerciseId={demoFor.exercise_id} name={demoFor.name} cues={demoFor.cues} onClose={() => setDemoFor(null)} /> : null}
 
+      {intEdit ? (
+        <IntensifierPanel
+          exerciseName={intEdit.name}
+          intensifier={intEdit.intensifier}
+          on={intEdit.on}
+          onChange={(p) => setIntEdit((cur) => (cur ? { ...cur, ...(p.intensifier !== undefined ? { intensifier: p.intensifier } : {}), ...(p.intensifier_on ? { on: p.intensifier_on } : {}) } : cur))}
+          onClose={saveIntensifier}
+          seesLabel="You'll see"
+        />
+      ) : null}
       {panel && panel.ex.intensifier ? createPortal(
         <IntensifierSheet
           ex={panel.ex}
