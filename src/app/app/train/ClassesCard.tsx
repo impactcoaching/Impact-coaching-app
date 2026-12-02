@@ -7,6 +7,7 @@ import { deleteCardioLog } from "@/app/actions/cardio";
 import { deleteOwnClass, logClass, updateClass, type ClassResult } from "@/app/actions/classes";
 import { CLASS_GROUPS, CLASS_TYPES, classTypeLabel, knownClassType, matchesClass, type ClassType } from "@/lib/classes";
 import { WEEKDAYS, weekOf, type CardioLog } from "@/lib/cardio";
+import { BRAND_SHORT, COACH_NAME } from "@/lib/brand";
 
 export type OwnClass = { id: string; name: string; class_type: string };
 
@@ -92,7 +93,7 @@ function Picker({ own, onPick, onOwn }: { own: OwnClass[]; onPick: (p: Picked) =
         + Create your own
       </button>
       <p className="muted" style={{ margin: 0, fontSize: 11 }}>
-        Class names belong to their owners. Impact isn&apos;t linked to Les Mills or City Fitness.
+        Class names belong to their owners. {BRAND_SHORT} isn&apos;t linked to Les Mills or City Fitness.
       </p>
     </div>
   );
@@ -159,7 +160,7 @@ function LogForm({ picked, today, log, onDone, onChange }: { picked: Picked; tod
         </label>
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        {type === "cardio" ? "Cardio classes count towards your weekly cardio minutes." : "Only cardio classes count towards your cardio minutes. Adam sees them all."}
+        {type === "cardio" ? "Cardio classes count towards your weekly cardio minutes." : `Only cardio classes count towards your cardio minutes. ${COACH_NAME} sees them all.`}
       </p>
       <Submit label={log ? "Save changes" : "Save class"} />
       {state?.error ? (

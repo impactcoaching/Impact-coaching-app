@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
 import { STATUS_LABEL, niceDate, replyByDate, topicLabel } from "@/lib/help";
 import { closeOwnRequest, sendSupportFollowUp } from "@/app/actions/support";
+import { COACH_NAME } from "@/lib/brand";
 
 const when = (s: string, tz: string | null) =>
   new Date(s).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz || "Europe/London" });
@@ -43,13 +44,13 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
             <div key={m.id} className={`sup-bubble${mine ? " me" : " adam"}`}>
               <div style={{ whiteSpace: "pre-wrap" }}>{m.body}</div>
               <small>
-                {mine ? "You" : "Adam"} · {when(m.created_at, profile.time_zone)}
+                {mine ? "You" : `${COACH_NAME}`} · {when(m.created_at, profile.time_zone)}
               </small>
             </div>
           );
         })}
       </div>
-      {req.status === "open" && !sp.sent ? <p className="muted small" style={{ margin: 0 }}>Waiting for Adam. Reply due by {niceDate(due)}.</p> : null}
+      {req.status === "open" && !sp.sent ? <p className="muted small" style={{ margin: 0 }}>Waiting for {COACH_NAME}. Reply due by {niceDate(due)}.</p> : null}
       {sp.closed ? <p className="alert ok small" style={{ margin: 0 }}>Marked as sorted. Thanks!</p> : null}
       {sp.error ? <p className="alert error small" style={{ margin: 0 }}>That didn&apos;t send. Please try again.</p> : null}
       {canWrite ? (

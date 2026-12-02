@@ -1,3 +1,4 @@
+import { COACH_NAME } from "@/lib/brand";
 // Lists used by the sign-up form and the coach screens.
 
 export const EQUIPMENT = {
@@ -141,7 +142,7 @@ export const NUTRITION_STYLES = [
   { value: "plan", label: "A meal plan to follow" },
   { value: "macros", label: "Macros I log myself" },
   { value: "portions", label: "Hand portions, no weighing" },
-  { value: "unsure", label: "Not sure, Adam can decide" },
+  { value: "unsure", label: `Not sure, ${COACH_NAME} can decide` },
 ] as const;
 
 /** How a client eats (sign-up, Dietary requirements). Picks their plan style and what Swap suggests. */

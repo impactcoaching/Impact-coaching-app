@@ -7,6 +7,7 @@ import { BodyMap } from "@/components/BodyMap";
 import { DemoPlayer } from "@/components/DemoPlayer";
 import { animFor, phase } from "@/lib/exercise-anim";
 import { MUSCLE_LABEL, hasGuide, type GuideData, type MuscleKey } from "@/lib/muscles";
+import { COACH_NAME, HIM } from "@/lib/brand";
 
 /** Main muscles in pink, the others in grey. */
 export function MuscleChips({ main, also, max = 4 }: { main: MuscleKey[]; also: MuscleKey[]; max?: number }) {
@@ -124,7 +125,7 @@ export function GuideSheet({ exerciseId, name, onClose }: { exerciseId: string; 
           <>
             {d.hasVideo ? (
               <button type="button" className="btn primary block" onClick={() => setVideo(true)}>
-                ▶ Watch Adam&apos;s demo
+                ▶ Watch {COACH_NAME}&apos;s demo
               </button>
             ) : (
               <Animation name={d.name} />
@@ -184,11 +185,11 @@ export function GuideSheet({ exerciseId, name, onClose }: { exerciseId: string; 
             ) : null}
             {d.cues ? (
               <div className="gsec">
-                <h3>Adam&apos;s cues</h3>
+                <h3>{COACH_NAME}&apos;s cues</h3>
                 <p style={{ whiteSpace: "pre-line" }}>{d.cues}</p>
               </div>
             ) : null}
-            {!hasGuide(d.guide) && !d.cues ? <p className="muted small">Adam hasn&apos;t written a guide for this one yet. Ask him in Messages if you&apos;re unsure.</p> : null}
+            {!hasGuide(d.guide) && !d.cues ? <p className="muted small">{COACH_NAME} hasn&apos;t written a guide for this one yet. Ask {HIM} in Messages if you&apos;re unsure.</p> : null}
           </>
         ) : null}
       </aside>

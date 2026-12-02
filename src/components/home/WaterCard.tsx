@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setWater } from "@/app/actions/home";
+import { COACH_NAME } from "@/lib/brand";
 
 const L = (ml: number) => (ml / 1000).toFixed(2).replace(/0$/, "");
 
@@ -27,7 +28,7 @@ export function WaterCard({ date, ml: initial, target, peak, readOnly }: { date:
     <section className="card" data-tour="home-water">
       <div className="home-head">
         <span className="eyebrow">Water</span>
-        <span className="small muted">{peak ? "Peak week: follow Adam's plan" : target ? `Target ${L(target)} L from Adam` : "No target set"}</span>
+        <span className="small muted">{peak ? `Peak week: follow ${COACH_NAME}'s plan` : target ? `Target ${L(target)} L from ${COACH_NAME}` : "No target set"}</span>
       </div>
       <div className="home-head" style={{ alignItems: "baseline" }}>
         <span className="home-big" style={{ fontSize: 34 }}>

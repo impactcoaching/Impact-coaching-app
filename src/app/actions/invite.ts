@@ -7,6 +7,7 @@ import { requireCoach } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, inviteUrl, newInvite, splitToken } from "@/lib/invite";
+import { COACH_NAME } from "@/lib/brand";
 
 const NO_KEY = "This needs one setting in Vercel first: SUPABASE_SERVICE_ROLE_KEY. Add it, redeploy, then try again.";
 
@@ -79,10 +80,10 @@ export async function acceptInvite(_prev: AcceptInviteResult, form: FormData): P
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const parts = splitToken(parsed.data.token);
   const admin = adminClient();
-  if (!parts || !admin) return { error: "This link isn't working. Please ask Adam for a new one." };
+  if (!parts || !admin) return { error: `This link isn't working. Please ask ${COACH_NAME} for a new one.` };
   const { data } = await admin.auth.admin.getUserById(parts.userId);
   const user = data?.user;
-  if (!user?.email || !inviteMatches(parts.secret, user.app_metadata)) return { error: "This link has run out or has already been used. Please ask Adam for a new one." };
+  if (!user?.email || !inviteMatches(parts.secret, user.app_metadata)) return { error: `This link has run out or has already been used. Please ask ${COACH_NAME} for a new one.` };
 
   const { error } = await admin.auth.admin.updateUserById(user.id, {
     password: parsed.data.password,

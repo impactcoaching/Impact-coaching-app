@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import { GYM_PRESETS, INJURY_AREAS } from "@/lib/options";
 import { currentKcal, keepCalories } from "@/lib/self-guided-server";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 export type ChangeResult = { done?: string; error?: string };
 type RpcError = { code?: string; message: string } | null;
@@ -99,7 +100,7 @@ export async function sendPlanNote(area: "training" | "nutrition", body: string)
   const text = body.trim().slice(0, 1000);
   if (!text) return { error: "Write a note first." };
   const r = await run("sg_note", { area, body: text });
-  return r.done ? { done: "Thanks. Adam reads these when he reviews the plans, and they help shape them. No reply is needed." } : r;
+  return r.done ? { done: `Thanks. ${COACH_NAME} reads these when ${HE} reviews the plans, and they help shape them. No reply is needed.` } : r;
 }
 
 export async function undoChange(changeId: string) {

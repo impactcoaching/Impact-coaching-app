@@ -3,6 +3,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { fromDb, type HelpItem } from "@/lib/help";
 import { siteUrl } from "@/lib/stripe";
+import { COACH_NAME } from "@/lib/brand";
 
 /** Adam's own published help articles (0049). Empty before that SQL. */
 export async function loadExtraArticles(supabase: SupabaseClient, includeDrafts = false): Promise<HelpItem[]> {
@@ -44,7 +45,7 @@ export async function emailClientReply(clientId: string, first: string, subject:
     if (!to) return;
     await sendEmail(
       to,
-      `Adam replied: ${subject}`,
+      `${COACH_NAME} replied: ${subject}`,
       `Hi ${first || "there"},\n\n${body.slice(0, 3000)}\n\nSee it in your app, or reply there: ${site()}/app/help/requests/${requestId}`,
     );
   } catch (e) {

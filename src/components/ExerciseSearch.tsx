@@ -5,6 +5,7 @@ import { InfoButton } from "@/components/ExerciseGuide";
 import { addOwnExercise } from "@/app/actions/own-plans";
 import { exerciseMatches } from "@/lib/exercise-search";
 import { MUSCLES } from "@/lib/options";
+import { COACH_NAME } from "@/lib/brand";
 
 export type LibExercise = { id: string; name: string; muscle: string; equipment: string[] };
 
@@ -53,7 +54,7 @@ export function ExerciseSearch({ library, onPick, busy, canCreate }: { library: 
             ))}
           </select>
         </label>
-        <span className="muted small">Only you and Adam will see it.</span>
+        <span className="muted small">Only you and {COACH_NAME} will see it.</span>
         {error ? (
           <p className="alert error" role="alert" style={{ margin: 0 }}>
             {error}

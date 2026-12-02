@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import type { Block, Move } from "@/lib/warmups";
+import { COACH_NAME } from "@/lib/brand";
 
 export type BlockKind = "warmup" | "cooldown" | "mobility";
-const EYEBROW: Record<BlockKind, string> = { warmup: "Before you start", cooldown: "To finish", mobility: "From Adam · optional" };
+const EYEBROW: Record<BlockKind, string> = { warmup: "Before you start", cooldown: "To finish", mobility: `From ${COACH_NAME} · optional` };
 
 /** A warm-up, cool-down or mobility block: tick through each move, or skip the lot. Not part of the set count. */
 export function WarmBlock({

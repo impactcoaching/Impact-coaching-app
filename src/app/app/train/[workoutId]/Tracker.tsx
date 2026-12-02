@@ -19,6 +19,7 @@ import { SETS, isAbs, workingSets } from "@/lib/own-plans";
 import { WarmBlock, type BlockKind } from "./WarmBlock";
 import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups";
 import { type Intensifier, effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 export type TrackerExercise = PlanExercise & {
   id: string;
@@ -443,7 +444,7 @@ export function Tracker({
                 </button>
               ) : null}
             </div>
-            {e.notes ? <p className="small" style={{ margin: 0 }}><b>Adam:</b> {e.notes}</p> : null}
+            {e.notes ? <p className="small" style={{ margin: 0 }}><b>{COACH_NAME}:</b> {e.notes}</p> : null}
 
             <div className="srow small muted" aria-hidden="true">
               <span className="n">Set</span>
@@ -488,7 +489,7 @@ export function Tracker({
                         ) : null}
                         {film ? (
                           <button data-tour="film" className={`mini ${r.video ? "done" : "pink"}`} onClick={() => chooseVideo(k)} disabled={!!r.uploading}>
-                            {r.uploading ? r.uploading : r.video ? "Video added ✓" : "🎥 Film this set for Adam"}
+                            {r.uploading ? r.uploading : r.video ? "Video added ✓" : `🎥 Film this set for ${COACH_NAME}`}
                           </button>
                         ) : null}
                       </div>
@@ -528,7 +529,7 @@ export function Tracker({
               </button>
             </div>
             <ExerciseSearch library={library} busy={addBusy} canCreate onPick={(ex) => addExercise({ has_demo: false, cues: null, ...ex })} />
-            <span className="muted small">It goes in with {SETS.sets} sets for today only. {videos ? "Adam's programme stays as it is, and he'll see it in your workout." : "Your plan stays as it is."}</span>
+            <span className="muted small">It goes in with {SETS.sets} sets for today only. {videos ? `${COACH_NAME}'s programme stays as it is, and ${HE}'ll see it in your workout.` : "Your plan stays as it is."}</span>
           </div>
         ) : (
           <button type="button" className="btn" onClick={() => setAdding(true)}>
@@ -541,7 +542,7 @@ export function Tracker({
       <section className="card">
         <label className="field">
           <span>
-            {videos ? "Anything to tell Adam?" : "Notes for next time"} <span className="hint">(optional)</span>
+            {videos ? `Anything to tell ${COACH_NAME}?` : "Notes for next time"} <span className="hint">(optional)</span>
           </span>
           <textarea className="ctl" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Left knee felt a bit sore on the hack squat" />
         </label>
@@ -733,7 +734,7 @@ function SendVideo({ e, rows, row, onPick }: { e: TrackerExercise; rows: Record<
       })}
       {target ? (
         <button className="mini" onClick={() => onPick(key(e.id, "work", target))}>
-          🎥 Send Adam a video{ticked.length ? ` of set ${target}` : ""}
+          🎥 Send {COACH_NAME} a video{ticked.length ? ` of set ${target}` : ""}
         </button>
       ) : null}
     </div>

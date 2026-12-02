@@ -7,6 +7,7 @@ import { showsKj } from "@/lib/nutrition";
 import { syncFromStripe } from "@/lib/subscription-sync";
 import { stripeReady } from "@/lib/stripe";
 import { GOALS } from "@/lib/options";
+import { COACH_NAME } from "@/lib/brand";
 
 const ERRORS: Record<string, string> = {
   agree: "Please tick the box to say you've read the terms.",
@@ -109,7 +110,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
         </Link>
         <Link href="/app/join-coaching" className="card row" style={{ justifyContent: "space-between", textDecoration: "none", color: "var(--fg)" }}>
           <span>
-            <b>Coaching with Adam</b>
+            <b>Coaching with {COACH_NAME}</b>
             <br />
             <span className="muted small">Your own plan and a weekly video reply</span>
           </span>
@@ -133,7 +134,7 @@ export default async function SubscribePage({ searchParams }: { searchParams: Pr
       {sp.pending ? (
         <p className="alert small">
           Thanks! Stripe is still confirming your card. Give it a minute, then pull down to refresh. Don&apos;t start again, or you could be signed up twice.
-          {why ? <span className="muted" style={{ display: "block", marginTop: 6, fontSize: 12 }}>Details for Adam: {why}</span> : null}
+          {why ? <span className="muted" style={{ display: "block", marginTop: 6, fontSize: 12 }}>Details for {COACH_NAME}: {why}</span> : null}
         </p>
       ) : null}
       {sp.cancelled ? <p className="alert small">No problem, nothing was taken. Your plan is here whenever you&apos;re ready.</p> : null}

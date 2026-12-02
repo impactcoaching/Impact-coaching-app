@@ -3,6 +3,7 @@ import { requireClientView } from "@/lib/auth";
 import { todayIn } from "@/lib/nutrition";
 import { daysUntil, litres, peakDate, peakLabel, shortDate, type PeakDay } from "@/lib/peak";
 import { currentPeakWeek } from "@/lib/peak-server";
+import { COACH_NAME, HIM } from "@/lib/brand";
 
 function Nums({ d }: { d: PeakDay }) {
   const items = [
@@ -46,7 +47,7 @@ export default async function ClientPeak() {
         </h1>
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
-            Adam will put your peak week plan here before your show. <Link href="/app">Back home</Link>
+            {COACH_NAME} will put your peak week plan here before your show. <Link href="/app">Back home</Link>
           </p>
         </div>
       </>
@@ -65,11 +66,11 @@ export default async function ClientPeak() {
         <span>{until > 0 ? "to show day" : until === 0 ? "you've got this" : "rest up"}</span>
       </h1>
       <p className="muted small" style={{ margin: 0 }}>
-        Follow these exactly as Adam has set them. If something feels off, message him before changing anything. <Link href="/app/messages">Message Adam →</Link>
+        Follow these exactly as {COACH_NAME} has set them. If something feels off, message {HIM} before changing anything. <Link href="/app/messages">Message {COACH_NAME} →</Link>
       </p>
       {week.notes ? (
         <div className="card">
-          <span className="eyebrow">From Adam</span>
+          <span className="eyebrow">From {COACH_NAME}</span>
           <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{week.notes}</p>
         </div>
       ) : null}

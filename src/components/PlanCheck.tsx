@@ -16,6 +16,7 @@ import {
   undoChange,
   type ChangeResult,
 } from "@/app/actions/plan-feedback";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 export type PlanCheckData = {
   changes: { id: string; area: "training" | "nutrition"; kind: string; summary: string; undone_at: string | null; created_at: string }[];
@@ -83,9 +84,9 @@ export function PlanCheck({ data, readOnly }: { data: PlanCheckData; readOnly?: 
         onChange={(e) => setNotes((n) => ({ ...n, [area]: e.target.value }))}
       />
       <button className="btn small" disabled={busy || !notes[area].trim()} onClick={() => act(area, () => sendPlanNote(area, notes[area]), () => setNotes((n) => ({ ...n, [area]: "" })))}>
-        Save for Adam
+        Save for {COACH_NAME}
       </button>
-      <span className="muted small">Adam reads these when he reviews the plans. No reply is needed.</span>
+      <span className="muted small">{COACH_NAME} reads these when {HE} reviews the plans. No reply is needed.</span>
     </details>
   );
 

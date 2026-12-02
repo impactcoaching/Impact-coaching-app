@@ -5,6 +5,7 @@ import { daysUntil, shortDate } from "@/lib/peak";
 import { recoveryPlan, seedPrepTasks, stageBasics } from "@/lib/stage-server";
 import { sortTasks, weeksOut, type PrepTask } from "@/lib/stage";
 import { PrepChecklist } from "./PrepChecklist";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function PrepPage() {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -71,21 +72,21 @@ export default async function PrepPage() {
             <span className="dot" />
             <span>
               <b>Peak week{phase === "peak" ? " · you're here" : ""}</b>
-              <small>{showDate ? `From ${shortDate(addDays(showDate, -6))}. ` : ""}Adam&apos;s plan for each day.</small>
+              <small>{showDate ? `From ${shortDate(addDays(showDate, -6))}. ` : ""}{COACH_NAME}&apos;s plan for each day.</small>
             </span>
           </div>
           <div className={cls("show")}>
             <span className="dot" />
             <span>
               <b>Show day</b>
-              <small>{showDate ? shortDate(showDate) : "Adam will add your date"}</small>
+              <small>{showDate ? shortDate(showDate) : `${COACH_NAME} will add your date`}</small>
             </span>
           </div>
           <div className={cls("recovery")}>
             <span className="dot" />
             <span>
               <b>Recovery{phase === "recovery" ? " · you're here" : ""}</b>
-              <small>About {recWeeks} weeks easing back to normal food, planned with Adam.</small>
+              <small>About {recWeeks} weeks easing back to normal food, planned with {COACH_NAME}.</small>
             </span>
           </div>
         </div>

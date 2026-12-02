@@ -3,8 +3,9 @@ import { Brand } from "@/components/Brand";
 import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, splitToken } from "@/lib/invite";
 import { InviteForm } from "./InviteForm";
+import { BRAND_NAME, COACH_NAME, HE } from "@/lib/brand";
 
-export const metadata = { title: "Your Impact Coaching app", robots: { index: false, follow: false } };
+export const metadata = { title: `Your ${BRAND_NAME} app`, robots: { index: false, follow: false } };
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -24,7 +25,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
             <span>welcome in</span>
           </h1>
           <p className="muted" style={{ margin: 0 }}>
-            Adam has set you up on the app. Pick a password, then fill in a few details so he can build your plan.
+            {COACH_NAME} has set you up on the app. Pick a password, then fill in a few details so {HE} can build your plan.
           </p>
           <div className="card">
             <InviteForm token={decodeURIComponent(token)} email={user!.email!} />
@@ -38,7 +39,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           <div className="card stack">
             <p style={{ margin: 0 }}>This link has run out or has already been used.</p>
             <p className="muted" style={{ margin: 0 }}>
-              If you&apos;ve already picked a password, sign in. If not, ask Adam to send you a new link.
+              If you&apos;ve already picked a password, sign in. If not, ask {COACH_NAME} to send you a new link.
             </p>
             <Link href="/login" className="btn primary block">
               Sign in

@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { deleteCardioLog, logCardio, saveSteps, updateCardioLog, type CardioResult } from "@/app/actions/cardio";
 import { CARDIO_KINDS, WEEKDAYS, ZONE_HELP, countedMinutes, dayName, intensityText, sessionMinutes, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
+import { COACH_NAME } from "@/lib/brand";
 
 function Submit({ label, busy, primary = true }: { label: string; busy: string; primary?: boolean }) {
   const { pending } = useFormStatus();
@@ -292,7 +293,7 @@ export function CardioCard({
         </>
       ) : !target ? (
         <p className="muted small" style={{ margin: 0 }}>
-          Adam hasn&apos;t set any cardio yet. You can still log anything you do below.
+          {COACH_NAME} hasn&apos;t set any cardio yet. You can still log anything you do below.
         </p>
       ) : null}
 

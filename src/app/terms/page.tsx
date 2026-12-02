@@ -1,14 +1,17 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { SELF_GUIDED } from "@/lib/self-guided";
+import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, HE, IS_IMPACT } from "@/lib/brand";
 
-export const metadata = { title: "Self-guided terms · Impact Coaching" };
+export const metadata = { title: `Self-guided terms · ${BRAND_NAME}` };
 
 // Draft, 30 Nov 2026. Adam to check (and ideally have a solicitor glance over) before self-guided goes live.
 const UPDATED = "30 November 2026";
 
 export default function TermsPage() {
+  if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   return (
     <main className="narrow policy">
       <Brand sub="COACHING" />
@@ -23,12 +26,12 @@ export default function TermsPage() {
       <section className="card">
         <h2>1. What you get</h2>
         <p>
-          Self-guided is run by Adam Nugent, trading as Impact Coaching, a sole trader based in New Zealand. For £{SELF_GUIDED.monthly} a month you get a training programme and
-          nutrition plan written by Adam and matched to your answers, the full Impact Coaching app, and targets for calories, steps and cardio that the app adjusts every 2 weeks
-          using rules Adam has set.
+          Self-guided is run by {COACH_FULL_NAME}, trading as {BRAND_NAME}, a sole trader based in {COACH_COUNTRY}. For £{SELF_GUIDED.monthly} a month you get a training programme and
+          nutrition plan written by {COACH_NAME} and matched to your answers, the full {BRAND_NAME} app, and targets for calories, steps and cardio that the app adjusts every 2 weeks
+          using rules {COACH_NAME} has set.
         </p>
         <p>
-          Self-guided does not include one-to-one coaching. Adam does not reply to self-guided check-ins or messages, review videos, or change your plan by hand. If you&apos;d like
+          Self-guided does not include one-to-one coaching. {COACH_NAME} does not reply to self-guided check-ins or messages, review videos, or change your plan by hand. If you&apos;d like
           that, Lifestyle or Prep coaching is the right fit.
         </p>
       </section>
@@ -60,14 +63,14 @@ export default function TermsPage() {
           Self-guided is general fitness and nutrition guidance, not medical advice. You answer health questions when you sign up, and if any answer is a yes, self-guided isn&apos;t
           offered. Check with your GP before starting if you have any concerns, and stop and get medical advice if something doesn&apos;t feel right.
         </p>
-        <p>The app never goes below safe calorie limits Adam has set, and it will never suggest changes to water or salt.</p>
+        <p>The app never goes below safe calorie limits {COACH_NAME} has set, and it will never suggest changes to water or salt.</p>
       </section>
 
       <section className="card">
         <h2>5. Your information</h2>
         <p>
-          How we look after your information is set out in our <Link href="/privacy">privacy policy</Link>. Adam can see what you log, so he can keep the service safe and working
-          well, but he isn&apos;t expected to reply.
+          How we look after your information is set out in our <Link href="/privacy">privacy policy</Link>. {COACH_NAME} can see what you log, so {HE} can keep the service safe and working
+          well, but {HE} isn&apos;t expected to reply.
         </p>
       </section>
 

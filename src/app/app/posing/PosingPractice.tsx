@@ -5,6 +5,7 @@ import { deletePosingLog, logPosing, sendPosingRound } from "@/app/actions/stage
 import { uploadFile } from "@/lib/upload";
 import { NumField } from "@/components/NumField";
 import { HOLD_CHOICES, MARK_LABEL, type PoseMark } from "@/lib/stage";
+import { COACH_NAME, HE, HIS, cap } from "@/lib/brand";
 
 export type RoundView = {
   id: string;
@@ -106,7 +107,7 @@ export function PosingPractice(props: {
       <section className="card">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>This week</h2>
-          {target.sessions ? <span className="chip pink">Adam&apos;s target</span> : null}
+          {target.sessions ? <span className="chip pink">{COACH_NAME}&apos;s target</span> : null}
         </div>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
           <span>
@@ -202,7 +203,7 @@ export function PosingPractice(props: {
       {props.rounds.map((r) => (
         <section key={r.id} className={`card${r.repliedAt ? " home-hot" : ""}`}>
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <h2 style={{ margin: 0 }}>{r.repliedAt ? "Adam's feedback" : "Your posing round"}</h2>
+            <h2 style={{ margin: 0 }}>{r.repliedAt ? `${COACH_NAME}'s feedback` : "Your posing round"}</h2>
             <span className="muted small">{when(r.repliedAt ?? r.sentAt)}</span>
           </div>
           {r.repliedAt ? (
@@ -229,7 +230,7 @@ export function PosingPractice(props: {
           ) : (
             <>
               {r.video ? <video className="replyvid" src={r.video} controls playsInline preload="metadata" /> : null}
-              <span className="small muted">Sent to Adam. He goes through posing rounds with check-ins, so his feedback comes with that.</span>
+              <span className="small muted">Sent to {COACH_NAME}. {cap(HE)} goes through posing rounds with check-ins, so {HIS} feedback comes with that.</span>
             </>
           )}
         </section>
@@ -256,7 +257,7 @@ function SendRound({ userId }: { userId: string }) {
     setState("sending");
     const r = await sendPosingRound({ video_path: up.path, note });
     setState("idle");
-    setMsg(r.error ? { error: r.error } : { ok: "Sent to Adam. His feedback comes with your check-in." });
+    setMsg(r.error ? { error: r.error } : { ok: `Sent to ${COACH_NAME}. ${cap(HIS)} feedback comes with your check-in.` });
     if (!r.error) setNote("");
   }
 
@@ -265,7 +266,7 @@ function SendRound({ userId }: { userId: string }) {
       <h2 style={{ margin: 0 }}>Send a posing round</h2>
       <span className="small muted">Once a week is plenty. One take, phone propped up, full body in shot. Up to 200 MB.</span>
       <label className="field">
-        <span className="small">Anything you want Adam to look at? (optional)</span>
+        <span className="small">Anything you want {COACH_NAME} to look at? (optional)</span>
         <input className="ctl" value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} placeholder="e.g. my back pose feels off" />
       </label>
       <input ref={ref} type="file" accept="video/*" hidden onChange={(e) => (void onFile(e.target.files?.[0]), (e.target.value = ""))} />

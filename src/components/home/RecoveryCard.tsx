@@ -1,6 +1,7 @@
 import { addDays } from "@/lib/nutrition";
 import { recoveryWeekStart, type RecoveryPlan } from "@/lib/stage";
 import { FeelCheck } from "./FeelCheck";
+import { ACCENT_HI, ACCENT_RGB, COACH_NAME } from "@/lib/brand";
 
 type W = { log_date: string; weight_kg: number };
 const dayN = (d: string, from: string) => Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) / 86_400_000);
@@ -27,7 +28,7 @@ export function RecoveryCard(props: {
         <span className="eyebrow">After your show · week {week} of {plan.weeks}</span>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
           <h2 style={{ margin: 0 }}>This week&apos;s food</h2>
-          <span className="chip pink">Set by Adam</span>
+          <span className="chip pink">Set by {COACH_NAME}</span>
         </div>
         {step?.kcal ? (
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
@@ -99,9 +100,9 @@ function WeightSinceShow({ plan, today, weights }: { plan: RecoveryPlan; today: 
         <span className="muted small">7 day average</span>
       </div>
       <svg className="st-graph" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Weight since the show">
-        {band ? <path d={band} fill="rgba(255,46,136,0.14)" /> : null}
-        {pts.length > 1 ? <polyline fill="none" stroke="#ff5ca3" strokeWidth={2.5} strokeLinejoin="round" points={pts.map((p) => `${x(p.x)},${y(p.y)}`).join(" ")} /> : null}
-        {last ? <circle cx={x(last.x)} cy={y(last.y)} r={4} fill="#ff5ca3" /> : null}
+        {band ? <path d={band} fill={`rgba(${ACCENT_RGB}, 0.14)`} /> : null}
+        {pts.length > 1 ? <polyline fill="none" stroke={ACCENT_HI} strokeWidth={2.5} strokeLinejoin="round" points={pts.map((p) => `${x(p.x)},${y(p.y)}`).join(" ")} /> : null}
+        {last ? <circle cx={x(last.x)} cy={y(last.y)} r={4} fill={ACCENT_HI} /> : null}
         <line x1={x(tday)} x2={x(tday)} y1={8} y2={H - 16} stroke="rgba(255,255,255,0.15)" strokeDasharray="3 3" />
         <text x={x(0)} y={H - 2} fill="#a8a0a6" fontSize={10}>
           Show
@@ -117,13 +118,13 @@ function WeightSinceShow({ plan, today, weights }: { plan: RecoveryPlan; today: 
       </svg>
       <div className="st-legend">
         <span>
-          <i style={{ background: "#ff5ca3" }} />
+          <i style={{ background: ACCENT_HI }} />
           You
         </span>
         {band ? (
           <span>
-            <i style={{ background: "rgba(255,46,136,0.3)" }} />
-            Adam&apos;s expected range
+            <i style={{ background: `rgba(${ACCENT_RGB}, 0.3)` }} />
+            {COACH_NAME}&apos;s expected range
           </span>
         ) : null}
       </div>

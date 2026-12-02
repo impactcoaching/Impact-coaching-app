@@ -7,6 +7,7 @@ import { GOALS, programmeClass } from "@/lib/options";
 import { dayList } from "@/lib/training-days";
 import { rankNutrition, rankProgrammes, targetKcal, nutritionStyle, wantDays, type Pick, type RepickIntake, type Tpl } from "@/lib/repick";
 import { templatePath } from "@/lib/templates";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function RepickPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; err?: string }> }) {
   const { id } = await params;
@@ -64,7 +65,7 @@ export default async function RepickPage({ params, searchParams }: { params: Pro
             <Column title="Programme" now={prog?.name as string | undefined} picks={progs} clientId={id} />
             <Column
               title="Nutrition plan"
-              now={(plan?.template_name as string | null) ?? (plan ? "Adam's own plan" : undefined)}
+              now={(plan?.template_name as string | null) ?? (plan ? `${COACH_NAME}'s own plan` : undefined)}
               note={kcal ? `About ${kcal.toLocaleString("en-GB")} kcal a day, ${nutritionStyle(intake).toLowerCase()}, from their stats.` : "No height, weight or date of birth, so calories can't be worked out."}
               picks={meals}
               clientId={id}
@@ -84,7 +85,7 @@ function Column({ title, now, note, picks, clientId }: { title: string; now?: st
       {note ? <p className="fine">{note}</p> : null}
       {picks.length ? (
         picks.map((p) => (
-          <div key={p.id} className="stack" style={{ gap: 6, padding: 10, borderRadius: 12, border: `1px solid ${p.best ? "rgba(255,46,136,.5)" : "var(--line)"}` }}>
+          <div key={p.id} className="stack" style={{ gap: 6, padding: 10, borderRadius: 12, border: `1px solid ${p.best ? "rgba(var(--pink-rgb), .5)" : "var(--line)"}` }}>
             <div className="row" style={{ justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
               <Link href={templatePath({ id: p.id, kind: title === "Programme" ? "training" : "nutrition" })} style={{ fontWeight: 700, color: "var(--fg)", minWidth: 0 }}>
                 {p.name}

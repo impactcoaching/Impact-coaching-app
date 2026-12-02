@@ -8,6 +8,7 @@ import { SelfGuidedReview } from "@/components/SelfGuidedReview";
 import { CYCLE_PHASES, GENERAL, MEASUREMENTS, MODULES, PERIOD_CHANGES, SCALE_MAX, type ModuleKey, type Question } from "@/lib/checkins";
 import { uploadFile } from "@/lib/upload";
 import { NumField } from "@/components/NumField";
+import { COACH_NAME } from "@/lib/brand";
 
 type Vals = Record<string, string | number>;
 
@@ -200,16 +201,16 @@ export function CheckinForm({
   if (msg?.ok)
     return (
       <div className="card">
-        <h2>Sent to Adam</h2>
+        <h2>Sent to {COACH_NAME}</h2>
         <p className="muted" style={{ margin: 0 }}>
-          Thanks. Adam will go through it and reply here, usually within a day or two.
+          Thanks. {COACH_NAME} will go through it and reply here, usually within a day or two.
         </p>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <Link href="/app" className="btn primary">
             Back to home
           </Link>
           <Link href="/app/messages" className="btn">
-            Message Adam
+            Message {COACH_NAME}
           </Link>
         </div>
       </div>
@@ -236,7 +237,7 @@ export function CheckinForm({
 
       {moduleDef.questions.length || custom.length ? (
         <div className="card" data-tour="ci-module">
-          <span className="eyebrow">{moduleDef.questions.length ? moduleDef.label : "From Adam"}</span>
+          <span className="eyebrow">{moduleDef.questions.length ? moduleDef.label : `From ${COACH_NAME}`}</span>
           {moduleDef.questions.map((q) => (
             <Field key={q.key} q={q} value={mod[q.key]} onChange={(v) => setMod((a) => ({ ...a, [q.key]: v }))} />
           ))}
@@ -267,7 +268,7 @@ export function CheckinForm({
         <div className="card" data-tour="ci-cycle">
           <h2>Your cycle</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            {selfGuided ? "Helps your plan read changes in weight, hunger and energy, so a water-weight week doesn't count against you." : "Helps Adam read changes in weight, hunger and energy."} Only you and Adam see this.
+            {selfGuided ? "Helps your plan read changes in weight, hunger and energy, so a water-weight week doesn't count against you." : `Helps ${COACH_NAME} read changes in weight, hunger and energy.`} Only you and {COACH_NAME} see this.
           </p>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {CYCLE_PHASES.map((p) => (
@@ -310,7 +311,7 @@ export function CheckinForm({
         {!photosAllowed ? (
           <>
             <p className="muted small" style={{ margin: 0 }}>
-              You chose not to share progress photos when you signed up. If you&apos;d like to add them, turn them on here. They&apos;re private to you and Adam, and never used for marketing without asking.
+              You chose not to share progress photos when you signed up. If you&apos;d like to add them, turn them on here. They&apos;re private to you and {COACH_NAME}, and never used for marketing without asking.
             </p>
             <form action={allowPhotos}>
               <button className="btn">Turn on progress photos</button>
@@ -319,7 +320,7 @@ export function CheckinForm({
         ) : (
           <>
             <p className="muted small" style={{ margin: 0 }}>
-              Same place, same light, same time of day if you can. Only you and Adam see them.
+              Same place, same light, same time of day if you can. Only you and {COACH_NAME} see them.
             </p>
             <input
               ref={fileRef}
@@ -368,7 +369,7 @@ export function CheckinForm({
         </p>
       ) : null}
       <button className="btn primary" data-tour="ci-send" onClick={send} disabled={busy}>
-        {busy ? "Sending…" : selfGuided ? "Send and see my next 2 weeks" : "Send check-in to Adam"}
+        {busy ? "Sending…" : selfGuided ? "Send and see my next 2 weeks" : `Send check-in to ${COACH_NAME}`}
       </button>
     </div>
   );

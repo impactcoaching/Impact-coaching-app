@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { PLANS, TRIAL_DAYS, TRIAL_INCLUDES, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
+import { BRAND_NAME, COACH_NAME, IS_IMPACT } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Coaching with Adam | Impact Coaching",
-  description: "Training, nutrition and habits, planned by Adam and adjusted every week. Try the app free for 14 days.",
+  title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
+  description: `Training, nutrition and habits, planned by ${COACH_NAME} and adjusted every week. Try the app free for 14 days.`,
 };
 
 export default function CoachingPage() {
+  if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   const book = bookingUrl();
   return (
     <main className="narrow">
@@ -19,7 +22,7 @@ export default function CoachingPage() {
           Sign in
         </Link>
       </div>
-      <span className="eyebrow">Coaching with Adam</span>
+      <span className="eyebrow">Coaching with {COACH_NAME}</span>
       <h1>
         Coaching built
         <span>around you</span>

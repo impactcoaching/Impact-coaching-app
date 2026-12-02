@@ -4,6 +4,7 @@ import { requireClientView } from "@/lib/auth";
 import { dayTypeLabel, todayIn } from "@/lib/nutrition";
 import { followOwnDay } from "@/app/actions/own-plans";
 import { ownDaysOn } from "@/lib/own-days";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 type Day = { id: string; name: string; week: number | null; kcal: number | null; protein_g: number | null; position: number; client_made?: boolean; based_on?: string | null };
 
@@ -32,7 +33,7 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
       </Link>
       <span className="eyebrow">Food</span>
       <h1>
-        My own days<span>{selfGuided ? "your food, your targets" : "your food, Adam's targets"}</span>
+        My own days<span>{selfGuided ? "your food, your targets" : `your food, ${COACH_NAME}'s targets`}</span>
       </h1>
       {sp.saved ? <p className="alert ok">{sp.saved} is saved. Pick it for any day below or in your diary.</p> : null}
       {sp.removed ? <p className="alert ok">That day has been deleted.</p> : null}
@@ -46,8 +47,8 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
         <>
           <p className="muted small" style={{ margin: 0 }}>
             {selfGuided
-              ? "Your calories and protein are set by Adam's rules every 2 weeks. When they change, your own days change with them: carb and fat foods go up or down a little, protein foods stay put."
-              : "Adam sets your calories and macros. When he changes them, your own days change with them: carb and fat foods go up or down a little, protein foods stay put."}
+              ? `Your calories and protein are set by ${COACH_NAME}'s rules every 2 weeks. When they change, your own days change with them: carb and fat foods go up or down a little, protein foods stay put.`
+              : `${COACH_NAME} sets your calories and macros. When ${HE} changes them, your own days change with them: carb and fat foods go up or down a little, protein foods stay put.`}
           </p>
           <section className="card stack" style={{ gap: 10 }}>
             <span className="eyebrow">Your days</span>
@@ -76,7 +77,7 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
               })
             ) : (
               <p className="muted small" style={{ margin: 0 }}>
-                No days of your own yet. Build one from scratch, or copy one of Adam&apos;s and swap in the foods you like.
+                No days of your own yet. Build one from scratch, or copy one of {COACH_NAME}&apos;s and swap in the foods you like.
               </p>
             )}
             <Link href="/app/food/days/new" className="btn primary">
@@ -85,7 +86,7 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
           </section>
           {adams.length ? (
             <section className="card stack" style={{ gap: 8 }}>
-              <span className="eyebrow">Adam&apos;s days · copy and edit</span>
+              <span className="eyebrow">{COACH_NAME}&apos;s days · copy and edit</span>
               {adams.map((d) => (
                 <div key={d.id} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                   <span>
