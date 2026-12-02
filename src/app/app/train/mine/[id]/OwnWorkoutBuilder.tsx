@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoButton } from "@/components/ExerciseGuide";
 import { useState, useTransition } from "react";
 import { saveOwnWorkout } from "@/app/actions/own-plans";
 import { NumField } from "@/components/NumField";
@@ -50,10 +51,13 @@ export function OwnWorkoutBuilder({ id, startName, startRows, library }: { id: s
       {rows.map((r, i) => (
         <div key={`${r.exercise_id}-${i}`} className="card stack" style={{ gap: 10 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <b>
-              {i + 1}. {r.name}
-              {isAbs(r) ? <span className="muted small"> · abs</span> : null}
-            </b>
+            <span className="nm">
+              <b>
+                {i + 1}. {r.name}
+                {isAbs(r) ? <span className="muted small"> · abs</span> : null}
+              </b>
+              <InfoButton exerciseId={r.exercise_id} name={r.name} small />
+            </span>
             <div className="row" style={{ gap: 4 }}>
               <button type="button" className="btn small" aria-label="Move up" onClick={() => move(i, -1)} disabled={i === 0}>
                 ↑

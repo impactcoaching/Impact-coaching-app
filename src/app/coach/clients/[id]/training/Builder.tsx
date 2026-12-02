@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { quickAddExercise } from "@/app/actions/demos";
 import { saveWorkout } from "@/app/actions/training";
 import { NumField } from "@/components/NumField";
+import { InfoButton } from "@/components/ExerciseGuide";
 import { exerciseMatches } from "@/lib/exercise-search";
 import { EQUIPMENT, MUSCLES, missingKit, type EquipmentKey } from "@/lib/options";
 import {
@@ -182,7 +183,10 @@ export function Builder({
               <div className="row" style={{ gap: 10 }}>
                 <span className="lbl">{labels[i]}</span>
                 <div>
-                  <b>{ex?.name ?? "Exercise"}</b>
+                  <span className="nm">
+                    <b>{ex?.name ?? "Exercise"}</b>
+                    {ex ? <InfoButton exerciseId={ex.id} name={ex.name} small /> : null}
+                  </span>
                   <div className="muted small">
                     {ex?.muscle}
                     {e.linked_to_previous || linkedNext ? ` · ${groupName(groupSize(i))}` : ""}
@@ -440,16 +444,19 @@ export function Builder({
             ) : null}
             <div className="picker-list">
               {results.map((x) => (
-                <button key={x.id} className="pick" onClick={() => add(x.id)}>
+                <div key={x.id} className="pick">
                   <span>
-                    <b>{x.name}</b>
+                    <span className="nm">
+                      <b>{x.name}</b>
+                      <InfoButton exerciseId={x.id} name={x.name} small />
+                    </span>
                     <small>
                       {x.muscle}
                       {x.equipment.length ? ` · ${x.equipment.map((k) => EQUIPMENT[k as EquipmentKey] ?? k).join(", ")}` : " · No kit"}
                     </small>
                   </span>
-                  <span className="chip pink">Add</span>
-                </button>
+                  <button type="button" className="chip pink" onClick={() => add(x.id)} style={{ border: 0, cursor: "pointer" }}>Add</button>
+                </div>
               ))}
               {!results.length ? (
                 <p className="muted small">
