@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCoach } from "@/lib/auth";
@@ -276,7 +277,7 @@ export async function applyTemplate(_prev: TemplateResult, form: FormData): Prom
 }
 
 async function copyTraining(supabase: Supa, name: string, body: TrainingBody, clientId: string, withCardio: boolean) {
-  const { data: library } = await supabase.from("exercises").select("id, name");
+  const library = await exercisesFor<{ id: string; name: string }>(supabase, "id, name", clientId);
   const resolved = resolveExercises(body, library ?? []);
   const missing = resolved.missing;
   // Check the numbers too (a template loaded with SQL skips the editor's checks).

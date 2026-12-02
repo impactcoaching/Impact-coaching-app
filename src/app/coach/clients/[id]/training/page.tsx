@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
@@ -51,7 +52,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, { count: earlierLive }] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
-    supabase.from("exercises").select("id, name, muscle, equipment, demo_url, cues").order("muscle").order("name"),
+    exercisesFor<Exercise>(supabase, "id, name, muscle, equipment, demo_url, cues", id, { byMuscle: true }).then((data) => ({ data })),
     withFallback(),
     templateChoices(supabase, "training"),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),

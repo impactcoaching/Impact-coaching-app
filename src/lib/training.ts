@@ -5,7 +5,8 @@ export type Intensifier =
   | { type: "rp"; mini: number; rest: number }
   | { type: "cluster"; clusters: number; reps: number; rest: number }
   | { type: "myo"; mini: number; reps: number; rest: number }
-  | { type: "partials"; reps: number };
+  | { type: "partials"; reps: number }
+  | { type: "forced"; reps: number };
 
 export type IntensifierType = Intensifier["type"];
 
@@ -15,6 +16,7 @@ export const INTENSIFIERS: Record<IntensifierType, { label: string; blank: Inten
   cluster: { label: "Cluster set", blank: { type: "cluster", clusters: 4, reps: 3, rest: 20 } },
   myo: { label: "Myo-reps", blank: { type: "myo", mini: 4, reps: 4, rest: 10 } },
   partials: { label: "Partials", blank: { type: "partials", reps: 6 } },
+  forced: { label: "Forced reps", blank: { type: "forced", reps: 2 } },
 };
 
 export type Exercise = { id: string; name: string; muscle: string; equipment: string[]; demo_url: string | null; cues: string | null };
@@ -85,6 +87,8 @@ export function intensifierText(i: Intensifier | null, on: "last" | "all" = "las
       return `Myo-reps: activation set, then ${i.mini} mini-sets of ${i.reps}, ${i.rest} s rest`;
     case "partials":
       return `Partials: about ${i.reps} half reps after the last full rep, ${when}`;
+    case "forced":
+      return `Forced reps: about ${i.reps} more with a spotter's help after your last full rep, ${when}`;
   }
 }
 
@@ -103,6 +107,12 @@ export function intensifierSteps(i: Intensifier): string[] {
       return ["Activation set: one set to about 1 rep short of failure.", ...Array.from({ length: i.mini }, (_, n) => `Rest ${i.rest} s, then mini-set ${n + 1}: ${i.reps} reps.`)];
     case "partials":
       return ["Finish your full reps.", `Without resting, do about ${i.reps} half reps in the strongest part of the movement.`];
+    case "forced":
+      return [
+        "Take the set to the last rep you can do on your own.",
+        `Your spotter helps just enough to get you through about ${i.reps} more. You still push as hard as you can.`,
+        "No spotter? On a machine you can help with your other hand or leg. Otherwise stop at your last full rep.",
+      ];
   }
 }
 
@@ -155,6 +165,8 @@ export function intensifierParts(i: Intensifier): { label: string; weight: boole
       return Array.from({ length: i.clusters }, (_, n) => ({ label: `Cluster ${n + 1}`, weight: true }));
     case "partials":
       return [{ label: "Half reps", weight: false }];
+    case "forced":
+      return [{ label: "Forced reps", weight: false }];
   }
 }
 

@@ -6,14 +6,17 @@ import { saveOwnWorkout } from "@/app/actions/own-plans";
 import { NumField } from "@/components/NumField";
 import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
+import { IntensifierPanel } from "@/components/IntensifierPanel";
+import { INTENSIFIERS, type Intensifier } from "@/lib/training";
 
-export type BuilderRow = { exercise_id: string; name: string; muscle: string; work_sets: number; reps_min: number; reps_max: number; rest_seconds: number };
+export type BuilderRow = { exercise_id: string; name: string; muscle: string; work_sets: number; reps_min: number; reps_max: number; rest_seconds: number; intensifier: Intensifier | null; intensifier_on: "last" | "all" };
 
 export function OwnWorkoutBuilder({ id, startName, startRows, library }: { id: string | null; startName: string; startRows: BuilderRow[]; library: LibExercise[] }) {
   const [name, setName] = useState(startName);
   const [rows, setRows] = useState<BuilderRow[]>(startRows);
   const [error, setError] = useState<string | null>(null);
   const [saving, start] = useTransition();
+  const [panel, setPanel] = useState<number | null>(null);
   const sets = workingSets(rows);
   const over = sets > SETS.max;
   const patch = (i: number, p: Partial<BuilderRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)));
@@ -29,7 +32,7 @@ export function OwnWorkoutBuilder({ id, startName, startRows, library }: { id: s
   function save() {
     setError(null);
     start(async () => {
-      const res = await saveOwnWorkout({ id, name, exercises: rows.map(({ exercise_id, work_sets, reps_min, reps_max, rest_seconds }) => ({ exercise_id, work_sets, reps_min, reps_max, rest_seconds })) });
+      const res = await saveOwnWorkout({ id, name, exercises: rows.map(({ exercise_id, work_sets, reps_min, reps_max, rest_seconds, intensifier, intensifier_on }) => ({ exercise_id, work_sets, reps_min, reps_max, rest_seconds, intensifier, intensifier_on })) });
       if (res?.error) setError(res.error);
     });
   }
@@ -88,13 +91,36 @@ export function OwnWorkoutBuilder({ id, startName, startRows, library }: { id: s
               <NumField className="ctl" value={r.rest_seconds} onValue={(n) => patch(i, { rest_seconds: n ?? 0 })} fallback={90} min={0} max={600} inputMode="numeric" />
             </label>
           </div>
+          {/* The intensifier sits beside the set, opening a side panel. */}
+          <div className="setrow">
+            <div className="sum">
+              <b>
+                {r.work_sets} × {r.reps_min === r.reps_max ? r.reps_min : `${r.reps_min}–${r.reps_max}`}
+              </b>
+              {r.rest_seconds ? ` · ${r.rest_seconds} s rest` : ""}
+            </div>
+            <button type="button" className={`inttab${r.intensifier ? " on" : ""}`} onClick={() => setPanel(i)}>
+              {r.intensifier ? `⚡ ${INTENSIFIERS[r.intensifier.type].label}` : "+ Intensifier"}
+            </button>
+          </div>
         </div>
       ))}
+      {panel !== null && rows[panel] ? (
+        <IntensifierPanel
+          exerciseName={rows[panel].name}
+          intensifier={rows[panel].intensifier}
+          on={rows[panel].intensifier_on}
+          onChange={(p) => patch(panel, p)}
+          onClose={() => setPanel(null)}
+          seesLabel="You'll see"
+        />
+      ) : null}
       <div className="card stack" style={{ gap: 8 }}>
         <span className="eyebrow">Add an exercise</span>
         <ExerciseSearch
           library={library}
-          onPick={(e) => setRows((rs) => [...rs, { exercise_id: e.id, name: e.name, muscle: e.muscle, work_sets: SETS.sets, reps_min: isAbs(e) ? 12 : SETS.repsMin, reps_max: isAbs(e) ? 15 : SETS.repsMax, rest_seconds: isAbs(e) ? 60 : SETS.rest }])}
+          canCreate
+          onPick={(e) => setRows((rs) => [...rs, { exercise_id: e.id, name: e.name, muscle: e.muscle, work_sets: SETS.sets, reps_min: isAbs(e) ? 12 : SETS.repsMin, reps_max: isAbs(e) ? 15 : SETS.repsMax, rest_seconds: isAbs(e) ? 60 : SETS.rest, intensifier: null, intensifier_on: "last" }])}
         />
       </div>
       {error ? (
