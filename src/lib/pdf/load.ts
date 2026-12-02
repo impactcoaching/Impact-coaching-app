@@ -4,7 +4,7 @@ import { readSupplements, supplementDetail } from "@/lib/supplements";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientNote } from "@/lib/notes";
 import { effortText, groupName, intensifierText, repsText, setLabels, workoutDays, daysText, type Intensifier, type PlanExercise } from "@/lib/training";
-import { dayTypeLabel, forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
+import { cookedText, dayTypeLabel, forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
 import { intensityText, sessionMinutes, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import type { PdfCardio, PdfData, PdfDayType, PdfNutrition, PdfProgramme, PdfTheme, PdfWorkout } from "./PlanPdf";
 
@@ -138,7 +138,7 @@ async function loadNutrition(supabase: SupabaseClient, clientId: string, asCoach
             .filter((it) => it.food)
             .map((it) => {
               const f = it.food!;
-              return { food: f.brand ? `${f.name} (${f.brand})` : f.name, amount: `${Number(it.grams)} g`, kcal: forGrams(f, Number(it.grams)).kcal };
+              return { food: f.brand ? `${f.name} (${f.brand})` : f.name, amount: `${Number(it.grams)} g`, kcal: forGrams(f, Number(it.grams)).kcal, cooked: cookedText(f, Number(it.grams)) || undefined };
             });
           return { name: m.name, notes: clientNote(m.notes), items, kcal: items.reduce((a, x) => a + x.kcal, 0) };
         }),

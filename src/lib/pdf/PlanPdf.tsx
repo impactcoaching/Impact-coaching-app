@@ -22,7 +22,7 @@ export type PdfExercise = {
 export type PdfWorkout = { name: string; days: string; notes: string | null; exercises: PdfExercise[] };
 export type PdfProgramme = { name: string; notes: string | null; workouts: PdfWorkout[] };
 
-export type PdfMealItem = { food: string; amount: string; kcal: number };
+export type PdfMealItem = { food: string; amount: string; kcal: number; cooked?: string };
 export type PdfMeal = { name: string; notes: string | null; items: PdfMealItem[]; kcal: number };
 export type PdfDayType = {
   name: string;
@@ -335,6 +335,7 @@ function NutritionPages({ st, d, n }: { st: S; d: PdfData; n: PdfNutrition }) {
           {!t.meals.length ? (
             <Text style={s.note}>{t.portions.length ? "Build each meal from your hand portions, spread across the day." : "Log your food in the app and aim for these numbers. Protein first, then fill in the rest."}</Text>
           ) : null}
+          {t.meals.some((m) => m.items.some((it) => it.cooked)) ? <Text style={s.note}>Weights are raw, before cooking. The cooked amount is a rough guide.</Text> : null}
           <View style={s.mealGrid}>
           {t.meals.map((m, k) => (
             <View key={k} style={s.meal} wrap={false}>
@@ -345,7 +346,10 @@ function NutritionPages({ st, d, n }: { st: S; d: PdfData; n: PdfNutrition }) {
               {m.notes ? <Text style={s.exNote}>{m.notes}</Text> : null}
               {m.items.map((it, j) => (
                 <View key={j} style={s.item}>
-                  <Text style={[s.cell, { flexGrow: 1, flexBasis: 0 }]}>{it.food}</Text>
+                  <View style={{ flexGrow: 1, flexBasis: 0 }}>
+                    <Text style={s.cell}>{it.food}</Text>
+                    {it.cooked ? <Text style={s.cellSub}>{it.cooked}</Text> : null}
+                  </View>
                   <Text style={[s.cell, { width: 56, textAlign: "right" }]}>{it.amount}</Text>
                   <Text style={[s.cellSub, { width: 42, textAlign: "right", paddingTop: 1 }]}>{Math.round(it.kcal)}</Text>
                 </View>

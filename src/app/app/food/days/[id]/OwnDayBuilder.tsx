@@ -5,7 +5,7 @@ import { saveOwnDay } from "@/app/actions/own-plans";
 import { FoodPicker } from "@/components/FoodPicker";
 import { NumField } from "@/components/NumField";
 import { dayChecks, type Totals } from "@/lib/own-plans";
-import type { Food } from "@/lib/nutrition";
+import { cookedText, type Food } from "@/lib/nutrition";
 
 export type BuilderMeal = { name: string; items: { food_id: string; grams: number }[] };
 export type BaseDay = { id: string; label: string; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
@@ -129,7 +129,10 @@ export function OwnDayBuilder({
             const f = known.get(it.food_id);
             return (
               <div key={`${it.food_id}-${j}`} className="row" style={{ gap: 8, alignItems: "center" }}>
-                <span style={{ flex: 1, minWidth: 0 }}>{f ? (f.brand ? `${f.name} · ${f.brand}` : f.name) : "Food"}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  {f ? (f.brand ? `${f.name} · ${f.brand}` : f.name) : "Food"}
+                  {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
+                </span>
                 <NumField
                   className="ctl num"
                   style={{ width: 84, textAlign: "center" }}

@@ -5,6 +5,7 @@ import { saveNutritionPlan } from "@/app/actions/nutrition";
 import { FoodPicker } from "@/components/FoodPicker";
 import { NumField } from "@/components/NumField";
 import {
+  cookedText,
   PORTIONS,
   STYLES,
   WEEKDAYS,
@@ -311,6 +312,7 @@ export function PlanBuilder({
                       <span>
                         <b>{f ? f.name : "Food"}</b>
                         {f?.brand ? <span className="muted small"> · {f.brand}</span> : null}
+                        {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
                       </span>
                       <NumField
                         className="ctl num"

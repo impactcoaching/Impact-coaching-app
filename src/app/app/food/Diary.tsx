@@ -20,6 +20,8 @@ import {
   planDiet,
   sum,
   swapGrams,
+  cookedGrams,
+  cookedText,
   type DayType,
   type Food,
   type PortionKey,
@@ -451,6 +453,7 @@ export function Diary({
                           <span>
                             {f?.name ?? "Food"}
                             {swapped ? <span className="chip pink" style={{ marginLeft: 6 }}>swapped</span> : null}
+                            {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
                           </span>
                           <span className="num muted small">{Math.round(it.grams)} g</span>
                           <button className="mini" data-tour="swap" onClick={() => setSwap({ meal: mi, item: ii })} disabled={busy}>
@@ -462,6 +465,9 @@ export function Diary({
               </div>
             );
           })}
+          {t.meals.some((m) => m.items.some((it) => cookedGrams(byId.get(it.food_id), it.grams))) ? (
+            <span className="muted small">Weights are raw, before cooking. The cooked amount is a rough guide.</span>
+          ) : null}
           <span className="muted small">Ate something different? Tap Had my own, or add it below.</span>
         </div>
       ) : null}
