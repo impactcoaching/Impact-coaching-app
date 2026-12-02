@@ -3,12 +3,13 @@
 // posed per exercise as a function of k (0 start, 1 end). Source and review sheets: project files previews/how-to-guides/animation.
 // Impact exercise silhouettes: side-view stick-limb figures, posed per exercise as a function of k (0 start, 1 end).
 // Figures face right. Lengths in px.
+import { ACCENT, ACCENT_RGB } from "@/lib/brand";
 type Pt = number[];
 type Hi = { p: string[]; s: string[] };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Joints = Record<string, any>;
 const L = { torso: 110, ua: 62, fa: 58, th: 88, sh: 85 };
-const NEAR = '#5b5b64', BODY = '#4a4a52', FAR = '#2f2f36', PINK = '#ff2e88', SOFT = 'rgba(255,46,136,.42)', KIT = '#26262c', KIT2 = '#1c1c21', METAL = '#77777e';
+const NEAR = '#5b5b64', BODY = '#4a4a52', FAR = '#2f2f36', PINK = ACCENT, SOFT = `rgba(${ACCENT_RGB}, .42)`, KIT = '#26262c', KIT2 = '#1c1c21', METAL = '#77777e';
 const R = (d: number) => (d * Math.PI) / 180;
 const P = (p: Pt, l: number, a: number): Pt => [p[0] + l * Math.cos(R(a)), p[1] - l * Math.sin(R(a))];
 const ang = (a: Pt, b: Pt) => (Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180) / Math.PI;

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { PLANS, bookingUrl } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { cancelCoachingRequest, requestCoaching } from "@/app/actions/upgrade";
+import { COACH_NAME } from "@/lib/brand";
 
 const ASK_NOTE: Record<string, string> = {
   sql: "This isn't switched on yet. Please try again soon.",
@@ -26,7 +27,7 @@ export async function SelfGuidedUpgrade({ supabase, profile, ask, readOnly }: { 
     const name = PLANS.find((p) => p.key === last.plan)?.name ?? "coaching";
     return (
       <>
-        <span className="eyebrow">Coaching with Adam</span>
+        <span className="eyebrow">Coaching with {COACH_NAME}</span>
         <h1>
           Request sent<span>thanks, {first}</span>
         </h1>
@@ -52,7 +53,7 @@ export async function SelfGuidedUpgrade({ supabase, profile, ask, readOnly }: { 
   const recentlyDeclined = last?.status === "declined" && last.decided_at && Date.now() - Date.parse(last.decided_at) < 30 * 86_400_000;
   return (
     <>
-      <span className="eyebrow">Coaching with Adam</span>
+      <span className="eyebrow">Coaching with {COACH_NAME}</span>
       <h1>
         Ready for more?<span>here&apos;s how it works</span>
       </h1>

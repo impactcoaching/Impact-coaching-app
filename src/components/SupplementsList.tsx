@@ -1,4 +1,5 @@
 import { HOW_OFTEN, type Supplement } from "@/lib/supplements";
+import { COACH_NAME } from "@/lib/brand";
 
 /** The client's supplements from Adam, on the Food page. Shows nothing if there are none. */
 export function SupplementsList({ items }: { items: Supplement[] }) {
@@ -6,7 +7,7 @@ export function SupplementsList({ items }: { items: Supplement[] }) {
   return (
     <section className="card" id="supplements" style={{ gap: 10 }}>
       <div>
-        <span className="eyebrow">From Adam</span>
+        <span className="eyebrow">From {COACH_NAME}</span>
         <h2 style={{ margin: "2px 0 0" }}>Your supplements</h2>
       </div>
       <div>

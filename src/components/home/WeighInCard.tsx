@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { logWeight, saveHomePrefs } from "@/app/actions/home";
 import { KG_PER_LB, average, stLb, weightDiffText, weightText, type WeightUnit } from "@/lib/home";
 import { Sheet } from "./Sheet";
+import { ACCENT, ACCENT_HI } from "@/lib/brand";
 
 type Log = { log_date: string; weight_kg: number };
 
@@ -31,8 +32,8 @@ function Spark({ days, logs }: { days: string[]; logs: Map<string, number> }) {
   return (
     <svg className="home-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Your weight over the last two weeks, with the 7 day average">
       <polyline points={line(pts)} fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-      <polyline points={line(avg)} fill="none" stroke="#ff5ca3" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      {last ? <circle cx={x(last.i)} cy={y(last.v)} r="4" fill="#ff2e88" /> : null}
+      <polyline points={line(avg)} fill="none" stroke={ACCENT_HI} strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {last ? <circle cx={x(last.i)} cy={y(last.v)} r="4" fill={ACCENT} /> : null}
     </svg>
   );
 }

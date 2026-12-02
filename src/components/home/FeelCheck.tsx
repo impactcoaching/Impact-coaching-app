@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveRecoveryCheck } from "@/app/actions/stage";
 import { PERIOD_LABEL, type PeriodAnswer } from "@/lib/stage";
+import { COACH_NAME } from "@/lib/brand";
 
 const KEYS = [
   { k: "hunger", label: "Hunger", low: "Not hungry", high: "Starving" },
@@ -39,7 +40,7 @@ export function FeelCheck({ weekStart, saved, askPeriod, readOnly }: { weekStart
         <>
           <span className="small muted">
             Saved for this week. Hunger {s.hunger}, energy {s.energy}, mood {s.mood}, sleep {s.sleep}
-            {askPeriod && period ? `. Period back: ${PERIOD_LABEL[period].toLowerCase()}` : ""}. Adam sees this with your check-in.
+            {askPeriod && period ? `. Period back: ${PERIOD_LABEL[period].toLowerCase()}` : ""}. {COACH_NAME} sees this with your check-in.
           </span>
           {readOnly ? null : (
             <button type="button" className="link small" style={{ alignSelf: "flex-start" }} onClick={() => setEditing(true)}>

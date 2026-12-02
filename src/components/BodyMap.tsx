@@ -1,9 +1,10 @@
 import type { MuscleKey } from "@/lib/muscles";
+import { ACCENT, ACCENT_RGB } from "@/lib/brand";
 
 const BASE = "#3b3b42";
 const BONE = "#55555c";
-const MAIN = "#ff2e88";
-const ALSO = "rgba(255,46,136,.38)";
+const MAIN = ACCENT;
+const ALSO = `rgba(${ACCENT_RGB}, .38)`;
 
 /** Regions each muscle lights up (rotator cuff shows on the back of the shoulder). */
 const REGION: Partial<Record<MuscleKey, string>> = { rotatorcuff: "reardelts" };

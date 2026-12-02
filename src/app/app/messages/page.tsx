@@ -2,6 +2,7 @@ import { requireClientView } from "@/lib/auth";
 import { loadConversation } from "@/lib/messages-server";
 import Link from "next/link";
 import { Chat } from "@/components/Chat";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function MessagesPage() {
   const { supabase, user, mode, readOnly } = await requireClientView();
@@ -22,9 +23,9 @@ export default async function MessagesPage() {
     <>
       <span className="eyebrow">Messages</span>
       <h1>
-        Adam<span>your coach</span>
+        {COACH_NAME}<span>your coach</span>
       </h1>
-      <Chat clientId={user.id} meId={user.id} otherName="Adam" messages={messages} readOnly={readOnly} />
+      <Chat clientId={user.id} meId={user.id} otherName={`${COACH_NAME}`} messages={messages} readOnly={readOnly} />
     </>
   );
 }

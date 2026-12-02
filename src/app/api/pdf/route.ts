@@ -10,6 +10,7 @@ import { needsGpCheck } from "@/lib/trial-server";
 import type { Profile } from "@/lib/auth";
 import { PlanPdf, registerPdfFonts } from "@/lib/pdf/PlanPdf";
 import { loadPdfData } from "@/lib/pdf/load";
+import { BRAND_SHORT } from "@/lib/brand";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,7 +94,7 @@ export async function GET(req: Request) {
   const pdf = await renderToBuffer(doc);
 
   const what = p.kind === "workout" && data.workout ? data.workout.name : KIND_NAME[p.kind];
-  const name = `Impact - ${data.clientName} - ${what}.pdf`;
+  const name = `${BRAND_SHORT} - ${data.clientName} - ${what}.pdf`;
   const ascii = name.replace(/[^\w .,()-]+/g, "").replace(/\s+/g, " ");
   return new Response(new Uint8Array(pdf), {
     headers: {

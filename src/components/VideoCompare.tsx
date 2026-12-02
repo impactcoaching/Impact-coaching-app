@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CompareClip } from "@/lib/set-videos-server";
+import { COACH_NAME } from "@/lib/brand";
 
 type Props = {
   now: CompareClip;
@@ -271,7 +272,7 @@ export function VideoCompare({ now, earlier, keepAction }: Props) {
             );
           })}
         </ul>
-        {keepAction ? null : <p className="muted small" style={{ margin: 0 }}>Videos clear 8 weeks after the workout, unless Adam keeps them.</p>}
+        {keepAction ? null : <p className="muted small" style={{ margin: 0 }}>Videos clear 8 weeks after the workout, unless {COACH_NAME} keeps them.</p>}
       </section>
     </div>
   );

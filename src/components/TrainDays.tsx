@@ -6,6 +6,7 @@ import { WEEKDAYS } from "@/lib/cardio";
 import { setMyTrainDays } from "@/app/actions/training-days";
 import { Sheet } from "@/components/home/Sheet";
 import { arrangeWeek, backToBack, cleanDays, clashes, dayList, muscleLine, pairText, shortName, type DaySession, type WeekRow } from "@/lib/training-days";
+import { COACH_NAME } from "@/lib/brand";
 
 /** Seven day buttons, Monday first. */
 export function DayPicker({ value, onChange, disabled, name }: { value: number[]; onChange: (d: number[]) => void; disabled?: boolean; name?: string }) {
@@ -54,7 +55,7 @@ export function WeekNotes({ days, sessions, canSwap, who = "you" }: { days: numb
       ) : left.length ? (
         <p className="alert small" style={{ margin: 0 }}>
           {pairText(left[0].from, left[0].to)} both train {left[0].shared.map((s) => s.toLowerCase()).join(", ")}.{" "}
-          {you ? "Spreading your days out would give those muscles a rest, or Adam can change your sessions." : "Spread the days out, or change a session."}
+          {you ? `Spreading your days out would give those muscles a rest, or ${COACH_NAME} can change your sessions.` : "Spread the days out, or change a session."}
         </p>
       ) : week.length && backToBack(days).length ? (
         <p className="fine">Back-to-back days never train the same muscles.</p>

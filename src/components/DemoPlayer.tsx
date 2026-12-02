@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { getDemo } from "@/app/actions/demos";
 import type { Demo } from "@/lib/demos";
+import { COACH_NAME } from "@/lib/brand";
 
 /** Side panel that plays an exercise demo without leaving the app. */
 export function DemoPlayer({ exerciseId, name, cues, onClose }: { exerciseId: string; name: string; cues?: string | null; onClose: () => void }) {
@@ -54,7 +55,7 @@ export function DemoPlayer({ exerciseId, name, cues, onClose }: { exerciseId: st
 
         {cues ? (
           <div className="stack" style={{ gap: 6 }}>
-            <span className="eyebrow">Adam&apos;s cues</span>
+            <span className="eyebrow">{COACH_NAME}&apos;s cues</span>
             <p style={{ margin: 0, whiteSpace: "pre-line" }}>{cues}</p>
           </div>
         ) : null}

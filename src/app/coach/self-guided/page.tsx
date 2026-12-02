@@ -5,6 +5,7 @@ import { INJURY_AREAS, SCREENING } from "@/lib/options";
 import { approveSelfGuided, offerCoachingInstead } from "@/app/actions/coach";
 import { acceptCoaching, declineCoaching } from "@/app/actions/upgrade";
 import { PLANS } from "@/lib/trial";
+import { SITE_DOMAIN } from "@/lib/brand";
 
 type Row = {
   id: string;
@@ -156,7 +157,7 @@ export default async function SelfGuidedPage({ searchParams }: { searchParams: P
       {rows.length === 0 ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
-            No one yet. Share <b>impactcoachingapp.com/join?start=self</b> to sign people up.
+            No one yet. Share <b>{SITE_DOMAIN}/join?start=self</b> to sign people up.
           </p>
         </div>
       ) : (

@@ -12,6 +12,7 @@ import { takeBreak } from "@/app/actions/self-guided";
 import { nextCheckinOn } from "@/lib/self-guided";
 import { PlanCheck } from "@/components/PlanCheck";
 import { loadPlanCheck } from "@/lib/plan-feedback-server";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ break?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -63,7 +64,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         <p className="muted small" style={{ margin: 0 }}>
           {sg.week1
             ? "Your first week done! This check-in is about how your plan fits you, so tweak anything below. Calories, steps and cardio stay as they are until your first review after 2 weeks, because a week of weigh-ins is mostly water."
-            : "Every 2 weeks your calories, steps and cardio are reviewed from your weigh-ins, food diary, workouts and this check-in, using rules Adam set."}{" "}
+            : `Every 2 weeks your calories, steps and cardio are reviewed from your weigh-ins, food diary, workouts and this check-in, using rules ${COACH_NAME} set.`}{" "}
           {sg.week1 ? "Check-in" : "Next review"}:{" "}
           {new Date(`${sg.next}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. Takes about {mins} minutes.{" "}
           <Link href="/app/progress">Your progress photos →</Link>
@@ -102,7 +103,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         Check-in<span>how&apos;s the week?</span>
       </h1>
       <p className="muted small" style={{ margin: 0 }}>
-        Check in any day{settings?.checkin_day ? `. Adam suggests ${WEEKDAY_NAMES[settings.checkin_day - 1]}s` : ""}. Be honest, it helps more than a perfect week does. Takes about {mins} minutes. <Link href="/app/progress">Your progress photos →</Link>
+        Check in any day{settings?.checkin_day ? `. ${COACH_NAME} suggests ${WEEKDAY_NAMES[settings.checkin_day - 1]}s` : ""}. Be honest, it helps more than a perfect week does. Takes about {mins} minutes. <Link href="/app/progress">Your progress photos →</Link>
       </p>
 
       {away && holiday ? (
@@ -113,7 +114,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
 
       {(past ?? []).filter((c) => c.coach_reply || c.reply_video_path).slice(0, 1).map((c) => (
         <div key={c.id} className="card">
-          <span className="eyebrow">Adam&apos;s reply to your {fmt(c.created_at)} check-in</span>
+          <span className="eyebrow">{COACH_NAME}&apos;s reply to your {fmt(c.created_at)} check-in</span>
           {c.reply_video_path && signed[c.reply_video_path] ? <video className="replyvid" src={signed[c.reply_video_path]} controls playsInline preload="metadata" /> : null}
           {c.coach_reply ? <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{c.coach_reply}</p> : null}
         </div>
@@ -123,7 +124,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         <Link href="/app/join-coaching" className="card locked">
           <span className="eyebrow">Comes with coaching</span>
           <b>Weekly check-ins</b>
-          <span className="muted small">Your free trial includes one check-in, and you&apos;ve sent it. With coaching you check in every week and Adam replies each time. See coaching options ›</span>
+          <span className="muted small">Your free trial includes one check-in, and you&apos;ve sent it. With coaching you check in every week and {COACH_NAME} replies each time. See coaching options ›</span>
         </Link>
       ) : (
       <CheckinForm
@@ -149,11 +150,11 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
                   {fmt(c.created_at)}
                   {c.weight_kg != null ? <span className="muted"> · {c.weight_kg} kg</span> : null}
                 </span>
-                {c.replied_at ? <span className="chip pink">Adam replied</span> : <span className="chip">With Adam</span>}
+                {c.replied_at ? <span className="chip pink">{COACH_NAME} replied</span> : <span className="chip">With {COACH_NAME}</span>}
               </summary>
               {c.reply_video_path && signed[c.reply_video_path] ? <video className="replyvid" src={signed[c.reply_video_path]} controls playsInline preload="none" /> : null}
               {c.coach_reply ? <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{c.coach_reply}</p> : null}
-              {!c.replied_at ? <p className="muted small" style={{ margin: 0 }}>Adam hasn&apos;t replied to this one yet.</p> : null}
+              {!c.replied_at ? <p className="muted small" style={{ margin: 0 }}>{COACH_NAME} hasn&apos;t replied to this one yet.</p> : null}
             </details>
           ))}
         </div>

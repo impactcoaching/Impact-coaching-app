@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME } from "@/lib/brand";
 
-export const metadata = { title: "Privacy policy · Impact Coaching" };
+export const metadata = { title: `Privacy policy · ${BRAND_NAME}` };
 
 // Approved by Adam on 27 Nov 2026 (NZ), from the Claude Doc "Impact Coaching Privacy Policy".
 const UPDATED = "1 December 2026";
@@ -22,11 +23,11 @@ export default function PrivacyPage() {
       <section className="card">
         <h2>1. Who we are</h2>
         <p>
-          Impact Coaching (&quot;we&quot;, &quot;us&quot;) is an online coaching service for nutrition, training and habits, run by Adam Nugent, a sole trader based in New Zealand. We are
-          responsible for (the &quot;controller&quot; of) the personal information you give us through the Impact Coaching app and our coaching service.
+          {BRAND_NAME} (&quot;we&quot;, &quot;us&quot;) is an online coaching service for nutrition, training and habits, run by {COACH_FULL_NAME}, a sole trader based in {COACH_COUNTRY}. We are
+          responsible for (the &quot;controller&quot; of) the personal information you give us through the {BRAND_NAME} app and our coaching service.
         </p>
         <p>
-          <b>Contact:</b> <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>, or message Adam in the app.
+          <b>Contact:</b> <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>, or message {COACH_NAME} in the app.
         </p>
       </section>
 
@@ -145,7 +146,7 @@ export default function PrivacyPage() {
 
       <section className="card">
         <h2>5. Where your information is stored</h2>
-        <p>We store your information on servers in the UK. Your coach works from New Zealand and views it there.</p>
+        <p>We store your information on servers in the UK. Your coach works from {COACH_COUNTRY} and views it there.</p>
         <ul>
           <li>
             <b>UK clients:</b> the UK recognises New Zealand as giving adequate protection to personal data, so your information can be viewed there lawfully.
@@ -208,7 +209,7 @@ export default function PrivacyPage() {
           <li>stop or limit how we use it</li>
         </ul>
         <p>
-          You can also withdraw your consent for health data or marketing at any time, by messaging Adam in the app or emailing us. If you withdraw consent for health data, we may not
+          You can also withdraw your consent for health data or marketing at any time, by messaging {COACH_NAME} in the app or emailing us. If you withdraw consent for health data, we may not
           be able to keep coaching you.
         </p>
         <p>We will reply within one month (UK) or 20 working days (NZ).</p>
@@ -229,7 +230,7 @@ export default function PrivacyPage() {
         <h2>9. Other things to know</h2>
         <ul>
           <li>
-            <b>Age:</b> Impact Coaching is for adults aged 18 and over.
+            <b>Age:</b> {BRAND_NAME} is for adults aged 18 and over.
           </li>
           <li>
             <b>Cookies:</b> the app only uses the cookies it needs to keep you signed in. We do not use advertising or tracking cookies.

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { COACH_NAME } from "@/lib/brand";
 
 /** "Did this help?" Nothing is saved: a No just offers the next step. */
 export function Helpful({ form }: { form: boolean }) {
@@ -15,7 +16,7 @@ export function Helpful({ form }: { form: boolean }) {
           {form ? "Send me a message and I'll reply within 2 working days, usually sooner." : "Ask me in Messages and I'll sort it."}
         </p>
         <Link href={form ? "/app/help/contact" : "/app/messages"} className="btn primary block">
-          {form ? "Contact support" : "Message Adam"}
+          {form ? "Contact support" : `Message ${COACH_NAME}`}
         </Link>
       </div>
     );

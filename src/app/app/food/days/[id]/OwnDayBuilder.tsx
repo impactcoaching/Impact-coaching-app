@@ -91,7 +91,7 @@ export function OwnDayBuilder({
         </label>
       ) : null}
 
-      <div className="card stack" style={{ gap: 8, borderColor: "rgba(255,46,136,0.5)", position: "sticky", top: 8, zIndex: 2, background: "rgba(12,10,12,0.92)" }}>
+      <div className="card stack" style={{ gap: 8, borderColor: "rgba(var(--pink-rgb), 0.5)", position: "sticky", top: 8, zIndex: 2, background: "rgba(12,10,12,0.92)" }}>
         <div className="row small" style={{ justifyContent: "space-between" }}>
           <b className="num">
             {r(day.kcal)} of {target?.kcal ? r(target.kcal) : "–"} kcal

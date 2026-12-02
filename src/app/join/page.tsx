@@ -4,10 +4,12 @@ import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
+import { COACH_NAME, HIM, IS_IMPACT } from "@/lib/brand";
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
   const { start } = await searchParams;
-  const choice = start === "trial" || start === "apply" || start === "self" ? start : null;
+  // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
+  const choice = !IS_IMPACT ? "apply" : start === "trial" || start === "apply" || start === "self" ? start : null;
 
   if (!choice) {
     return (
@@ -20,12 +22,12 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         </h1>
         <Link href="/join?start=trial" className="card door door-main">
           <h2>Try it free for {TRIAL_DAYS} days</h2>
-          <span className="muted">Start straight away with food logging, workouts written for you by Adam, and a check-in reply from him.</span>
+          <span className="muted">Start straight away with food logging, workouts written for you by {COACH_NAME}, and a check-in reply from {HIM}.</span>
           <span className="door-go">Start my free trial ›</span>
         </Link>
         <Link href="/join?start=apply" className="card door">
           <h2>Apply for coaching</h2>
-          <span className="muted">Ready to go? Adam reads your answers and builds your plan, usually within 2 working days.</span>
+          <span className="muted">Ready to go? {COACH_NAME} reads your answers and builds your plan, usually within 2 working days.</span>
           <span className="door-go">Apply ›</span>
         </Link>
         <Link href="/join?start=self" className="card door">
@@ -51,9 +53,11 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   return (
     <main className="narrow">
       <Brand sub="COACHING" />
-      <Link href="/join" className="small">
-        ← Back
-      </Link>
+      {IS_IMPACT ? (
+        <Link href="/join" className="small">
+          ← Back
+        </Link>
+      ) : null}
       <h1>
         {trial ? "Your free trial" : self ? "Self-guided" : "Let's get"}
         <span>{trial ? `${TRIAL_DAYS} days, on us` : self ? `${SELF_GUIDED.freeDays} days free` : "started"}</span>
@@ -62,8 +66,8 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         {self
           ? `Create your account, then answer a few questions so the app can pick the right programme and nutrition plan for you. It takes about 10 minutes. You'll add your card at the end, and nothing is taken for ${SELF_GUIDED.freeDays} days.`
           : trial
-          ? "Create your account, then answer a few questions so Adam can write your trial workouts around you. It takes about 10 minutes. No payment details needed."
-          : "Create your account, then answer a few questions so Adam can build your plan around you. It takes about 10 minutes."}
+          ? `Create your account, then answer a few questions so ${COACH_NAME} can write your trial workouts around you. It takes about 10 minutes. No payment details needed.`
+          : `Create your account, then answer a few questions so ${COACH_NAME} can build your plan around you. It takes about 10 minutes.`}
       </p>
       <div className="card">
         <AuthForm

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/Icons";
+import { BRAND_SHORT } from "@/lib/brand";
 
 type Theme = "light" | "dark";
 type Format = "pdf" | "png";
@@ -17,7 +18,7 @@ function fileName(res: Response) {
       return decodeURIComponent(star[1]);
     } catch {}
   }
-  return /filename="([^"]+)"/i.exec(cd)?.[1] ?? "Impact plan.pdf";
+  return /filename="([^"]+)"/i.exec(cd)?.[1] ?? `${BRAND_SHORT} plan.pdf`;
 }
 
 /** Phones and tablets get the share sheet (Save to Files or Photos, Print, WhatsApp...). Computers download the file. */

@@ -15,6 +15,7 @@ import { copyWorkout, startEmptyWorkout } from "@/app/actions/own-plans";
 import { ClientTrainDays } from "@/components/TrainDays";
 import { loadDaySessions, usualDays } from "@/lib/training-days-server";
 import { canSwapUpperLower } from "@/lib/training-days";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
@@ -130,8 +131,8 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
         ) : (
           <p className="muted small" style={{ margin: 0 }}>
             {selfGuided
-              ? "Build your own, copy one of Adam's below and make it yours, or just start training and save it at the end."
-              : "Training somewhere different or fancy an extra session? Build your own, or just start training and save it at the end. Adam's programme stays your plan."}
+              ? `Build your own, copy one of ${COACH_NAME}'s below and make it yours, or just start training and save it at the end.`
+              : `Training somewhere different or fancy an extra session? Build your own, or just start training and save it at the end. ${COACH_NAME}'s programme stays your plan.`}
           </p>
         )}
         <Link href="/app/train/mine/new" className={selfGuided ? "btn primary" : "btn"}>
@@ -151,12 +152,12 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       <h1>
         Train<span>{prog?.name ?? "your sessions"}</span>
       </h1>
-      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and Adam can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
+      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and {COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
       {sp.saved ? <p className="alert ok">{sp.saved} is saved in My workouts.</p> : null}
       {sp.err ? <p className="alert error">{sp.err}</p> : null}
       {selfGuided ? myWorkouts : null}
-      {selfGuided && prog ? <span className="eyebrow">Adam&apos;s plan for you · optional</span> : null}
+      {selfGuided && prog ? <span className="eyebrow">{COACH_NAME}&apos;s plan for you · optional</span> : null}
       {away && holiday ? (
         <Link href="/app/holiday" className="st-banner">
           <b>Holiday mode · {HOLIDAY_TRAIN[holiday.train].label}</b>
@@ -188,7 +189,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       {!prog && selfGuided ? null : !prog ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
-            {profile.status === "trial" ? "Adam is writing your trial workouts around your answers and your gym. They'll show here as soon as they're ready." : "Adam is building your programme. It'll show here as soon as it's ready."}
+            {profile.status === "trial" ? `${COACH_NAME} is writing your trial workouts around your answers and your gym. They'll show here as soon as they're ready.` : `${COACH_NAME} is building your programme. It'll show here as soon as it's ready.`}
           </p>
         </div>
       ) : (

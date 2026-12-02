@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireClientView, requireCoach } from "@/lib/auth";
 import { CATEGORIES, TOPICS, helpPlanFor, usesSupportForm } from "@/lib/help";
 import { emailClientReply, emailCoachAboutRequest } from "@/lib/support-server";
+import { COACH_NAME } from "@/lib/brand";
 
 const uuid = z.string().uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -87,7 +88,7 @@ export async function replyToSupport(form: FormData) {
     const plan = helpPlanFor(client?.status ?? "self_guided");
     const { data: art } = await supabase
       .from("help_articles")
-      .insert({ title: (req.subject as string).replace(/\?*$/, "?").slice(0, 120), body: body.data.replace(/^Hi [^,\n]+,\s*/i, "").replace(/\s*Adam\s*$/i, "").slice(0, 6000) || body.data, plans: [plan], published: false })
+      .insert({ title: (req.subject as string).replace(/\?*$/, "?").slice(0, 120), body: body.data.replace(/^Hi [^,\n]+,\s*/i, "").replace(new RegExp(`\\s*${COACH_NAME}\\s*$`, "i"), "").slice(0, 6000) || body.data, plans: [plan], published: false })
       .select("id")
       .single();
     if (art) redirect(`/coach/support/articles?edit=${art.id}&from=reply`);

@@ -8,6 +8,7 @@ import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
 import { IntensifierPanel } from "@/components/IntensifierPanel";
 import { INTENSIFIERS, type Intensifier } from "@/lib/training";
+import { COACH_NAME } from "@/lib/brand";
 
 export type BuilderRow = { exercise_id: string; name: string; muscle: string; work_sets: number; reps_min: number; reps_max: number; rest_seconds: number; intensifier: Intensifier | null; intensifier_on: "last" | "all" };
 
@@ -48,7 +49,7 @@ export function OwnWorkoutBuilder({ id, startName, startRows, library }: { id: s
         {over
           ? ` · take it down to ${SETS.max} or fewer. Fewer, harder sets build more than lots of tired ones.`
           : sets > SETS.typical
-            ? ` · good. Adam's sessions usually come to about ${SETS.typical}, and ${SETS.max} is the most.`
+            ? ` · good. ${COACH_NAME}'s sessions usually come to about ${SETS.typical}, and ${SETS.max} is the most.`
             : ` · up to ${SETS.max}, usually about ${SETS.typical}. Abs don't count.`}
       </div>
       {rows.map((r, i) => (

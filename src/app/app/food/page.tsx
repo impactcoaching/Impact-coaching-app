@@ -9,6 +9,7 @@ import { addDays, isDate, menuWeekFor, menuWeeks, pickDayType, showsKj, todayIn,
 import { Diary, type LogRow, type SavedMeal } from "./Diary";
 import { SupplementsList } from "@/components/SupplementsList";
 import { readSupplements } from "@/lib/supplements";
+import { COACH_NAME } from "@/lib/brand";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -98,7 +99,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     <>
       {peakDay ? (
         <Link href="/app/peak" className="alert ok" style={{ textDecoration: "none", color: "var(--fg)" }}>
-          <b>Peak week: {peakLabel(peakDay.day_offset).toLowerCase()}.</b> Follow Adam&apos;s peak week plan for today&apos;s carbs, water and sodium. See the plan →
+          <b>Peak week: {peakLabel(peakDay.day_offset).toLowerCase()}.</b> Follow {COACH_NAME}&apos;s peak week plan for today&apos;s carbs, water and sodium. See the plan →
         </Link>
       ) : null}
       {ownOn && plan ? (
@@ -107,7 +108,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
             <span className="eyebrow">My own days</span>
             <span className="muted small">{ownDays ? `${ownDays} saved` : "optional"}</span>
           </div>
-          <span className="small muted">Prefer your own foods? Build a day around your targets, or copy one of Adam&apos;s and make it yours.</span>
+          <span className="small muted">Prefer your own foods? Build a day around your targets, or copy one of {COACH_NAME}&apos;s and make it yours.</span>
           <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
             {current && (current as { client_made?: boolean }).client_made ? `Today: ${current.name} ›` : "My own days ›"}
           </span>

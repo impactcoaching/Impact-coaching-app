@@ -3,6 +3,7 @@
 import { addDays } from "@/lib/nutrition";
 import { GYM_PRESETS, missingKit, type EquipmentKey } from "@/lib/options";
 import { posesFor } from "@/lib/checkins";
+import { COACH_NAME } from "@/lib/brand";
 
 /* ---------- posing ---------- */
 
@@ -39,8 +40,8 @@ const COMMON_START: Starter[] = [
 const COMMON_END: Starter[] = [
   { title: "Book your tan", detail: "Use the show's official tan if there is one", weeks_out: 14 },
   { title: "Book hotel and travel", detail: "Stay close to the venue the night before", weeks_out: 12 },
-  { title: "Book a posing session with Adam or a posing coach", weeks_out: 8 },
-  { title: "Plan your show-day food and timings with Adam", weeks_out: 2 },
+  { title: `Book a posing session with ${COACH_NAME} or a posing coach`, weeks_out: 8 },
+  { title: `Plan your show-day food and timings with ${COACH_NAME}`, weeks_out: 2 },
   { title: "Pack your show-day bag", weeks_out: 1 },
 ];
 const WOMEN: Starter[] = [
