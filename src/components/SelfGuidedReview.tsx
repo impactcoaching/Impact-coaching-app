@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { COACH_NAME } from "@/lib/brand";
 
 type T = { kcal?: number; steps?: number; cardio?: number };
 export type ReviewView = { created_at: string; outcome: string; before: T; after: T; message: string; offer_break: boolean };
@@ -15,7 +16,7 @@ export function SelfGuidedReview({ review, breakAction, nextOn }: { review: Revi
   const changed = review.outcome === "change" || review.outcome === "break";
   return (
     <div className="stack">
-      <div className="card" style={{ borderColor: "rgba(255,46,136,0.55)" }}>
+      <div className="card" style={{ borderColor: "rgba(var(--pink-rgb), 0.55)" }}>
         <span className="eyebrow">Your next 2 weeks</span>
         <h2>{changed ? "A little nudge" : review.outcome === "hold" ? "Holding steady" : "Same targets"}</h2>
         <p style={{ margin: 0 }}>{review.message}</p>
@@ -40,7 +41,7 @@ export function SelfGuidedReview({ review, breakAction, nextOn }: { review: Revi
             </div>
           );
         })}
-        <span className="muted small">Protein always stays the same. Changes never go below the safe limits Adam has set.</span>
+        <span className="muted small">Protein always stays the same. Changes never go below the safe limits {COACH_NAME} has set.</span>
       </div>
       {review.offer_break && breakAction ? (
         <form action={breakAction} className="card">

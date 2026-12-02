@@ -36,8 +36,11 @@ const SAME: Record<string, string> = {
 // Words people type that don't narrow anything down.
 const FILLER = new Set(["with", "the", "a", "an", "on", "for", "and", "of", "using", "to", "in"]);
 
-// Muscle groups also answer to the muscles inside them, so "triceps" finds Arms exercises.
+// Muscle groups also answer to the muscles inside them, so "arms" finds biceps, triceps and forearms.
 const INSIDE: Record<string, string> = {
+  Biceps: "arms",
+  Triceps: "arms",
+  Forearms: "arms grip",
   Arms: "biceps triceps forearms",
   Back: "lats traps",
   Shoulders: "delts",
@@ -47,6 +50,9 @@ const INSIDE: Record<string, string> = {
   Hamstrings: "legs",
   Calves: "legs",
 };
+
+// "Underhand lat pulldown" finds "Reverse-grip lat pulldown".
+const GRIP = /reverse[\s-]+grip|supinated|underhand/i;
 
 const words = (s: string) =>
   s
@@ -62,7 +68,7 @@ const words = (s: string) =>
 export function exerciseMatches(query: string, ex: { name: string; muscle: string }, extra = ""): boolean {
   const want = words(query);
   if (!want.length) return true;
-  const have = words(`${ex.name} ${ex.muscle} ${INSIDE[ex.muscle] ?? ""} ${extra}`);
+  const have = words(`${ex.name} ${ex.muscle} ${INSIDE[ex.muscle] ?? ""} ${GRIP.test(ex.name) ? "underhand supinated" : ""} ${extra}`);
   // "pressdown" means a pushdown (triceps) or a pulldown (lats); accept either.
   return want.every((w) =>
     have.some((h) => h.startsWith(w) || (w === "pressdown" && (h === "pushdown" || h === "pulldown"))),

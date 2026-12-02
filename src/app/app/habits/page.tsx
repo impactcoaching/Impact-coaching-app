@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { loadHome } from "@/lib/home-server";
 import { HabitsToday } from "@/components/home/HabitsToday";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function HabitsPage() {
   const { supabase, profile, readOnly } = await requireClientView();
@@ -13,14 +14,14 @@ export default async function HabitsPage() {
       </Link>
       <span className="eyebrow">Habits</span>
       <h1>
-        Habits<span>from Adam</span>
+        Habits<span>from {COACH_NAME}</span>
       </h1>
       {h.habits.all.length ? (
         <HabitsToday date={h.today} habits={h.habits.all} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} />
       ) : (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
-            Adam hasn&apos;t set any habits for you yet.
+            {COACH_NAME} hasn&apos;t set any habits for you yet.
           </p>
         </div>
       )}

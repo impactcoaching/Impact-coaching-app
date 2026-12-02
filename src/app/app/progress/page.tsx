@@ -5,6 +5,7 @@ import { hasConsent } from "@/lib/checkins-server";
 import { PhotoCompare, type Photo } from "@/components/PhotoCompare";
 import { allowPhotos } from "@/app/actions/checkins";
 import { AddPhotos } from "./AddPhotos";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function ProgressPage() {
   const { supabase, user } = await requireClientView();
@@ -35,7 +36,7 @@ export default async function ProgressPage() {
       {!allowed ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
-            You chose not to share progress photos. Turn them on to add some. They&apos;re private to you and Adam.
+            You chose not to share progress photos. Turn them on to add some. They&apos;re private to you and {COACH_NAME}.
           </p>
           <form action={allowPhotos}>
             <button className="btn">Turn on progress photos</button>

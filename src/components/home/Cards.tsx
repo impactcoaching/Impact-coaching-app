@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { WEEKDAY_NAMES } from "@/lib/checkins";
 import { PORTIONS, toKj } from "@/lib/nutrition";
+import { ACCENT, ACCENT_HI, COACH_NAME } from "@/lib/brand";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 
@@ -28,8 +29,8 @@ function Ring({ frac }: { frac: number }) {
     <svg viewBox="0 0 112 112" aria-hidden="true">
       <defs>
         <linearGradient id="home-ring" x1="0" x2="1">
-          <stop offset="0" stopColor="#ff2e88" />
-          <stop offset="1" stopColor="#ff5ca3" />
+          <stop offset="0" stopColor={ACCENT} />
+          <stop offset="1" stopColor={ACCENT_HI} />
         </linearGradient>
       </defs>
       <circle cx="56" cy="56" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
@@ -133,7 +134,7 @@ export function FoodCard({
   } else {
     body = (
       <p className="muted small" style={{ margin: 0 }}>
-        {waiting ? `Log what you normally eat, so Adam can see where your calories are now. ${fmt(eaten.kcal)} kcal so far today.` : `${fmt(eaten.kcal)} kcal logged so far today.`}
+        {waiting ? `Log what you normally eat, so ${COACH_NAME} can see where your calories are now. ${fmt(eaten.kcal)} kcal so far today.` : `${fmt(eaten.kcal)} kcal logged so far today.`}
       </p>
     );
   }
@@ -161,7 +162,7 @@ export function WorkoutCard({ workout, done, restDay }: { workout: { id: string;
         <span className="eyebrow">{restDay ? "Today · rest day" : "Today's workout"}</span>
         <div>
           <h2 className="home-wkname">{restDay ? "Rest and recover" : "No workout set yet"}</h2>
-          <span className="small muted">{restDay ? "A walk still counts towards your steps." : "Your sessions will show here once Adam sets them."}</span>
+          <span className="small muted">{restDay ? "A walk still counts towards your steps." : `Your sessions will show here once ${COACH_NAME} sets them.`}</span>
         </div>
       </section>
     );
@@ -173,7 +174,7 @@ export function WorkoutCard({ workout, done, restDay }: { workout: { id: string;
         <div style={{ minWidth: 0 }}>
           <h2 className="home-wkname">{workout.name}</h2>
           <span className="small muted">
-            {done ? "Nice work. Saved for Adam." : `${workout.count} exercise${workout.count === 1 ? "" : "s"}`}
+            {done ? `Nice work. Saved for ${COACH_NAME}.` : `${workout.count} exercise${workout.count === 1 ? "" : "s"}`}
           </span>
         </div>
         {!done ? (
@@ -206,7 +207,7 @@ export function CheckinTile({ state, day, inDays, pausedUntil }: { state: "repli
   }
   const big = state === "replied" ? "Replied" : state === "sent" ? "Sent" : day ? (inDays === 0 ? "Today" : WEEKDAY_NAMES[day - 1].slice(0, 3)) : "Any day";
   const sub =
-    state === "replied" ? "Adam has replied" : state === "sent" ? "Adam will reply soon" : day ? (inDays === 0 ? "Due today" : `Due in ${inDays} day${inDays === 1 ? "" : "s"}`) : "Check in when it suits";
+    state === "replied" ? `${COACH_NAME} has replied` : state === "sent" ? `${COACH_NAME} will reply soon` : day ? (inDays === 0 ? "Due today" : `Due in ${inDays} day${inDays === 1 ? "" : "s"}`) : "Check in when it suits";
   return (
     <Link href="/app/checkin" className={`card home-tile${state !== "sent" && (state === "replied" || inDays === 0) ? " home-hot" : ""}`}>
       <span className="eyebrow">Check-in</span>

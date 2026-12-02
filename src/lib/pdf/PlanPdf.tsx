@@ -3,6 +3,7 @@
 // Pure layout: give it prepared data (see PdfData) and it returns a react-pdf Document.
 import React from "react";
 import { Document, Page, View, Text, Font, StyleSheet } from "@react-pdf/renderer";
+import { ACCENT, ACCENT_HI, BRAND_NAME, COACH_NAME, IS_IMPACT, WORDMARK, mix } from "@/lib/brand";
 
 export type PdfTheme = "light" | "dark";
 
@@ -22,7 +23,7 @@ export type PdfExercise = {
 export type PdfWorkout = { name: string; days: string; notes: string | null; exercises: PdfExercise[] };
 export type PdfProgramme = { name: string; notes: string | null; workouts: PdfWorkout[] };
 
-export type PdfMealItem = { food: string; amount: string; kcal: number };
+export type PdfMealItem = { food: string; amount: string; kcal: number; cooked?: string };
 export type PdfMeal = { name: string; notes: string | null; items: PdfMealItem[]; kcal: number };
 export type PdfDayType = {
   name: string;
@@ -80,10 +81,10 @@ export function registerPdfFonts(fontDir: string) {
   fontsReady = true;
 }
 
-const PINK = "#ff2e88";
+const PINK = ACCENT;
 const palette = {
-  light: { bg: "#ffffff", fg: "#111113", muted: "#6b6469", line: "#e7e2e5", soft: "#fff0f6", panel: "#f7f5f6", pinkText: "#d81b6f" },
-  dark: { bg: "#060607", fg: "#ffffff", muted: "#a8a0a6", line: "#2a2629", soft: "#2a0f1c", panel: "#141214", pinkText: "#ff5ca3" },
+  light: { bg: "#ffffff", fg: "#111113", muted: "#6b6469", line: "#e7e2e5", soft: IS_IMPACT ? "#fff0f6" : mix(ACCENT, "#ffffff", 0.93), panel: "#f7f5f6", pinkText: IS_IMPACT ? "#d81b6f" : mix(ACCENT, "#000000", 0.15) },
+  dark: { bg: "#060607", fg: "#ffffff", muted: "#a8a0a6", line: "#2a2629", soft: IS_IMPACT ? "#2a0f1c" : mix(ACCENT, "#000000", 0.84), panel: "#141214", pinkText: ACCENT_HI },
 };
 
 function makeStyles(theme: PdfTheme) {
@@ -163,7 +164,7 @@ function Header({ st, d }: { st: S; d: PdfData }) {
   return (
     <View style={st.s.header} fixed>
       <Text style={st.s.brand}>
-        IMPACT<Text style={st.s.brandDot}>.</Text>
+        {WORDMARK}<Text style={st.s.brandDot}>.</Text>
       </Text>
       <Text style={st.s.headerRight}>{d.clientName}</Text>
     </View>
@@ -175,7 +176,7 @@ function Footer({ st, d }: { st: S; d: PdfData }) {
     <>
       <View style={st.s.footerRule} fixed />
       <Text style={st.s.footerLeft} fixed>
-        Impact Coaching · Made for {d.clientName} on {d.madeOn}. Just for you, please don&apos;t share.
+        {BRAND_NAME} · Made for {d.clientName} on {d.madeOn}. Just for you, please don&apos;t share.
       </Text>
       <Text style={st.s.footerRight} fixed render={({ pageNumber, totalPages }) => `${pageNumber} of ${totalPages}`} />
     </>
@@ -277,7 +278,7 @@ function ProgrammePages({ st, d, p, standalone }: { st: S; d: PdfData; p: PdfPro
         st={st}
         eyebrow={standalone ? "Training programme" : "Part 1 · Training"}
         line1={p.name}
-        lede={p.notes ?? `${p.workouts.length} ${p.workouts.length === 1 ? "workout" : "workouts"}. Warm up well, keep good form, and log every set in the app so Adam can see how you're getting on.`}
+        lede={p.notes ?? `${p.workouts.length} ${p.workouts.length === 1 ? "workout" : "workouts"}. Warm up well, keep good form, and log every set in the app so ${COACH_NAME} can see how you're getting on.`}
       />
       {p.workouts.map((w, i) => (
         <WorkoutSection key={i} st={st} w={w} />
@@ -335,6 +336,7 @@ function NutritionPages({ st, d, n }: { st: S; d: PdfData; n: PdfNutrition }) {
           {!t.meals.length ? (
             <Text style={s.note}>{t.portions.length ? "Build each meal from your hand portions, spread across the day." : "Log your food in the app and aim for these numbers. Protein first, then fill in the rest."}</Text>
           ) : null}
+          {t.meals.some((m) => m.items.some((it) => it.cooked)) ? <Text style={s.note}>Weights are raw, before cooking. The cooked amount is a rough guide.</Text> : null}
           <View style={s.mealGrid}>
           {t.meals.map((m, k) => (
             <View key={k} style={s.meal} wrap={false}>
@@ -345,7 +347,10 @@ function NutritionPages({ st, d, n }: { st: S; d: PdfData; n: PdfNutrition }) {
               {m.notes ? <Text style={s.exNote}>{m.notes}</Text> : null}
               {m.items.map((it, j) => (
                 <View key={j} style={s.item}>
-                  <Text style={[s.cell, { flexGrow: 1, flexBasis: 0 }]}>{it.food}</Text>
+                  <View style={{ flexGrow: 1, flexBasis: 0 }}>
+                    <Text style={s.cell}>{it.food}</Text>
+                    {it.cooked ? <Text style={s.cellSub}>{it.cooked}</Text> : null}
+                  </View>
                   <Text style={[s.cell, { width: 56, textAlign: "right" }]}>{it.amount}</Text>
                   <Text style={[s.cellSub, { width: 42, textAlign: "right", paddingTop: 1 }]}>{Math.round(it.kcal)}</Text>
                 </View>
@@ -411,7 +416,7 @@ function WeekPage({ st, d }: { st: S; d: PdfData }) {
     <Page size="A4" style={s.page}>
       <Header st={st} d={d} />
       <Footer st={st} d={d} />
-      <Title st={st} eyebrow="Your plan" line1={d.clientName.split(" ")[0]} line2="at a glance" lede="Everything Adam has set for you, in one place. The app always has the latest version, so if anything changes, it's there first." />
+      <Title st={st} eyebrow="Your plan" line1={d.clientName.split(" ")[0]} line2="at a glance" lede={`Everything ${COACH_NAME} has set for you, in one place. The app always has the latest version, so if anything changes, it's there first.`} />
       <View style={s.tiles}>
         <View style={s.tile}>
           <Text style={s.tileValue}>{p ? p.workouts.length : "–"}</Text>
@@ -481,7 +486,7 @@ function WeekPage({ st, d }: { st: S; d: PdfData }) {
         </View>
       ) : null}
       <View style={[s.section, { backgroundColor: st.c.soft, borderRadius: 6, padding: 10 }]} wrap={false}>
-        <Text style={[s.h3, { marginBottom: 3 }]}>A quick word from Adam</Text>
+        <Text style={[s.h3, { marginBottom: 3 }]}>A quick word from {COACH_NAME}</Text>
         <Text style={s.note}>
           Consistency beats perfect. Hit your steps, get your sessions in, and check in honestly, good weeks and bad. If something isn&apos;t working, tell me and we&apos;ll sort it.
         </Text>
@@ -494,7 +499,7 @@ export function PlanPdf({ data: d }: { data: PdfData }) {
   const st = makeStyles(d.theme);
   const title = d.kind === "workout" ? `${d.workout?.name} · ${d.clientName}` : d.kind === "programme" ? `Programme · ${d.clientName}` : `Full plan · ${d.clientName}`;
   return (
-    <Document title={title} author="Impact Coaching" creator="Impact Coaching" producer="Impact Coaching" language="en-GB">
+    <Document title={title} author={BRAND_NAME} creator={BRAND_NAME} producer={BRAND_NAME} language="en-GB">
       {d.kind === "workout" && d.workout ? (
         <Page size="A4" style={st.s.page} wrap>
           <Header st={st} d={d} />

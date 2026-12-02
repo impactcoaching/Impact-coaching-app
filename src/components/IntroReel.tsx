@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { markIntroSeen } from "@/app/actions/intro";
+import { BRAND_NAME, IS_IMPACT, WORDMARK } from "@/lib/brand";
 
 /**
  * Optional video behind the intro. Leave as null for the animated scene alone.
@@ -38,7 +39,7 @@ export function IntroReel({ first }: { first: string }) {
 
   if (!open) return null;
   return (
-    <div className={`intro${ended ? " done" : ""}${INTRO_VIDEO ? "" : " scene"}`} role="dialog" aria-label="Welcome to Impact Coaching">
+    <div className={`intro${ended ? " done" : ""}${INTRO_VIDEO ? "" : " scene"}`} role="dialog" aria-label={`Welcome to ${BRAND_NAME}`}>
       {INTRO_VIDEO ? (
         <video ref={ref} src={INTRO_VIDEO} muted playsInline preload="auto" onEnded={() => setEnded(true)} aria-hidden />
       ) : (
@@ -53,13 +54,13 @@ export function IntroReel({ first }: { first: string }) {
       <div className="intro-shade" />
       <div className="intro-text">
         <div className="intro-brand">
-          {"IMPACT".split("").map((c, i) => (
+          {WORDMARK.split("").map((c, i) => (
             <span key={i} style={{ animationDelay: `${0.5 + i * 0.08}s` }}>
               {c}
             </span>
           ))}
           <b>.</b>
-          <small>COACHING</small>
+          {IS_IMPACT ? <small>COACHING</small> : null}
         </div>
         <p className="intro-hi">
           Welcome to the team{first ? `, ${first}` : ""}

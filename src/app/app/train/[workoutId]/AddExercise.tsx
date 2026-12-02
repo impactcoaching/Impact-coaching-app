@@ -28,6 +28,7 @@ export function AddExercise({ workoutId, library, startOpen }: { workoutId: stri
       <ExerciseSearch
         library={library}
         busy={busy}
+        canCreate
         onPick={(e) =>
           start(async () => {
             setError(null);

@@ -1,5 +1,6 @@
 // Check-in questions, goal modules and photo pose templates.
 import { stagePoses } from "@/lib/poses";
+import { COACH_NAME } from "@/lib/brand";
 
 export type Scale = { key: string; label: string; low: string; high: string; optional?: boolean };
 export type NumberQ = { key: string; label: string; unit?: string; step?: number; optional?: boolean };
@@ -22,7 +23,7 @@ export const GENERAL: Question[] = [
   { kind: "scale", key: "mood", label: "Mood", low: "Low", high: "Great" },
   { kind: "text", key: "win", label: "Biggest win this week", optional: true },
   { kind: "text", key: "hard", label: "What was hard?", optional: true },
-  { kind: "text", key: "note", label: "Anything for Adam?", optional: true },
+  { kind: "text", key: "note", label: `Anything for ${COACH_NAME}?`, optional: true },
 ];
 
 export const MODULES = {

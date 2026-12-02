@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { snoozeUpgrade } from "@/app/actions/upgrade";
 import type { UpgradeNudge } from "@/lib/upgrade";
+import { COACH_NAME } from "@/lib/brand";
 
 const COPY = {
   stall: {
@@ -26,7 +27,7 @@ export function UpgradeCard({ kind, readOnly }: { kind: Exclude<UpgradeNudge, nu
         {c.text}
       </p>
       <Link href="/app/join-coaching" className={`btn block${kind === "stall" ? " primary" : ""}`}>
-        See coaching with Adam
+        See coaching with {COACH_NAME}
       </Link>
       {readOnly ? null : (
         <form action={snoozeUpgrade} style={{ textAlign: "center" }}>

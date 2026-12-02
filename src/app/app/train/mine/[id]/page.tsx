@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound, redirect } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
 import { deleteOwnWorkout } from "@/app/actions/own-plans";
 import { OwnWorkoutBuilder, type BuilderRow } from "./OwnWorkoutBuilder";
 import type { LibExercise } from "@/components/ExerciseSearch";
+import type { Intensifier } from "@/lib/training";
 
 /** A client building or editing one of their own workouts. */
 export default async function OwnWorkoutPage({ params }: { params: Promise<{ id: string }> }) {
@@ -12,19 +14,19 @@ export default async function OwnWorkoutPage({ params }: { params: Promise<{ id:
   if (!["active", "trial", "self_guided", "paused"].includes(profile.status)) redirect("/app/train");
   const isNew = id === "new";
   const [{ data: lib }, { data: w }] = await Promise.all([
-    supabase.from("exercises").select("id, name, muscle, equipment").order("name"),
+    exercisesFor<LibExercise>(supabase, "id, name, muscle, equipment", user.id).then((data) => ({ data })),
     isNew
       ? Promise.resolve({ data: null })
       : supabase
           .from("workouts")
-          .select("id, name, programmes!inner(client_made), workout_exercises(exercise_id, position, work_sets, reps_min, reps_max, rest_seconds, exercise:exercises!workout_exercises_exercise_id_fkey(name, muscle))")
+          .select("id, name, programmes!inner(client_made), workout_exercises(exercise_id, position, work_sets, reps_min, reps_max, rest_seconds, intensifier, intensifier_on, exercise:exercises!workout_exercises_exercise_id_fkey(name, muscle))")
           .eq("id", id)
           .eq("client_id", user.id)
           .eq("programmes.client_made", true)
           .maybeSingle(),
   ]);
   if (!isNew && !w) notFound();
-  type Ex = { exercise_id: string; position: number; work_sets: number; reps_min: number | null; reps_max: number | null; rest_seconds: number; exercise: { name: string; muscle: string } | null };
+  type Ex = { exercise_id: string; position: number; work_sets: number; reps_min: number | null; reps_max: number | null; rest_seconds: number; intensifier: Intensifier | null; intensifier_on: "last" | "all" | null; exercise: { name: string; muscle: string } | null };
   const rows: BuilderRow[] = ((w?.workout_exercises as unknown as Ex[] | undefined) ?? [])
     .sort((a, b) => a.position - b.position)
     .map((e) => ({
@@ -35,6 +37,8 @@ export default async function OwnWorkoutPage({ params }: { params: Promise<{ id:
       reps_min: e.reps_min ?? e.reps_max ?? 8,
       reps_max: e.reps_max ?? e.reps_min ?? 12,
       rest_seconds: e.rest_seconds,
+      intensifier: e.intensifier ?? null,
+      intensifier_on: e.intensifier_on === "all" ? "all" : "last",
     }));
   const library = ((lib ?? []) as LibExercise[]).map((e) => ({ ...e, equipment: e.equipment ?? [] }));
 

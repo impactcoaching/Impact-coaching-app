@@ -20,12 +20,15 @@ import {
   planDiet,
   sum,
   swapGrams,
+  cookedGrams,
+  cookedText,
   type DayType,
   type Food,
   type PortionKey,
   type Style,
   type Totals,
 } from "@/lib/nutrition";
+import { COACH_NAME, HE, HIM, HIS } from "@/lib/brand";
 
 export type LogRow = Totals & { id: string; meal: string; name: string; grams: number | null; eating_out: boolean; food_id?: string | null };
 export type SavedMeal = { id: string; name: string; items: { food_id: string; grams: number }[] };
@@ -231,7 +234,7 @@ export function Diary({
 
       {outs.filter((o) => o.coach_reply).slice(0, 1).map((o) => (
         <p key={o.id} className="alert ok">
-          <b>Adam on eating out:</b> {o.coach_reply}
+          <b>{COACH_NAME} on eating out:</b> {o.coach_reply}
         </p>
       ))}
 
@@ -248,7 +251,7 @@ export function Diary({
           <span className="eyebrow">Before your plan</span>
           <h2>Log what you normally eat</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Adam wants to see where your calories are now, before he sets your targets. Log everything for a normal week, weekends, drinks and snacks too, and don&apos;t change a thing for his sake. Weigh food if you can; a good guess is fine if you can&apos;t.
+            {COACH_NAME} wants to see where your calories are now, before {HE} sets your targets. Log everything for a normal week, weekends, drinks and snacks too, and don&apos;t change a thing for {HIS} sake. Weigh food if you can; a good guess is fine if you can&apos;t.
           </p>
           <div className="logdots" aria-label={`${loggedDays.length} of the last 7 days logged`}>
             {Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => (
@@ -320,7 +323,7 @@ export function Diary({
         <Bar label="Carbs" value={totals.carbs_g} target={t?.carbs_g ?? null} unit="g" />
         <Bar label="Fat" value={totals.fat_g} target={t?.fat_g ?? null} unit="g" />
         {t?.fibre_g ? <Bar label="Fibre" value={totals.fibre_g} target={t.fibre_g} unit="g" /> : null}
-        {t?.sodium_mg ? <Bar label="Sodium" value={totals.sodium_mg} target={t.sodium_mg} unit="mg" note="set by Adam" /> : null}
+        {t?.sodium_mg ? <Bar label="Sodium" value={totals.sodium_mg} target={t.sodium_mg} unit="mg" note={`set by ${COACH_NAME}`} /> : null}
         {t?.notes ? <p className="muted small" style={{ margin: 0 }}>{t.notes}</p> : null}
       </div>
 
@@ -451,6 +454,7 @@ export function Diary({
                           <span>
                             {f?.name ?? "Food"}
                             {swapped ? <span className="chip pink" style={{ marginLeft: 6 }}>swapped</span> : null}
+                            {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
                           </span>
                           <span className="num muted small">{Math.round(it.grams)} g</span>
                           <button className="mini" data-tour="swap" onClick={() => setSwap({ meal: mi, item: ii })} disabled={busy}>
@@ -462,6 +466,9 @@ export function Diary({
               </div>
             );
           })}
+          {t.meals.some((m) => m.items.some((it) => cookedGrams(byId.get(it.food_id), it.grams))) ? (
+            <span className="muted small">Weights are raw, before cooking. The cooked amount is a rough guide.</span>
+          ) : null}
           <span className="muted small">Ate something different? Tap Had my own, or add it below.</span>
         </div>
       ) : null}
@@ -802,7 +809,7 @@ function EatingOut({
         const saved = await sendEatingOut({ photo_path: up, note: note.trim() || null, remaining: left ?? {} });
         if (!saved.error) setSavedPath(up);
       }
-      if (!aiOn) return setMsg({ ok: "Suggestions aren't switched on yet. Your menu's saved, so Adam can look over it at your next check-in." });
+      if (!aiOn) return setMsg({ ok: `Suggestions aren't switched on yet. Your menu's saved, so ${COACH_NAME} can look over it at your next check-in.` });
       const r = await suggestFromMenu({ photo_path: up, note: note.trim() || null, remaining: left ?? {} });
       if (r.error || !r.picks) return setMsg({ error: r.error ?? "No suggestions came back." });
       setPicks({ picks: r.picks, tip: r.tip });
@@ -889,7 +896,7 @@ function EatingOut({
         ) : null}
         {msg?.error ? <p className="alert error small">{msg.error}</p> : null}
         {msg?.ok ? <p className="alert ok small">{msg.ok}</p> : null}
-        <span className="muted small">Your menu is saved so Adam can look back over it at your check-in. No need to wait for him.</span>
+        <span className="muted small">Your menu is saved so {COACH_NAME} can look back over it at your check-in. No need to wait for {HIM}.</span>
         <hr className="sep" />
         <button className="btn" onClick={onLog}>
           + Log what you had

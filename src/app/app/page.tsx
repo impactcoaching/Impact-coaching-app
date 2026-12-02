@@ -1,4 +1,5 @@
 import { ReplayTour } from "@/components/Tour";
+import { TrainDaysAskCard } from "@/components/TrainDaysAskCard";
 import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { daysUntil, shortDate } from "@/lib/peak";
@@ -28,6 +29,7 @@ import { nextCheckinOn, streak } from "@/lib/self-guided";
 import { StreakCard } from "@/components/home/StreakCard";
 import { UpgradeCard } from "@/components/home/UpgradeCard";
 import { upgradeNudge } from "@/lib/upgrade";
+import { COACH_NAME, HE, HIM, cap } from "@/lib/brand";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -132,23 +134,23 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         <p className="alert ok">You&apos;re in. Your free days have started, and your plan is ready below.</p>
       ) : sp.welcome === "health" || sp.welcome === "needs_adam" ? (
         <p className="alert ok">
-          Thanks! {sp.welcome === "health" ? "Because of your health or injury answers" : "From your answers"}, Adam will check self-guided is right for you before your plan starts. Nothing has been charged.
+          Thanks! {sp.welcome === "health" ? "Because of your health or injury answers" : "From your answers"}, {COACH_NAME} will check self-guided is right for you before your plan starts. Nothing has been charged.
         </p>
       ) : sp.welcome === "competitor" ? (
-        <p className="alert ok">Thanks! With a show coming up, you&apos;ll want Adam&apos;s eyes on your prep, so your answers have gone straight to him for Prep coaching. He&apos;ll be in touch. Nothing has been charged.</p>
+        <p className="alert ok">Thanks! With a show coming up, you&apos;ll want {COACH_NAME}&apos;s eyes on your prep, so your answers have gone straight to {HIM} for Prep coaching. {cap(HE)}&apos;ll be in touch. Nothing has been charged.</p>
       ) : sp.welcome === "full" ? (
-        <p className="alert ok">Thanks! The free trial places are all taken right now, so your answers have gone straight to Adam. He&apos;ll be in touch about starting.</p>
+        <p className="alert ok">Thanks! The free trial places are all taken right now, so your answers have gone straight to {COACH_NAME}. {cap(HE)}&apos;ll be in touch about starting.</p>
       ) : sp.welcome === "added" ? (
-        <p className="alert ok">Thanks! You&apos;re all set up. Adam will let you know when your plan is ready.</p>
+        <p className="alert ok">Thanks! You&apos;re all set up. {COACH_NAME} will let you know when your plan is ready.</p>
       ) : sp.welcome ? (
-        <p className="alert ok">Thanks! Your answers are with Adam.</p>
+        <p className="alert ok">Thanks! Your answers are with {COACH_NAME}.</p>
       ) : null}
 
       {peak && until != null ? (
         <Link href="/app/peak" className="card peakcard">
           <span className="eyebrow">Peak week · show {shortDate(peak.week.show_date)}</span>
           <h2>{until > 0 ? `${until} day${until === 1 ? "" : "s"} to go` : until === 0 ? "It's show day" : "Show done. Well done!"}</h2>
-          <span className="small">See today&apos;s plan from Adam →</span>
+          <span className="small">See today&apos;s plan from {COACH_NAME} →</span>
         </Link>
       ) : null}
 
@@ -167,19 +169,19 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
 
       {hold ? (
         <div className="card">
-          <h2>Awaiting Adam&apos;s OK</h2>
+          <h2>Awaiting {COACH_NAME}&apos;s OK</h2>
           <p className="muted" style={{ margin: 0 }}>
             {hold.reason === "health"
-              ? "Because of your health or injury answers, Adam is checking self-guided is safe and right for you."
-              : "Adam is checking your answers so your plan fits you."}{" "}
-            Once he&apos;s confirmed, you&apos;ll get a message here and can start your free days. Nothing is charged until then.
+              ? `Because of your health or injury answers, ${COACH_NAME} is checking self-guided is safe and right for you.`
+              : `${COACH_NAME} is checking your answers so your plan fits you.`}{" "}
+            Once {HE}&apos;s confirmed, you&apos;ll get a message here and can start your free days. Nothing is charged until then.
           </p>
         </div>
       ) : pending ? (
         <div className="card">
           <h2>What happens next</h2>
           <p className="muted" style={{ margin: 0 }}>
-            Adam reads your answers and builds your first training and nutrition plan. You&apos;ll get a message here when it&apos;s ready, usually within 2 working days.
+            {COACH_NAME} reads your answers and builds your first training and nutrition plan. You&apos;ll get a message here when it&apos;s ready, usually within 2 working days.
           </p>
         </div>
       ) : null}
@@ -202,6 +204,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           waiting={!h.food.hasPlan}
         />
       ) : null}
+      {!pending ? <TrainDaysAskCard supabase={supabase} clientId={user.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} /> : null}
       {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
       {on("tiles") ? (
         h.steps.target ? (

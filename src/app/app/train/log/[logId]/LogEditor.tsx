@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteWorkoutLog, updateWorkoutLog } from "@/app/actions/training";
+import { COACH_NAME } from "@/lib/brand";
 
 export type EditSet = {
   id: string;
@@ -54,7 +55,7 @@ export function LogEditor({ logId, note, sets, readOnly }: { logId: string; note
     <div className="stack">
       {!readOnly ? (
         <p className="muted small" style={{ margin: 0 }}>
-          Put a weight or reps in wrong? Change it here. Your next session&apos;s &ldquo;last time&rdquo; numbers come from this, and Adam sees the update.
+          Put a weight or reps in wrong? Change it here. Your next session&apos;s &ldquo;last time&rdquo; numbers come from this, and {COACH_NAME} sees the update.
         </p>
       ) : null}
       {groups.length ? (
@@ -101,7 +102,7 @@ export function LogEditor({ logId, note, sets, readOnly }: { logId: string; note
       )}
       <section className="card stack" style={{ gap: 8 }}>
         <label className="field">
-          <span>Your note to Adam</span>
+          <span>Your note to {COACH_NAME}</span>
           <textarea className="ctl" rows={3} value={text} disabled={readOnly} onChange={(e) => setText(e.target.value)} placeholder="How did it feel?" />
         </label>
       </section>

@@ -1,3 +1,4 @@
+import { COACH_NAME } from "@/lib/brand";
 // Lists used by the sign-up form and the coach screens.
 
 export const EQUIPMENT = {
@@ -36,7 +37,7 @@ export const EQUIPMENT = {
 } as const;
 
 /** Muscle groups for the exercise library. */
-export const MUSCLES = ["Quads", "Hamstrings", "Glutes", "Chest", "Back", "Shoulders", "Arms", "Core", "Calves", "Cardio", "Full body"];
+export const MUSCLES = ["Quads", "Hamstrings", "Glutes", "Chest", "Back", "Shoulders", "Biceps", "Triceps", "Forearms", "Core", "Calves", "Cardio", "Full body", "Mobility"];
 
 export type EquipmentKey = keyof typeof EQUIPMENT;
 export const ALL_EQUIPMENT = Object.keys(EQUIPMENT) as EquipmentKey[];
@@ -77,7 +78,7 @@ export const GOALS = [
 ] as const;
 
 /** Optional areas a non-competitor wants to improve most (up to two), picked on the body figure at sign-up.
- *  Their exercises get one extra set; Arms also adds the Arm blaster. Muscle mapping lives in 0027_focus_areas.sql. */
+ *  Their exercises get one extra set (Arms means Biceps, Triceps and Forearms); Arms also adds the Arm blaster. Muscle mapping lives in 0027_focus_areas.sql. */
 export const FOCUS_AREAS = [
   { value: "shoulders", label: "Shoulders" },
   { value: "chest", label: "Chest" },
@@ -141,7 +142,7 @@ export const NUTRITION_STYLES = [
   { value: "plan", label: "A meal plan to follow" },
   { value: "macros", label: "Macros I log myself" },
   { value: "portions", label: "Hand portions, no weighing" },
-  { value: "unsure", label: "Not sure, Adam can decide" },
+  { value: "unsure", label: `Not sure, ${COACH_NAME} can decide` },
 ] as const;
 
 /** How a client eats (sign-up, Dietary requirements). Picks their plan style and what Swap suggests. */

@@ -1,3 +1,5 @@
+import { SITE_DOMAIN } from "@/lib/brand";
+
 /**
  * Shown only inside the Google Play app, in place of prices and buy buttons. Google allows us to say where to go,
  * but not to link to it, so the address is plain text on purpose.
@@ -5,7 +7,7 @@
 export function PlayNote({ children, card = true }: { children?: React.ReactNode; card?: boolean }) {
   const text = children ?? (
     <>
-      Plans and joining are on our website. Visit <b>impactcoachingapp.com</b> in your browser, then sign in here with the same email.
+      Plans and joining are on our website. Visit <b>{SITE_DOMAIN}</b> in your browser, then sign in here with the same email.
     </>
   );
   return (

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
+import { COACH_NAME, HE, IS_IMPACT } from "@/lib/brand";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -21,7 +22,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", data.user.id).single<Profile>();
   if (!profile) {
     await supabase.auth.signOut();
-    return { error: "You're signed in, but your account isn't fully set up yet. Please message Adam so he can sort it out." };
+    return { error: `You're signed in, but your account isn't fully set up yet. Please message ${COACH_NAME} so ${HE} can sort it out.` };
   }
   redirect(homeFor(profile));
 }
@@ -41,7 +42,8 @@ export async function join(_: FormState, form: FormData): Promise<FormState> {
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
-    options: { data: { full_name: parsed.data.full_name, start: parsed.data.start }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
+    // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
+    options: { data: { full_name: parsed.data.full_name, start: IS_IMPACT ? parsed.data.start : "apply" }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
   });
   if (error) return { error: error.message };
   // If email confirmation is on, there's no session yet.

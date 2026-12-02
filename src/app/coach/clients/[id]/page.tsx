@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { dayList } from "@/lib/training-days";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
@@ -8,7 +9,9 @@ import { NewInviteLink } from "@/components/NewInviteLink";
 import { adminClient } from "@/lib/supabase/admin";
 import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
-import { CoachWeight } from "@/components/home/CoachWeight";
+import { Fold } from "@/components/Fold";
+import { Glance } from "./Glance";
+import type { Profile } from "@/lib/auth";
 import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, INJURY_AREAS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
 const label = <T extends { value: string; label: string }>(list: readonly T[], v: string | null) => list.find((x) => x.value === v)?.label ?? v ?? "–";
@@ -52,22 +55,34 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   }
   const yes = intake ? SCREENING.filter((s) => (intake.screening as Record<string, boolean>)[s.key]) : [];
 
+  const live = c.status !== "signing_up" && c.status !== "pending";
+  const compLine = intake?.competes ? [intake.federation, intake.division, intake.comp_phase === "offseason" ? "off-season" : intake.comp_phase === "prep" ? "in prep" : null].filter(Boolean).join(" · ") : "";
+  const ageN = intake ? age(intake.date_of_birth) : null;
+  const main = (gyms ?? [])[0];
+  const missing = (g: { equipment: string[] }) => (Object.keys(EQUIPMENT) as EquipmentKey[]).filter((k) => !g.equipment.includes(k));
+  const consentYes = Object.keys(CONSENT_LABEL).filter((k) => latest.get(k)?.granted).length;
+
   return (
-    <>
+    <div className="ov" style={{ display: "contents" }}>
       <Link href="/coach/clients" className="small">
         ← All clients
       </Link>
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="eyebrow">{intake ? label(GOALS, intake.goal) : "Still signing up"}</span>
+      <div className="ov-top">
+        <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+          <span className="eyebrow">{intake ? compLine || label(GOALS, intake.goal) : "Still signing up"}</span>
           <h1>{c.full_name || "No name yet"}</h1>
         </div>
-        <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          {c.status !== "signing_up" ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=full`} label="Full plan PDF" text /> : null}
+        <div className="ov-acts">
+          {c.status !== "signing_up" ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=full`} label="Download full plan" title="Full plan" /> : null}
+          {intake ? (
+            <Link href={`/coach/clients/${c.id}/repick`} className="btn small">
+              Re-pick plan
+            </Link>
+          ) : null}
           {c.status !== "signing_up" ? (
             <form action={viewAsClient}>
               <input type="hidden" name="id" value={c.id} />
-              <button className="btn">View as client</button>
+              <button className="btn small">View as client</button>
             </form>
           ) : null}
           <StatusControl key={c.status} id={c.id} status={c.status} />
@@ -84,34 +99,39 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
       ) : (
         <>
-          {yes.length ? (
-            <div className="alert">
-              <b>Health check: {yes.length} yes {yes.length === 1 ? "answer" : "answers"}.</b> Consider asking them to check with their GP before starting.
-              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                {yes.map((s) => (
-                  <li key={s.key}>{s.q}</li>
-                ))}
-              </ul>
-              {intake.screening_details ? <p style={{ margin: "8px 0 0" }}>“{intake.screening_details}”</p> : null}
-              {intake.fit_to_train_at ? <p className="small" style={{ margin: "8px 0 0" }}>Ticked &quot;I&apos;m fit to train&quot; on {new Date(intake.fit_to_train_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.</p> : null}
-            </div>
-          ) : null}
-          {intake?.injury_areas?.length ? (
-            <p className="small muted" style={{ margin: 0 }}>
-              Sore areas: {INJURY_AREAS.filter((a) => (intake.injury_areas as string[]).includes(a.value)).map((a) => a.label).join(", ")}. Auto-given programmes swap out exercises that load them.
-            </p>
-          ) : null}
+          {live ? <Glance supabase={supabase} client={c as Profile} /> : null}
 
-          <CoachWeight supabase={supabase} clientId={c.id} timeZone={c.time_zone} />
-
-          <div className="grid2">
-            <section className="card">
-              <h2>About</h2>
+          <span className="eyebrow ov-sec">Details</span>
+          <div className="ov-grid">
+            {yes.length || intake.injury_areas?.length ? (
+              <Fold id="ov-health" title="Health check" tone="warn" open={!live && yes.length > 0} sum={yes.length ? `${yes.length} yes ${yes.length === 1 ? "answer" : "answers"}` : "sore areas"}>
+                {yes.length ? (
+                  <>
+                    <p className="small" style={{ margin: 0 }}>
+                      Consider asking them to check with their GP before starting.
+                    </p>
+                    <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                      {yes.map((s) => (
+                        <li key={s.key}>{s.q}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+                {intake.screening_details ? <p className="small" style={{ margin: 0 }}>“{intake.screening_details}”</p> : null}
+                {intake.fit_to_train_at ? <p className="small muted" style={{ margin: 0 }}>Ticked &quot;I&apos;m fit to train&quot; on {new Date(intake.fit_to_train_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.</p> : null}
+                {intake.injury_areas?.length ? (
+                  <p className="small muted" style={{ margin: 0 }}>
+                    Sore areas: {INJURY_AREAS.filter((a) => (intake.injury_areas as string[]).includes(a.value)).map((a) => a.label).join(", ")}. Auto-given programmes swap these out.
+                  </p>
+                ) : null}
+              </Fold>
+            ) : null}
+            <Fold id="ov-about" title="About" open={!live} sum={[intake.sex === "female" ? "Female" : intake.sex === "male" ? "Male" : null, ageN, c.country].filter((x) => x != null && x !== "").join(" · ")}>
               <dl className="facts">
                 <dt>Sex</dt>
                 <dd>{intake.sex === "female" ? "Female" : intake.sex === "male" ? "Male" : "–"}</dd>
                 <dt>Age</dt>
-                <dd>{age(intake.date_of_birth) ?? "–"}</dd>
+                <dd>{ageN ?? "–"}</dd>
                 <dt>Lives in</dt>
                 <dd>
                   {label(COUNTRIES, c.country)}
@@ -124,9 +144,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <dt>Starting weight</dt>
                 <dd>{intake.start_weight_kg ? `${intake.start_weight_kg} kg` : "–"}</dd>
               </dl>
-            </section>
-            <section className="card">
-              <h2>Goal</h2>
+            </Fold>
+            <Fold id="ov-goal" title="Goal" open={!live} sum={[intake.competes ? intake.division || "Competes" : label(GOALS, intake.goal), intake.goal_date ? fmtDate(intake.goal_date) : null].filter(Boolean).join(" · ")}>
               <dl className="facts">
                 <dt>Goal</dt>
                 <dd>{label(GOALS, intake.goal)}</dd>
@@ -146,28 +165,27 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <dt>Working towards</dt>
                 <dd>{fmtDate(intake.goal_date)}</dd>
                 <dt>Competes</dt>
-                <dd>
-                  {intake.competes
-                    ? [intake.federation, intake.division, intake.comp_phase === "offseason" ? "Off-season" : intake.comp_phase === "prep" ? "In prep" : null].filter(Boolean).join(" · ") || "Yes, not decided yet"
-                    : "No"}
-                </dd>
+                <dd>{intake.competes ? compLine || "Yes, not decided yet" : "No"}</dd>
               </dl>
-            </section>
-            <section className="card">
-              <h2>Training</h2>
+            </Fold>
+            <Fold id="ov-trainbg" title="Training background" open={!live} sum={[intake.days_per_week ? `${intake.days_per_week} days` : null, intake.session_minutes ? `${intake.session_minutes} min` : null, intake.experience ? label(EXPERIENCE, intake.experience) : null].filter(Boolean).join(" · ")}>
               <dl className="facts">
                 <dt>Availability</dt>
                 <dd>
-                  {intake.days_per_week ?? "–"} days a week, {intake.session_minutes ?? "–"} minutes
+                  {intake.days_per_week ?? "–"} days a week{Array.isArray(intake.train_days) && intake.train_days.length ? ` (${dayList(intake.train_days as number[])})` : ""}, {intake.session_minutes ?? "–"} minutes
                 </dd>
                 <dt>Experience</dt>
                 <dd>{label(EXPERIENCE, intake.experience)}</dd>
                 <dt>Injuries</dt>
                 <dd>{intake.injuries ?? "None mentioned"}</dd>
               </dl>
-            </section>
-            <section className="card">
-              <h2>Food</h2>
+            </Fold>
+            <Fold
+              id="ov-foodprefs"
+              title="Food preferences"
+              open={!live}
+              sum={[label(NUTRITION_STYLES, intake.nutrition_style), (intake.allergies as string[] | null)?.length ? `${(intake.allergies as string[]).length} allergies` : "no allergies"].join(" · ")}
+            >
               <dl className="facts">
                 <dt>Prefers</dt>
                 <dd>{label(NUTRITION_STYLES, intake.nutrition_style)}</dd>
@@ -177,53 +195,58 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <dd>{(intake.allergies as string[] | null)?.length ? (intake.allergies as string[]).map((a) => ALLERGIES.find((x) => x.value === a)?.label ?? a).join(", ") : "None ticked"}</dd>
                 <dt>Anything else</dt>
                 <dd>{intake.dietary_needs ?? "None mentioned"}</dd>
-                <dt>Cycle tracking</dt>
-                <dd>{intake.cycle_tracking ? "On" : "Off"}</dd>
+                {intake.sex === "female" ? (
+                  <>
+                    <dt>Cycle tracking</dt>
+                    <dd>{intake.cycle_tracking ? "On" : "Off"}</dd>
+                  </>
+                ) : null}
               </dl>
-            </section>
-          </div>
-
-          {(gyms ?? []).map((g) => (
-            <section key={g.id} className="card">
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <div>
-                  <span className="eyebrow">{g.is_main ? "Main gym" : "Gym"}</span>
-                  <h2>{g.name}</h2>
-                </div>
-                <span className="chip">
-                  {g.equipment.length} of {Object.keys(EQUIPMENT).length} kinds of kit
-                </span>
-              </div>
-              <p className="small" style={{ margin: 0 }}>
-                <span className="muted">Doesn&apos;t have: </span>
-                {(Object.keys(EQUIPMENT) as EquipmentKey[])
-                  .filter((k) => !g.equipment.includes(k))
-                  .map((k) => EQUIPMENT[k])
-                  .join(", ") || "Has everything on the list."}
-              </p>
-            </section>
-          ))}
-
-          <section className="card">
-            <h2>Consent</h2>
-            <dl className="facts">
-              {Object.entries(CONSENT_LABEL).map(([k, l]) => {
-                const r = latest.get(k);
-                return (
-                  <div key={k} style={{ display: "contents" }}>
-                    <dt>{l}</dt>
-                    <dd>
-                      {r ? (r.granted ? "Yes" : "No") : "–"}
-                      {r ? <span className="muted small"> · {new Date(r.created_at).toLocaleDateString("en-GB")}</span> : null}
-                    </dd>
+            </Fold>
+            {main ? (
+              <Fold id="ov-gym" title={(gyms ?? []).length > 1 ? "Gyms" : "Main gym"} sum={`${main.name}${missing(main).length ? ` · ${missing(main).length} kinds missing` : ""}`}>
+                {(gyms ?? []).map((g) => (
+                  <div key={g.id} className="stack" style={{ gap: 4 }}>
+                    <div className="row" style={{ justifyContent: "space-between" }}>
+                      <b>
+                        {g.name}
+                        {g.is_main ? <span className="muted small"> · main</span> : null}
+                      </b>
+                      <span className="chip">
+                        {g.equipment.length} of {Object.keys(EQUIPMENT).length} kinds of kit
+                      </span>
+                    </div>
+                    <p className="small" style={{ margin: 0 }}>
+                      <span className="muted">Doesn&apos;t have: </span>
+                      {missing(g).map((k) => EQUIPMENT[k]).join(", ") || "Has everything on the list."}
+                    </p>
                   </div>
-                );
-              })}
-            </dl>
-          </section>
+                ))}
+              </Fold>
+            ) : null}
+            <Fold id="ov-consent" title="Consent" sum={`${consentYes} of ${Object.keys(CONSENT_LABEL).length} yes`}>
+              <dl className="facts">
+                {Object.entries(CONSENT_LABEL).map(([k, l]) => {
+                  const r = latest.get(k);
+                  return (
+                    <div key={k} style={{ display: "contents" }}>
+                      <dt>{l}</dt>
+                      <dd>
+                        {r ? (r.granted ? "Yes" : "No") : "–"}
+                        {r ? <span className="muted small"> · {new Date(r.created_at).toLocaleDateString("en-GB")}</span> : null}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </Fold>
+            <Fold id="ov-manage" title="Manage client" tone="danger" sum="End or delete">
+              <ManageClient key={c.status} id={c.id} name={c.full_name ?? ""} status={c.status} bare />
+            </Fold>
+          </div>
         </>
       )}
-      <ManageClient key={c.status} id={c.id} name={c.full_name ?? ""} status={c.status} />
-    </>
+      {!intake ? <ManageClient key={c.status} id={c.id} name={c.full_name ?? ""} status={c.status} /> : null}
+    </div>
   );
 }

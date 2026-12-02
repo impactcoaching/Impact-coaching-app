@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
+import { IS_IMPACT } from "@/lib/brand";
 
 export default async function Home() {
   const supabase = await createClient();
@@ -17,8 +18,8 @@ export default async function Home() {
     <main className="narrow" style={{ minHeight: "100dvh", justifyContent: "center" }}>
       <Brand sub="COACHING" />
       <h1>
-        Make an impact.
-        <span>Real coaching. Real results.</span>
+        {IS_IMPACT ? "Make an impact." : "Your coaching."}
+        <span>{IS_IMPACT ? "Real coaching. Real results." : "All in one place."}</span>
       </h1>
       <p className="muted">Your training, nutrition, check-ins and progress, all in one place.</p>
       <div className="stack" style={{ gap: 10 }}>
@@ -28,9 +29,11 @@ export default async function Home() {
         <Link className="btn block" href="/join">
           I&apos;m new here
         </Link>
-        <Link className="small no-play" href="/coaching" style={{ textAlign: "center", padding: "10px 0" }}>
-          Coaching options and the free trial ›
-        </Link>
+        {IS_IMPACT ? (
+          <Link className="small no-play" href="/coaching" style={{ textAlign: "center", padding: "10px 0" }}>
+            Coaching options and the free trial ›
+          </Link>
+        ) : null}
       </div>
     </main>
   );

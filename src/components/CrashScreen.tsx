@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { COACH_NAME } from "@/lib/brand";
 
 /** Shown instead of a blank error page. Reports the error so it can be fixed, and offers a reload. */
 export function CrashScreen({ error }: { error: Error & { digest?: string } }) {
@@ -28,7 +29,7 @@ export function CrashScreen({ error }: { error: Error & { digest?: string } }) {
         </a>
       </div>
       <p className="muted small" style={{ wordBreak: "break-word" }}>
-        If it keeps happening, send Adam a screenshot of this: {error.digest ?? error.message?.slice(0, 120) ?? "unknown"}
+        If it keeps happening, send {COACH_NAME} a screenshot of this: {error.digest ?? error.message?.slice(0, 120) ?? "unknown"}
       </p>
     </main>
   );

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { AuthForm } from "@/components/AuthForm";
 import { signIn, sendReset } from "@/app/actions/auth";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; reset?: string }> }) {
   const sp = await searchParams;
@@ -13,7 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {reset ? "Reset" : "Welcome"}
         <span>{reset ? "password" : sp.error === "link" ? "aboard" : "back"}</span>
       </h1>
-      {sp.error === "profile" ? <p className="alert">Your account isn&apos;t fully set up yet. Please message Adam so he can sort it out.</p> : null}
+      {sp.error === "profile" ? <p className="alert">Your account isn&apos;t fully set up yet. Please message {COACH_NAME} so {HE} can sort it out.</p> : null}
       {sp.error === "link" ? (
         // Email apps often open the link in their own browser, which can't finish signing in. The address is confirmed by then.
         <p className="alert ok">

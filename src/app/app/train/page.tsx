@@ -12,6 +12,10 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { nextHoliday, stageBasics } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN } from "@/lib/stage";
 import { copyWorkout, startEmptyWorkout } from "@/app/actions/own-plans";
+import { ClientTrainDays } from "@/components/TrainDays";
+import { loadDaySessions, usualDays } from "@/lib/training-days-server";
+import { canSwapUpperLower } from "@/lib/training-days";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
@@ -38,7 +42,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const { data: prog } = await supabase.from("programmes").select("id, name, notes").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: prog } = await supabase.from("programmes").select("id, name, notes, template_name").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const { data: workouts } = prog
     ? await supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position")
     : { data: null };
@@ -65,6 +69,12 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   // Finished workouts from the last fortnight, so a client can fix a weight or reps they got wrong.
   const fortnightAgo = Date.now() - 14 * 86400000;
   const recent = (logs ?? []).filter((l) => l.finished_at && new Date(l.started_at).getTime() >= fortnightAgo).slice(0, 5);
+  // Which recent workouts have set videos (they open to a "Your videos" list with Compare).
+  const withVideos = new Set<string>();
+  if (recent.length) {
+    const { data: v } = await supabase.from("set_logs").select("log_id").in("log_id", recent.map((l) => l.id)).not("video_path", "is", null);
+    (v ?? []).forEach((r) => withVideos.add(r.log_id as string));
+  }
   const last = new Map<string, string>();
   (logs ?? []).forEach((l) => l.workout_id && !last.has(l.workout_id) && last.set(l.workout_id, l.started_at));
 
@@ -83,6 +93,18 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   list.forEach((w) => workoutDays(w).slice(0, doneThisWeek.get(w.id) ?? 0).forEach((d) => ticked.add(`${w.id}:${d}`)));
   const weekPlan = WEEKDAYS.map((_, i) => list.filter((w) => workoutDays(w).includes(i + 1)));
   const todays = weekPlan[todayN - 1];
+
+  // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
+  const { data: daysRow, error: daysErr } = prog ? await supabase.from("client_intake").select("train_days").eq("client_id", user.id).maybeSingle() : { data: null, error: null };
+  const daySessions = prog && !daysErr && list.length > 1 ? await loadDaySessions(supabase, prog.id) : [];
+  const trainDays = daySessions.length ? (
+    <ClientTrainDays
+      initial={(daysRow?.train_days as number[] | null) ?? null}
+      sessions={daySessions}
+      canSwap={(profile.status === "trial" || profile.status === "self_guided") && canSwapUpperLower(prog?.template_name as string | null, daySessions)}
+      suggested={await usualDays(supabase, user.id, profile.time_zone)}
+    />
+  ) : null;
 
   const myWorkouts = (
       <section className="card stack" style={{ gap: 10 }}>
@@ -109,8 +131,8 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
         ) : (
           <p className="muted small" style={{ margin: 0 }}>
             {selfGuided
-              ? "Build your own, copy one of Adam's below and make it yours, or just start training and save it at the end."
-              : "Training somewhere different or fancy an extra session? Build your own, or just start training and save it at the end. Adam's programme stays your plan."}
+              ? `Build your own, copy one of ${COACH_NAME}'s below and make it yours, or just start training and save it at the end.`
+              : `Training somewhere different or fancy an extra session? Build your own, or just start training and save it at the end. ${COACH_NAME}'s programme stays your plan.`}
           </p>
         )}
         <Link href="/app/train/mine/new" className={selfGuided ? "btn primary" : "btn"}>
@@ -130,12 +152,12 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       <h1>
         Train<span>{prog?.name ?? "your sessions"}</span>
       </h1>
-      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and Adam can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
+      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and {COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
       {sp.saved ? <p className="alert ok">{sp.saved} is saved in My workouts.</p> : null}
       {sp.err ? <p className="alert error">{sp.err}</p> : null}
       {selfGuided ? myWorkouts : null}
-      {selfGuided && prog ? <span className="eyebrow">Adam&apos;s plan for you · optional</span> : null}
+      {selfGuided && prog ? <span className="eyebrow">{COACH_NAME}&apos;s plan for you · optional</span> : null}
       {away && holiday ? (
         <Link href="/app/holiday" className="st-banner">
           <b>Holiday mode · {HOLIDAY_TRAIN[holiday.train].label}</b>
@@ -167,7 +189,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       {!prog && selfGuided ? null : !prog ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
-            {profile.status === "trial" ? "Adam is writing your trial workouts around your answers and your gym. They'll show here as soon as they're ready." : "Adam is building your programme. It'll show here as soon as it's ready."}
+            {profile.status === "trial" ? `${COACH_NAME} is writing your trial workouts around your answers and your gym. They'll show here as soon as they're ready.` : `${COACH_NAME} is building your programme. It'll show here as soon as it's ready.`}
           </p>
         </div>
       ) : (
@@ -218,7 +240,10 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
                   );
                 })}
               </div>
+              {trainDays}
             </div>
+          ) : trainDays ? (
+            <div className="card">{trainDays}</div>
           ) : null}
           <div className="title-row" style={{ alignItems: "center", marginTop: hasDays ? 8 : 0, justifyContent: hasDays ? "space-between" : "flex-end" }}>
             {hasDays ? <h2 style={{ margin: 0 }}>All sessions</h2> : null}
@@ -274,7 +299,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
                       · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
                     </span>
                   </span>
-                  <span className="link small">Edit ›</span>
+                  <span className="link small">{withVideos.has(l.id) ? "🎥 Videos ›" : "Edit ›"}</span>
                 </Link>
               </li>
             ))}

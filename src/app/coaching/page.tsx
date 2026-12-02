@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlayNote } from "@/components/PlayNote";
+import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { PLANS, TRIAL_DAYS, TRIAL_INCLUDES, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
+import { BRAND_NAME, COACH_NAME, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Coaching with Adam | Impact Coaching",
-  description: "Training, nutrition and habits, planned by Adam and adjusted every week. Try the app free for 14 days.",
+  title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
+  description: `Training, nutrition and habits, planned by ${COACH_NAME} and adjusted every week. Try the app free for 14 days.`,
 };
 
 export default function CoachingPage() {
+  if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   const book = bookingUrl();
   return (
     <main className="narrow">
@@ -21,10 +24,10 @@ export default function CoachingPage() {
         </Link>
       </div>
       <PlayNote>
-        Coaching options and prices are on our website. Visit <b>impactcoachingapp.com/coaching</b> in your browser. Already a client? Sign in at the top.
+        Coaching options and prices are on our website. Visit <b>{SITE_DOMAIN}/coaching</b> in your browser. Already a client? Sign in at the top.
       </PlayNote>
       <div className="no-play" style={{ display: "contents" }}>
-      <span className="eyebrow">Coaching with Adam</span>
+      <span className="eyebrow">Coaching with {COACH_NAME}</span>
       <h1>
         Coaching built
         <span>around you</span>

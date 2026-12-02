@@ -21,6 +21,8 @@ export type Food = {
   countries?: string[] | null;
   /** Allergies and intolerances the food matters for (SQL 0030), e.g. dairy, gluten, nuts. */
   allergens?: string[] | null;
+  /** Grams cooked per gram raw or dry (SQL 0059), e.g. 2.5 for basmati rice, 0.7 for chicken breast. Empty = eaten as weighed. */
+  cooked_ratio?: number | null;
 };
 
 export type FoodGroup = "protein" | "dairy" | "milk" | "cheese" | "shake" | "legume" | "carb" | "fruit" | "veg" | "fat" | "sauce" | "drink" | "other";
@@ -155,6 +157,22 @@ export function swapGrams(from: Food, grams: number, to: Food) {
   return Math.max(1, Math.round(g / 5) * 5);
 }
 
+/** Roughly how much a raw or dry weight comes to once cooked, to the nearest 5 g. Null when the food isn't weighed raw. */
+export function cookedGrams(f: Pick<Food, "cooked_ratio"> | null | undefined, grams: number) {
+  const r = Number(f?.cooked_ratio ?? 0);
+  if (!r || Math.abs(r - 1) < 0.05 || !(grams > 0)) return null;
+  return Math.max(5, Math.round((grams * r) / 5) * 5);
+}
+
+/** "roughly 225 g cooked", or "" when the food isn't weighed raw. */
+export function cookedText(f: Pick<Food, "cooked_ratio"> | null | undefined, grams: number) {
+  const g = cookedGrams(f, grams);
+  return g ? `roughly ${g} g cooked` : "";
+}
+
+/** Foods named as cooked ("Basmati rice, cooked", "Chicken breast, grilled"). Adam writes plans in raw weights. */
+export const isCookedName = (name: string) => /,\s*(cooked|grilled|boiled|roasted)\b/i.test(name);
+
 const MACRO_WORD = { protein_g: "protein", carbs_g: "carbs", fat_g: "fat" } as const;
 /** "protein", "carbs" or "fat": the macro a swap keeps the same. */
 export const swapMacroWord = (f: Food) => MACRO_WORD[swapMacro(f)];
@@ -207,6 +225,8 @@ export function suggestSwaps(
   // "Chicken breast, grilled" and "Chicken breast, raw" are the same food, so never suggest one for the other.
   const base = (n: string) => n.toLowerCase().split(",")[0].trim();
   const seen = new Set<string>([base(from.name)]);
+  // Plans are in raw weights, so a raw or dry food wins over its cooked twin ("Basmati rice, dry" over "Basmati rice, cooked").
+  const rawBases = new Set(foods.filter((f) => !isCookedName(f.name) && f.food_group).map((f) => base(f.name).replace(/ (raw|dry)$/, "")));
   const ideas: (SwapIdea & { off: number; near: boolean })[] = [];
   for (const f of foods) {
     if (f.id === from.id || !f.food_group || f.food_group === "other" || !f.diet || !ok.includes(f.diet)) continue;
@@ -216,6 +236,7 @@ export function suggestSwaps(
     if (group ? near && !RELATED[group]?.includes(f.food_group) : mainMacro(f) !== main || ["sauce", "drink"].includes(f.food_group)) continue;
     const key = base(f.name);
     if (seen.has(key)) continue;
+    if (isCookedName(f.name) && rawBases.has(key)) continue;
     const g = opts.match === "kcal" ? Math.max(5, Math.round(fromKcal / Math.max(1, Number(f.kcal)) * 20) * 5) : swapGrams(from, grams, f);
     // Leave out swaps that would mean a silly amount, or a big jump in calories.
     if (g > Math.max(300, grams * 2.5)) continue;

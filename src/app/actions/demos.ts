@@ -46,7 +46,7 @@ export async function getDemo(exerciseId: string): Promise<Demo> {
   }
 
   const embed = youtubeEmbed(e.demo_url);
-  if (embed) return { kind: "embed", src: embed };
+  if (embed) return { kind: "embed", src: embed.src, start: embed.start };
   if (e.demo_url) return { kind: "link", href: e.demo_url };
   return { kind: "none", reason: "The demo isn't loading just now. Try again in a minute." };
 }
@@ -209,4 +209,13 @@ export async function autoMatchStock(skipIds: string[]): Promise<{ matched: numb
   }
   revalidatePath("/coach/library");
   return { matched, missed, remaining: todo.length - batch.length };
+}
+
+/** A client's own exercise (0063_own_exercises.sql) goes into the library, for everyone. */
+export async function shareExercise(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.parse(form.get("id"));
+  await supabase.from("exercises").update({ owner_id: null }).eq("id", id);
+  revalidatePath("/coach/library");
+  revalidatePath(`/coach/library/${id}`);
 }

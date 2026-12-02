@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCoach } from "@/lib/auth";
@@ -276,7 +277,7 @@ export async function applyTemplate(_prev: TemplateResult, form: FormData): Prom
 }
 
 async function copyTraining(supabase: Supa, name: string, body: TrainingBody, clientId: string, withCardio: boolean) {
-  const { data: library } = await supabase.from("exercises").select("id, name");
+  const library = await exercisesFor<{ id: string; name: string }>(supabase, "id, name", clientId);
   const resolved = resolveExercises(body, library ?? []);
   const missing = resolved.missing;
   // Check the numbers too (a template loaded with SQL skips the editor's checks).
@@ -322,7 +323,7 @@ async function copyTraining(supabase: Supa, name: string, body: TrainingBody, cl
     if (sessions.length) await supabase.from("cardio_sessions").insert(sessions.map((s, i) => ({ ...s, client_id: clientId, position: i })));
     cardio = true;
   }
-  return { missing, cardio };
+  return { missing, cardio, id: prog.id as string };
 }
 
 async function copyNutrition(supabase: Supa, body: NutritionBody, clientId: string) {
@@ -354,7 +355,7 @@ async function copyNutrition(supabase: Supa, body: NutritionBody, clientId: stri
       if (iErr) return fail("Couldn't copy the meals. Please try again.");
     }
   }
-  return { missing, cardio: false };
+  return { missing, cardio: false, id: plan.id as string };
 }
 
 // ---------- save a client's plan as a template ----------
@@ -425,4 +426,69 @@ export async function saveAsTemplate(form: FormData) {
   if (error || !data) redirect(`${listPath(k)}?error=${encodeURIComponent(tableError(error))}`);
   revalidatePath(listPath(k));
   redirect(`${templatePath({ id: data.id, kind: k })}?saved=1`);
+}
+
+// ---------- re-pick plan: swap an auto-given plan for a better-fitting template, live straight away ----------
+
+/** The muscles that get an extra set for the body areas a non-competitor picked (as assign_trial does). */
+const AREA_MUSCLES: Record<string, string[]> = {
+  shoulders: ["Shoulders"],
+  chest: ["Chest"],
+  back: ["Back"],
+  arms: ["Arms", "Biceps", "Triceps", "Forearms"],
+  abs: ["Core"],
+  glutes: ["Glutes"],
+  legs: ["Quads", "Hamstrings"],
+  calves: ["Calves"],
+};
+
+export async function repickPlan(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(form.get("template_id"));
+  const clientId = uuid.safeParse(form.get("client_id"));
+  if (!clientId.success) redirect("/coach/clients");
+  const back = (q: Record<string, string>) => redirect(`/coach/clients/${clientId.data}/repick?${new URLSearchParams(q)}`);
+  if (!id.success) return back({ err: "Pick a plan first." });
+  const { data: c } = await supabase.from("profiles").select("id").eq("id", clientId.data).eq("role", "client").maybeSingle();
+  if (!c) return back({ err: "That client couldn't be found." });
+  const t = await load(supabase, id.data);
+  if (!t) return back({ err: "That template no longer exists." });
+
+  if (t.kind === "training") {
+    const r = await copyTraining(supabase, t.name, trainingBody(t.body), clientId.data, false);
+    if (r.error || !r.id) return back({ err: r.error ?? "Couldn't copy the programme. Please try again." });
+    // An extra set on the areas they picked at sign-up, up to 5 (as auto-assign gives).
+    const { data: intake } = await supabase.from("client_intake").select("focus_areas, competes").eq("client_id", clientId.data).maybeSingle();
+    const boost = new Set(intake?.competes ? [] : ((intake?.focus_areas as string[] | null) ?? []).flatMap((a) => AREA_MUSCLES[a] ?? []));
+    if (boost.size) {
+      const { data: rows } = await supabase.from("workout_exercises").select("id, work_sets, exercises(muscle), workouts!inner(programme_id)").eq("workouts.programme_id", r.id);
+      for (const row of (rows ?? []) as unknown as { id: string; work_sets: number; exercises: { muscle: string } | null }[]) {
+        if (row.exercises && boost.has(row.exercises.muscle) && row.work_sets < 5) await supabase.from("workout_exercises").update({ work_sets: row.work_sets + 1 }).eq("id", row.id);
+      }
+    }
+    await supabase.from("programmes").update({ is_live: false }).eq("client_id", clientId.data).eq("is_live", true).neq("id", r.id).or("client_made.is.null,client_made.eq.false");
+    const { error: liveErr } = await supabase.from("programmes").update({ is_live: true, template_name: t.name }).eq("id", r.id);
+    if (liveErr) await supabase.from("programmes").update({ is_live: true }).eq("id", r.id);
+    // Sore-area swaps and the 15-set cap (trials and self-guided), then their training days (0056). Both harmless before their SQL.
+    await supabase.rpc("coach_trim_programme", { client: clientId.data });
+    await supabase.rpc("coach_fit_week", { client: clientId.data });
+  } else {
+    const r = await copyNutrition(supabase, nutritionBody(t.body), clientId.data);
+    if (r.error || !r.id) return back({ err: r.error ?? "Couldn't copy the plan. Please try again." });
+    await supabase.from("nutrition_plans").update({ is_live: false }).eq("client_id", clientId.data).eq("is_live", true).neq("id", r.id);
+    const { error: liveErr } = await supabase.from("nutrition_plans").update({ is_live: true, template_name: t.name }).eq("id", r.id);
+    if (liveErr) await supabase.from("nutrition_plans").update({ is_live: true }).eq("id", r.id);
+    // Training and rest days follow the days their live programme is on.
+    const { data: prog } = await supabase.from("programmes").select("id, workouts(weekdays)").eq("client_id", clientId.data).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const td = [...new Set(((prog?.workouts as { weekdays: number[] | null }[] | undefined) ?? []).flatMap((w) => w.weekdays ?? []))].sort((a, b) => a - b);
+    if (td.length) {
+      await supabase.from("day_types").update({ weekdays: td }).eq("plan_id", r.id).eq("name", "Training day");
+      await supabase.from("day_types").update({ weekdays: [1, 2, 3, 4, 5, 6, 7].filter((d) => !td.includes(d)) }).eq("plan_id", r.id).eq("name", "Rest day");
+    }
+    // Their food rules (allergies, dislikes) for trials and self-guided.
+    await supabase.rpc("coach_trim_programme", { client: clientId.data });
+  }
+  revalidatePath(`/coach/clients/${clientId.data}`, "layout");
+  revalidatePath("/app", "layout");
+  return back({ done: t.name });
 }

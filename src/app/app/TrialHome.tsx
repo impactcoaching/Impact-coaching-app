@@ -1,4 +1,5 @@
 import { loadHome } from "@/lib/home-server";
+import { TrainDaysAskCard } from "@/components/TrainDaysAskCard";
 import { WeighInCard } from "@/components/home/WeighInCard";
 import { WaterCard } from "@/components/home/WaterCard";
 import { HabitsToday } from "@/components/home/HabitsToday";
@@ -7,6 +8,7 @@ import { PlayNote } from "@/components/PlayNote";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/lib/auth";
 import { PLANS, TRIAL_DAYS, bookingUrl, deleteDate, longDate, noteFor, tenPercentOff, trialDay, trialOver } from "@/lib/trial";
+import { COACH_NAME, SITE_DOMAIN } from "@/lib/brand";
 
 async function trialStats(supabase: SupabaseClient, id: string) {
   const [{ count: sessions }, { data: foodDays }, { data: checkins }] = await Promise.all([
@@ -30,7 +32,7 @@ function BookButton({ primary = true, label = "Book a 15 minute call" }: { prima
     </a>
   ) : (
     <Link href="/app/messages" className={`btn block${primary ? " primary" : ""}`}>
-      Message Adam to book a call
+      Message {COACH_NAME} to book a call
     </Link>
   );
 }
@@ -65,12 +67,14 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
           <b>
             Day {day} of {TRIAL_DAYS}
           </b>
-          <span className="muted small">{stats.checkins ? (stats.replied ? "Adam has replied to your check-in" : "Check-in sent") : day >= 7 ? "Check-in day" : `Check-in on day 7`}</span>
+          <span className="muted small">{stats.checkins ? (stats.replied ? `${COACH_NAME} has replied to your check-in` : "Check-in sent") : day >= 7 ? "Check-in day" : `Check-in on day 7`}</span>
         </div>
         <div className="trialbar" aria-hidden="true">
           <i style={{ width: `${Math.round((day / TRIAL_DAYS) * 100)}%` }} />
         </div>
       </div>
+
+      <TrainDaysAskCard supabase={supabase} clientId={profile.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} />
 
       <div className="card">
         <span className="eyebrow">{next ? "Next workout" : "Your workouts"}</span>
@@ -86,7 +90,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
           </>
         ) : (
           <p className="muted" style={{ margin: 0 }}>
-            Adam is writing your workouts around your answers and your gym. You&apos;ll see them here and in Train as soon as they&apos;re ready. Log your food in the meantime.
+            {COACH_NAME} is writing your workouts around your answers and your gym. You&apos;ll see them here and in Train as soon as they&apos;re ready. Log your food in the meantime.
           </p>
         )}
       </div>
@@ -105,11 +109,11 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
             Log today ›
           </span>
         </Link>
-        <Link href="/app/checkin" className="card" style={{ textDecoration: "none", color: "var(--fg)", gap: 4, borderColor: "rgba(255,46,136,0.45)" }}>
+        <Link href="/app/checkin" className="card" style={{ textDecoration: "none", color: "var(--fg)", gap: 4, borderColor: "rgba(var(--pink-rgb), 0.45)" }}>
           <span className="muted small">Check-in</span>
           <h2>{stats.checkins ? (stats.replied ? "Replied" : "Sent") : day >= 7 ? "Today" : `Day 7`}</h2>
           <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
-            Adam replies by video ›
+            {COACH_NAME} replies by video ›
           </span>
         </Link>
       </div>
@@ -120,7 +124,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
         </span>
         <div className="stack" style={{ gap: 2 }}>
           <b className="small">
-            Adam <span className="muted" style={{ fontWeight: 400 }}>· day {note.from}</span>
+            {COACH_NAME} <span className="muted" style={{ fontWeight: 400 }}>· day {note.from}</span>
           </b>
           <span className="small">{note.text}</span>
         </div>
@@ -139,7 +143,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
         <Link href="/app/join-coaching" className="card locked">
           <span className="eyebrow">Locked</span>
           <b>Nutrition targets</b>
-          <span className="muted small">Calories and macros set by Adam</span>
+          <span className="muted small">Calories and macros set by {COACH_NAME}</span>
         </Link>
       </div>
       <Link href="/app/join-coaching" className="small no-play" style={{ textAlign: "center" }}>
@@ -156,7 +160,7 @@ export async function TrialEnd({ supabase, profile }: { supabase: SupabaseClient
   const gone = deleteDate(profile);
   return (
     <>
-      <span className="eyebrow">{over ? `Day ${TRIAL_DAYS} · trial finished` : "Coaching with Adam"}</span>
+      <span className="eyebrow">{over ? `Day ${TRIAL_DAYS} · trial finished` : `Coaching with ${COACH_NAME}`}</span>
       <h1>
         {over ? "Two weeks done." : "Ready for more?"}
         <span>{over ? `Nice work, ${first}` : "here's how it works"}</span>
@@ -178,7 +182,7 @@ export async function TrialEnd({ supabase, profile }: { supabase: SupabaseClient
       <p style={{ margin: 0 }}>That&apos;s a proper start. Imagine it with a plan built around you and a check-in with me every week.</p>
 
       <PlayNote>
-        Want to carry on with me? Coaching options are on our website. Visit <b>impactcoachingapp.com/coaching</b> in your browser, and everything you&apos;ve logged comes with you.
+        Want to carry on with me? Coaching options are on our website. Visit <b>{SITE_DOMAIN}/coaching</b> in your browser, and everything you&apos;ve logged comes with you.
       </PlayNote>
       <div className="no-play" style={{ display: "contents" }}>
       <div className="offer">
@@ -234,7 +238,7 @@ export async function TrialEnd({ supabase, profile }: { supabase: SupabaseClient
       </div>
       {over && gone ? (
         <p className="muted small" style={{ margin: 0 }}>
-          Not ready yet? That&apos;s fine. Your logs stay here to look back on until {longDate(gone)}, then your account and everything in it is deleted. You can message Adam to delete it sooner.
+          Not ready yet? That&apos;s fine. Your logs stay here to look back on until {longDate(gone)}, then your account and everything in it is deleted. You can message {COACH_NAME} to delete it sooner.
         </p>
       ) : null}
     </>

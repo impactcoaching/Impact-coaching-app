@@ -4,6 +4,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { saveIntake } from "@/app/actions/intake";
 import { BodyPicker } from "./BodyPicker";
+import { DayPicker } from "@/components/TrainDays";
+import { backToBack, pairText } from "@/lib/training-days";
 import {
   ALLERGIES,
   CLASS_FOCUS,
@@ -24,6 +26,7 @@ import {
   programmeClass,
   type EquipmentKey,
 } from "@/lib/options";
+import { BRAND_NAME, COACH_NAME, HIM, HIS } from "@/lib/brand";
 
 const STEPS = ["About you", "Your goal", "Training", "Where you train", "Food", "Health", "Your consent"];
 
@@ -41,6 +44,9 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
   const [screen, setScreen] = useState<Record<string, string>>({});
   const [tz, setTz] = useState("");
   const [sex, setSex] = useState("");
+  // The days they usually train (0056). The number of days a week comes from these.
+  const [trainDays, setTrainDays] = useState<number[]>([]);
+  const [daysErr, setDaysErr] = useState(false);
   const [division, setDivision] = useState("");
   const [areas, setAreas] = useState<string[]>([]);
   const [allergies, setAllergies] = useState<string[]>([]);
@@ -68,6 +74,10 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
         f.reportValidity();
         return;
       }
+    }
+    if (section?.querySelector(".wdp") && !trainDays.length) {
+      setDaysErr(true);
+      return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
@@ -98,7 +108,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
         <section className="card" data-step="0" hidden={step !== 0}>
           <h2>Hi {firstName}</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            A few basics first. Only Adam can see your answers.
+            A few basics first. Only {COACH_NAME} can see your answers.
           </p>
           <div className="grid2">
             <label className="field">
@@ -169,7 +179,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
             </fieldset>
           ) : null}
           <label className="field">
-            <span>Tell Adam a bit more <span className="hint">(optional)</span></span>
+            <span>Tell {COACH_NAME} a bit more <span className="hint">(optional)</span></span>
             <textarea className="ctl" name="goal_detail" placeholder="For example: drop 8 kg for my sister's wedding, or my first bikini show next spring" />
           </label>
           {competes !== "yes" ? (
@@ -267,14 +277,6 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
               <input className="ctl num" name="start_weight_kg" required={sized} inputMode="decimal" type="number" min={30} max={300} step="0.1" />
             </label>
             <label className="field">
-              Days a week you can train
-              <select className="ctl" name="days_per_week" required defaultValue="4">
-                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
               Time per session
               <select className="ctl" name="session_minutes" required defaultValue="60">
                 {[30, 45, 60, 75, 90, 120].map((n) => (
@@ -284,6 +286,36 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
                 ))}
               </select>
             </label>
+          </div>
+          <div className="stack" style={{ gap: 6 }}>
+            <span style={{ fontWeight: 600, fontSize: 14 }}>Which days do you usually train?</span>
+            <DayPicker
+              value={trainDays}
+              name="train_days"
+              onChange={(d) => {
+                setTrainDays(d);
+                setDaysErr(false);
+              }}
+            />
+            <input type="hidden" name="days_per_week" value={trainDays.length || ""} />
+            {daysErr ? (
+              <p className="alert error small" role="alert" style={{ margin: 0 }}>
+                Tick the days you usually train.
+              </p>
+            ) : trainDays.length ? (
+              <p className="fine">
+                {trainDays.length} day{trainDays.length > 1 ? "s" : ""} a week.
+                {(() => {
+                  const b = backToBack(trainDays);
+                  if (!b.length) return null;
+                  return b.length === 1
+                    ? ` ${pairText(b[0][0], b[0][1])} are back to back, so they'll never train the same muscles.`
+                    : " Where days are back to back, they won't train the same muscles if we can help it.";
+                })()}
+              </p>
+            ) : (
+              <p className="fine">Pick the days you can most often get to train. You can change them later.</p>
+            )}
           </div>
           <label className="field">
             How long have you been training?
@@ -308,7 +340,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
         <section className="card" data-step="3" hidden={step !== 3}>
           <h2>Where you train</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Adam builds your sessions around the kit you actually have. You can add more gyms later.
+            {COACH_NAME} builds your sessions around the kit you actually have. You can add more gyms later.
           </p>
           <label className="field">
             Name of your gym
@@ -410,9 +442,9 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
             <p className="alert small" style={{ margin: 0 }}>
               {start === "self"
                 ? allergies.includes("coeliac")
-                  ? "Thanks. Adam will check your food plan himself before it goes live, so it's safe for you."
+                  ? `Thanks. ${COACH_NAME} will check your food plan ${HIM}self before it goes live, so it's safe for you.`
                   : "Thanks. Foods with these in are swapped out of your plan for safe ones. Always check labels too."
-                : "Thanks. Adam will check your food plan himself before it goes live, so it's safe for you."}
+                : `Thanks. ${COACH_NAME} will check your food plan ${HIM}self before it goes live, so it's safe for you.`}
             </p>
           ) : null}
           <label className="field">
@@ -425,7 +457,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
           <label className="check">
             <input type="checkbox" name="cycle_tracking" />
             <span>
-              Track my menstrual cycle in the app, so Adam can account for it in check-ins.{" "}
+              Track my menstrual cycle in the app, so {COACH_NAME} can account for it in check-ins.{" "}
               <span className="muted">Optional. You can switch it off at any time.</span>
             </span>
           </label>
@@ -436,7 +468,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
         <section className="card" data-step="5" hidden={step !== 5}>
           <h2>Health check</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            These questions help keep you safe. Answering yes doesn&apos;t stop you joining. It just means Adam may ask you to check with your GP first.
+            These questions help keep you safe. Answering yes doesn&apos;t stop you joining. It just means {COACH_NAME} may ask you to check with your GP first.
           </p>
           {SCREENING.map((s) => (
             <fieldset key={s.key} style={{ border: 0, padding: 0, margin: 0 }} className="stack">
@@ -471,7 +503,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
           ) : null}
           {flagged ? (
             <label className="field">
-              Tell Adam a little more about your yes answers
+              Tell {COACH_NAME} a little more about your yes answers
               <textarea className="ctl" name="screening_details" required />
             </label>
           ) : null}
@@ -479,8 +511,8 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
             start === "apply" ? null : (
               <p className="alert small" style={{ margin: 0 }}>
                 {start === "self"
-                  ? "Thanks for being honest. Adam will check your answers before your plan starts, to make sure self-guided is right for you. Nothing is charged while you wait."
-                  : "Thanks for being honest. Adam will check your answers before your plan is given."}
+                  ? `Thanks for being honest. ${COACH_NAME} will check your answers before your plan starts, to make sure self-guided is right for you. Nothing is charged while you wait.`
+                  : `Thanks for being honest. ${COACH_NAME} will check your answers before your plan is given.`}
               </p>
             )
           ) : otherYes ? (
@@ -495,7 +527,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
         <section className="card" data-step="6" hidden={step !== 6}>
           <h2>Your consent</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Your weight, photos, health answers and cycle details are health data, which the law protects more strictly. Adam needs your clear consent to use them.
+            Your weight, photos, health answers and cycle details are health data, which the law protects more strictly. {COACH_NAME} needs your clear consent to use them.
           </p>
           <label className="check">
             <input type="checkbox" name="consent_privacy" required />
@@ -509,25 +541,25 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
           </label>
           <label className="check">
             <input type="checkbox" name="consent_health" required />
-            <span>I agree to Impact Coaching using my health details, including my answers here, to coach me.</span>
+            <span>I agree to {BRAND_NAME} using my health details, including my answers here, to coach me.</span>
           </label>
           <label className="check">
             <input type="checkbox" name="consent_photos" />
             <span>
-              I agree to store my progress and posing photos in the app, so only Adam and I can see them. <span className="muted">Optional, but Adam can&apos;t check your progress photos without it.</span>
+              I agree to store my progress and posing photos in the app, so only {COACH_NAME} and I can see them. <span className="muted">Optional, but {COACH_NAME} can&apos;t check your progress photos without it.</span>
             </span>
           </label>
           <label className="check">
             <input type="checkbox" name="consent_marketing" />
             <span>
-              Adam can ask me before using any of my photos or results in his marketing. <span className="muted">Optional. Nothing is ever used without asking first.</span>
+              {COACH_NAME} can ask me before using any of my photos or results in {HIS} marketing. <span className="muted">Optional. Nothing is ever used without asking first.</span>
             </span>
           </label>
           {trial ? (
             <label className="check">
               <input type="checkbox" name="consent_contact" />
               <span>
-                Adam can get in touch after my trial with offers and news. <span className="muted">Optional. Leave it unticked and you won&apos;t hear from us once your trial ends.</span>
+                {COACH_NAME} can get in touch after my trial with offers and news. <span className="muted">Optional. Leave it unticked and you won&apos;t hear from us once your trial ends.</span>
               </span>
             </label>
           ) : null}
@@ -538,7 +570,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
           ) : null}
           {start === "self" ? (
             <p className="muted small" style={{ margin: 0 }}>
-              Next you&apos;ll see the plan picked for you, then add your card. Nothing is taken for 7 days. If any of your health answers were a yes, your answers go to Adam as a coaching application instead, as self-guided isn&apos;t the right fit.
+              Next you&apos;ll see the plan picked for you, then add your card. Nothing is taken for 7 days. If any of your health answers were a yes, your answers go to {COACH_NAME} as a coaching application instead, as self-guided isn&apos;t the right fit.
             </p>
           ) : null}
           <p className="muted small" style={{ margin: 0 }}>
@@ -566,7 +598,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
             </button>
           ) : (
             <button type="submit" className="btn primary" disabled={pending}>
-              {pending ? "Saving…" : trial ? "Start my free trial" : start === "self" ? "See my plan" : "Send to Adam"}
+              {pending ? "Saving…" : trial ? "Start my free trial" : start === "self" ? "See my plan" : `Send to ${COACH_NAME}`}
             </button>
           )}
         </div>

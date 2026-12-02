@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
+import { IS_IMPACT } from "@/lib/brand";
 
 // A hidden page for Adam's current clients moving over from HubFit. Not linked from anywhere in the app;
 // Adam sends the link himself (e.g. by Instagram message). Kept out of search engines.
@@ -13,6 +15,7 @@ export const metadata: Metadata = {
 const SIGN_UP = "/join?start=apply";
 
 export default function StartPage() {
+  if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   return (
     <main className="narrow">
       <Brand sub="COACHING" />

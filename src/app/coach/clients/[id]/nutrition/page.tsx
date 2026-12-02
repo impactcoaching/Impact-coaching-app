@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
-import { createNutritionPlan, replyEatingOut, setNutritionLive } from "@/app/actions/nutrition";
+import { createNutritionPlan, replyEatingOut, setNutritionLive, setOwnDays } from "@/app/actions/nutrition";
 import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
 import { DietaryEdit } from "@/components/DietaryEdit";
 import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
@@ -26,7 +26,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
   const self = id === me.id;
-  const { data: c } = await supabase.from("profiles").select("id, full_name, country, time_zone").eq("id", id).or(`role.eq.client,id.eq.${me.id}`).maybeSingle();
+  const { data: c } = await supabase.from("profiles").select("id, full_name, country, time_zone, status").eq("id", id).or(`role.eq.client,id.eq.${me.id}`).maybeSingle();
   if (!c) notFound();
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
   const kj = showsKj(c.country);
@@ -50,8 +50,24 @@ export default async function NutritionPage({ params, searchParams }: { params: 
         .from("day_types")
         .select("*, plan_meals(id, name, notes, position, plan_meal_items(food_id, grams, position))")
         .eq("plan_id", plan.id)
+        .eq("client_made", false)
         .order("position")
     : { data: null };
+  // Their own days (0040 self-guided, 0053 coaching clients): in the live plan, built to Adam's targets.
+  const [{ data: ownRows }, { data: ownSetting, error: ownErr }] = await Promise.all([
+    supabase
+      .from("day_types")
+      .select("id, name, kcal, protein_g, carbs_g, fat_g, nutrition_plans!inner(is_live), plan_meals(name, position, plan_meal_items(grams, position, food:foods(name)))")
+      .eq("client_id", id)
+      .eq("client_made", true)
+      .eq("nutrition_plans.is_live", true)
+      .order("created_at"),
+    supabase.from("client_settings").select("own_days").eq("client_id", id).maybeSingle(),
+  ]);
+  type OwnRow = { id: string; name: string; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; plan_meals: { name: string; position: number; plan_meal_items: { grams: number; position: number; food: { name: string } | null }[] }[] };
+  const ownDays = (ownRows ?? []) as unknown as OwnRow[];
+  const coached = c.status === "active" || c.status === "paused";
+  const ownOn = c.status === "self_guided" || (coached && !ownErr && ((ownSetting as { own_days?: boolean } | null)?.own_days ?? true));
 
   const dayTypes: DayType[] = ((days ?? []) as unknown as DayRow[]).map(({ plan_meals, position: _p, ...d }) => {
     void _p;
@@ -79,6 +95,9 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   }
 
   const average = intakeAverage(logs ?? [], today, 14);
+  // How often they followed one of their own days over the last 14 days (the rest is Adam's plan).
+  const ownIds = new Set(ownDays.map((d) => d.id));
+  const ownStats = { own: ((dayRows ?? []) as { day_type_id: string | null }[]).filter((r) => r.day_type_id && ownIds.has(r.day_type_id)).length };
   // Latest weigh-in, or the weight they gave at sign-up, for protein per kg.
   const { data: lastWeigh } = await supabase.from("weight_logs").select("weight_kg").eq("client_id", id).order("log_date", { ascending: false }).limit(1).maybeSingle();
   const startKg = lastWeigh?.weight_kg != null ? Number(lastWeigh.weight_kg) : intake?.start_weight_kg != null ? Number(intake.start_weight_kg) : null;
@@ -178,6 +197,63 @@ export default async function NutritionPage({ params, searchParams }: { params: 
           />
         </>
       )}
+
+      {coached || ownDays.length ? (
+        <div className="card" style={{ gap: 8 }}>
+          {coached && !self ? (
+            <form action={setOwnDays} className="row" style={{ justifyContent: "space-between", gap: 10 }}>
+              <input type="hidden" name="client_id" value={c.id} />
+              <input type="hidden" name="on" value={ownOn ? "0" : "1"} />
+              <span>
+                <b>Let them build their own days</b>
+                <span className="muted small" style={{ display: "block" }}>
+                  {ownErr ? "Run 0053_own_days_coached.sql in Supabase to switch this on." : ownOn ? "On. They build days to your targets, alongside your plan." : "Off. Your plan only."}
+                </span>
+              </span>
+              {ownErr ? null : <button className={`btn small${ownOn ? "" : " primary"}`}>{ownOn ? "Turn off" : "Turn on"}</button>}
+            </form>
+          ) : null}
+          {ownDays.length ? (
+            <>
+              <span className="eyebrow">Their own days</span>
+              {ownDays.map((d) => (
+                <details key={d.id}>
+                  <summary className="row" style={{ justifyContent: "space-between", cursor: "pointer" }}>
+                    <span>
+                      <b>{d.name}</b>
+                      <span className="muted small num" style={{ display: "block" }}>
+                        {(d.kcal ?? 0).toLocaleString("en-GB")} kcal · {d.protein_g ?? "–"}P · {d.carbs_g ?? "–"}C · {d.fat_g ?? "–"}F
+                      </span>
+                    </span>
+                    <span className="chip">View</span>
+                  </summary>
+                  <div className="stack small" style={{ gap: 4, paddingTop: 6 }}>
+                    {[...d.plan_meals]
+                      .sort((a, b) => a.position - b.position)
+                      .filter((m) => m.plan_meal_items.length)
+                      .map((m, i) => (
+                        <span key={i}>
+                          <b>{m.name}</b>
+                          <span className="muted">
+                            {" "}
+                            ·{" "}
+                            {[...m.plan_meal_items]
+                              .sort((a, b) => a.position - b.position)
+                              .map((it) => `${it.food?.name ?? "Food"} ${Math.round(Number(it.grams))}g`)
+                              .join(", ")}
+                          </span>
+                        </span>
+                      ))}
+                  </div>
+                </details>
+              ))}
+              <span className="muted small">
+                Last 14 days: one of their own days on {ownStats.own} day{ownStats.own === 1 ? "" : "s"}, your plan the rest
+              </span>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="card">
         <h2>Eating out</h2>

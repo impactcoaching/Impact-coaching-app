@@ -1,6 +1,7 @@
 "use server";
 
 import { inFolder } from "@/lib/paths";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { z as z4 } from "zod/v4";
 import { requireCoach, requireProfile } from "@/lib/auth";
 import { aiEnabled, draftWithAi } from "@/lib/ai";
 import { COUNTRIES, missingKit } from "@/lib/options";
+import { COACH_NAME } from "@/lib/brand";
 
 const countryName = (c: string | null | undefined) => (c && c !== "other" ? (COUNTRIES.find((x) => x.value === c)?.label ?? null) : null);
 
@@ -86,7 +88,7 @@ export async function draftProgramme(_prev: AiFormResult, form: FormData): Promi
 
   const [{ data: gym }, { data: library }] = await Promise.all([
     supabase.from("gyms").select("name, equipment").eq("client_id", clientId.data).eq("is_main", true).maybeSingle(),
-    supabase.from("exercises").select("id, name, muscle, equipment").order("muscle").order("name"),
+    exercisesFor<{ id: string; name: string; muscle: string; equipment: string[] }>(supabase, "id, name, muscle, equipment", clientId.data, { byMuscle: true }).then((data) => ({ data })),
   ]);
   const kit = gym?.equipment as string[] | null | undefined;
   const usable = (library ?? []).filter((e) => !kit || missingKit(e.equipment as string[], kit).length === 0);
@@ -99,7 +101,7 @@ About the client:
 ${about}
 ${gym ? `Main gym: ${gym.name}. Only exercises they have kit for are listed below.` : "No gym kit given."}
 
-Adam's brief: ${brief || "Use your judgement from the client's goal, experience and days a week."}
+${COACH_NAME}'s brief: ${brief || "Use your judgement from the client's goal, experience and days a week."}
 
 Exercise library (use only these, by id):
 ${usable.map((e) => `${e.id} | ${e.name} | ${e.muscle}`).join("\n")}
@@ -209,14 +211,14 @@ export async function draftNutrition(_prev: AiFormResult, form: FormData): Promi
 About the client:
 ${about}
 
-Adam's brief: ${brief || "Use your judgement from the client's goal. Usually a training day and a rest day."}
+${COACH_NAME}'s brief: ${brief || "Use your judgement from the client's goal. Usually a training day and a rest day."}
 ${style === "plan" ? `\nFoods (per 100 g: kcal, protein, carbs, fat). Use only these, by id:\n${(foods ?? []).map((f) => `${f.id} | ${f.name} | ${f.kcal} | ${f.protein_g} | ${f.carbs_g} | ${f.fat_g}`).join("\n")}\n` : ""}
 Rules for the draft:
 - 1 to 4 day types (e.g. Training day, Rest day). weekdays uses 1 = Monday to 7 = Sunday; every day of the week belongs to exactly one day type.
 - Protein around 1.6 to 2.2 g per kg of body weight. Keep fat at least 0.6 g per kg. Fibre 25 to 40 g.
 - A sensible, sustainable deficit or surplus for the goal. Never below 1,200 kcal for women or 1,500 kcal for men.
 - Do not include water, sodium or salt anywhere, not even in notes.
-- Notes: 2 to 4 sentences on how you set the targets, so Adam can check the reasoning.`;
+- Notes: 2 to 4 sentences on how you set the targets, so ${COACH_NAME} can check the reasoning.`;
 
   await supabase.from("ai_calls").insert({ client_id: clientId.data, kind: "nutrition" });
   const res = await draftWithAi({ schema: NutritionDraft, prompt, effort: "medium" });
@@ -295,7 +297,7 @@ const IMAGE_TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", w
 /** Read a menu photo and rank the dishes by how well they fit what's left of today. Estimates only. */
 export async function suggestFromMenu(input: { photo_path: string; note?: string | null; remaining: z.input<typeof remainingInput> }): Promise<{ picks?: MenuPick[]; tip?: string; error?: string }> {
   const { supabase, user, profile } = await requireProfile();
-  if (!aiEnabled()) return { error: "Menu suggestions aren't switched on yet. Your menu's saved for Adam to look over." };
+  if (!aiEnabled()) return { error: `Menu suggestions aren't switched on yet. Your menu's saved for ${COACH_NAME} to look over.` };
   const path = String(input.photo_path ?? "");
   if (!inFolder(path, user.id)) return { error: "That photo couldn't be read." };
   const ext = path.split(".").pop()?.toLowerCase() as keyof typeof IMAGE_TYPES | undefined;

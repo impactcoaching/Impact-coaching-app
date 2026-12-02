@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import { GYM_PRESETS, INJURY_AREAS } from "@/lib/options";
 import { currentKcal, keepCalories } from "@/lib/self-guided-server";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 export type ChangeResult = { done?: string; error?: string };
 type RpcError = { code?: string; message: string } | null;
@@ -59,7 +60,10 @@ export async function shorterSessions() {
 export async function changeProgramme(days: number, place: "gym" | "home" | null) {
   if (!Number.isInteger(days) || days < 3 || days > 6) return { error: "Pick 3 to 6 days." };
   const kit = place === "home" ? GYM_PRESETS.home.kit : place === "gym" ? GYM_PRESETS.big.kit : null;
-  return run("sg_change_programme", { days, place, kit_now: kit });
+  const r = await run("sg_change_programme", { days, place, kit_now: kit });
+  // The new sessions go on the days they usually train (0056; harmless before it).
+  if (!r.error) await (await requireProfile()).supabase.rpc("fit_my_week");
+  return r;
 }
 
 /** factor = new grams / old grams, worked out on the page with swapGrams (keeps the main macro the same). */
@@ -96,7 +100,7 @@ export async function sendPlanNote(area: "training" | "nutrition", body: string)
   const text = body.trim().slice(0, 1000);
   if (!text) return { error: "Write a note first." };
   const r = await run("sg_note", { area, body: text });
-  return r.done ? { done: "Thanks. Adam reads these when he reviews the plans, and they help shape them. No reply is needed." } : r;
+  return r.done ? { done: `Thanks. ${COACH_NAME} reads these when ${HE} reviews the plans, and they help shape them. No reply is needed.` } : r;
 }
 
 export async function undoChange(changeId: string) {

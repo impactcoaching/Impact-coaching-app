@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { requireProfile } from "@/lib/auth";
 import { signOut } from "@/app/actions/auth";
+import { BRAND_NAME, COACH_NAME, HE } from "@/lib/brand";
 
-export const metadata = { title: "Coaching ended · Impact Coaching" };
+export const metadata = { title: `Coaching ended · ${BRAND_NAME}` };
 
 export default async function EndedPage() {
   const { profile } = await requireProfile();
@@ -22,7 +23,7 @@ export default async function EndedPage() {
           It&apos;s been a pleasure working with you. Your account is closed for now, so the app is locked.
         </p>
         <p className="muted" style={{ margin: 0 }}>
-          Fancy coming back? Just get in touch with Adam and he can switch everything back on, with all your history still here. We keep your data for 12 months after
+          Fancy coming back? Just get in touch with {COACH_NAME} and {HE} can switch everything back on, with all your history still here. We keep your data for 12 months after
           you leave, then delete it. You can ask for it to be deleted sooner.
         </p>
         <form action={signOut}>

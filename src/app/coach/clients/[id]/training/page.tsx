@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
@@ -7,6 +8,9 @@ import type { Exercise, PlanExercise } from "@/lib/training";
 import { Builder } from "./Builder";
 import { ProgrammeEdit } from "./ProgrammeEdit";
 import { WorkoutDays } from "./WorkoutDays";
+import { CoachTrainDays } from "./CoachTrainDays";
+import { loadDaySessions, usualDays } from "@/lib/training-days-server";
+import { canSwapUpperLower } from "@/lib/training-days";
 import { partsText, workoutDays, type IntensifierPart } from "@/lib/training";
 import { WEEKDAYS } from "@/lib/cardio";
 import { AiDraft } from "@/components/AiDraft";
@@ -14,8 +18,11 @@ import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
 import { templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
+import { ClientWarmSettings, SessionBlocks } from "./WarmControls";
+import { clipsWithEarlier } from "@/lib/set-videos-server";
+import { autoCooldown, autoWarmup, blockSetting, readWarmSettings, type WarmDone } from "@/lib/warmups";
 
-export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string }> }) {
+export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string; log?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
@@ -26,8 +33,9 @@ export default async function TrainingPage({ params, searchParams }: { params: P
 
   // Drops and mini-sets come with 0024_intensifier_logs.sql; read without them until it's run.
   // "added" (sets and exercises the client added on the day) comes with 0050_client_extras.sql.
-  const recentLogs = (cols: "all" | "parts" | "basic") =>
-    supabase
+  // ?log= (from the Overview) makes sure that workout is shown, even if it's older than the last 5.
+  const recentLogs = (cols: "all" | "parts" | "basic", only?: string) => {
+    const q = supabase
       .from("workout_logs")
       .select(
         cols === "all"
@@ -36,17 +44,25 @@ export default async function TrainingPage({ params, searchParams }: { params: P
             ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path, intensifier_parts)"
             : "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path)",
       )
-      .eq("client_id", id)
-      .order("started_at", { ascending: false })
-      .limit(5);
-  const [{ data: progs }, { data: gym }, { data: library }, { data: logs }, templates, { count: earlierLive }] = await Promise.all([
+      .eq("client_id", id);
+    return only ? q.eq("id", only) : q.order("started_at", { ascending: false }).limit(5);
+  };
+  const withFallback = (only?: string) =>
+    recentLogs("all", only).then(async (r) => (r.error ? ((await recentLogs("parts", only)).error ? recentLogs("basic", only) : recentLogs("parts", only)) : r));
+  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, { count: earlierLive }] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
-    supabase.from("exercises").select("id, name, muscle, equipment, demo_url, cues").order("muscle").order("name"),
-    recentLogs("all").then(async (r) => (r.error ? ((await recentLogs("parts")).error ? recentLogs("basic") : recentLogs("parts")) : r)),
+    exercisesFor<Exercise>(supabase, "id, name, muscle, equipment, demo_url, cues", id, { byMuscle: true }).then((data) => ({ data })),
+    withFallback(),
     templateChoices(supabase, "training"),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
+
+  const logs = recent ?? [];
+  if (sp.log && /^[0-9a-f-]{36}$/i.test(sp.log) && !logs.some((l) => l.id === sp.log)) {
+    const { data: one } = await withFallback(sp.log);
+    if (one?.length) logs.unshift(...one);
+  }
 
   // A self-guided client's own "My workouts" (0040_own_plans.sql) isn't Adam's programme, so skip it here.
   const prog = (progs ?? []).find((p) => !p.client_made) ?? null;
@@ -62,6 +78,28 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     ? await supabase.from("workout_exercises").select("*").eq("workout_id", current.id).order("position")
     : { data: null };
 
+  // Warm-ups, cool-downs and mobility (0054_warmups.sql). Before it's run, the defaults show and saving says to run it.
+  const { data: cs } = await supabase.from("client_settings").select("*").eq("client_id", id).maybeSingle();
+  const warmSettings = readWarmSettings(cs as Record<string, unknown> | null);
+  const libById = new Map((library ?? []).map((e) => [e.id as string, e]));
+  const session = (plan ?? []).map((p) => {
+    const e = libById.get(p.exercise_id as string);
+    return { name: e?.name ?? "", muscle: e?.muscle ?? null, work_sets: p.work_sets as number, equipment: (e?.equipment as string[] | null) ?? [] };
+  });
+  const mobilityNames = (library ?? []).filter((e) => e.muscle === "Mobility").map((e) => e.name as string);
+  const warmLogs = new Map<string, WarmDone>();
+  if (logs.length) {
+    const { data } = await supabase.from("workout_logs").select("id, warm_done").in("id", logs.map((l) => l.id));
+    (data ?? []).forEach((r) => r.warm_done && warmLogs.set(r.id as string, r.warm_done as WarmDone));
+  }
+  const warmText = (d: WarmDone | undefined) =>
+    d
+      ? (["warmup", "cooldown", "mobility"] as const)
+          .filter((k) => d[k])
+          .map((k) => `${k === "warmup" ? "Warm-up" : k === "cooldown" ? "Cool-down" : "Mobility"} ${d[k] === "done" ? "✓" : d[k] === "part" ? "partly" : "skipped"}`)
+          .join(" · ")
+      : "";
+
   // Signed links for any set videos in the recent logs (valid for an hour).
   const paths = (logs ?? []).flatMap((l) => l.set_logs.map((s) => s.video_path).filter((p): p is string => !!p));
   const signed: Record<string, string> = {};
@@ -71,6 +109,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       if (d.path && d.signedUrl) signed[d.path] = d.signedUrl;
     });
   }
+  // Clips with an earlier video of the same exercise get a Compare button.
+  const comparable = await clipsWithEarlier(supabase, id, paths);
   // Which clips Adam has kept past the 8-week tidy-up (needs 0035_set_video_cleanup.sql).
   const kept = new Set<string>();
   let canKeep = false;
@@ -79,6 +119,26 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     canKeep = !error;
     data?.forEach((r) => r.video_keep && kept.add(r.video_path as string));
   }
+
+  // Training days (0056): the client's usual days and how the live programme sits on them. Hidden before the SQL is run.
+  const [{ data: daysRow, error: daysErr }, { data: liveProg }, { data: who }] = await Promise.all([
+    supabase.from("client_intake").select("train_days").eq("client_id", id).maybeSingle(),
+    supabase.from("programmes").select("id, template_name").eq("client_id", id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("profiles").select("time_zone").eq("id", id).maybeSingle(),
+  ]);
+  const daySessions = !self && !daysErr && daysRow && liveProg ? await loadDaySessions(supabase, liveProg.id as string) : [];
+  const trainDays =
+    daySessions.length > 1 ? (
+      <CoachTrainDays
+        key={(daysRow?.train_days as number[] | null)?.join() ?? "none"}
+        clientId={c.id}
+        first={first}
+        saved={(daysRow?.train_days as number[] | null) ?? null}
+        sessions={daySessions}
+        suggested={await usualDays(supabase, id, (who?.time_zone as string | null) ?? null)}
+        canSwap={canSwapUpperLower(liveProg?.template_name as string | null, daySessions)}
+      />
+    ) : null;
 
   return (
     <>
@@ -92,6 +152,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       <CopiedNote name={sp.copied} missing={sp.missing} cardio={sp.cardio} what="programme" />
 
       <AiDraft kind="training" clientId={c.id} first={first} aiOn={aiEnabled()} />
+      {trainDays}
       <TemplateTools kind="training" clientId={c.id} planId={prog?.id ?? null} first={first} templates={templates} open={!prog && !!templates?.length} />
 
       {!prog ? (
@@ -144,6 +205,18 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               </div>
             ) : null}
             {current ? <WorkoutDays key={current.id} workoutId={current.id} initial={workoutDays(current)} first={first} /> : null}
+            {current ? (
+              <SessionBlocks
+                key={`wb-${current.id}`}
+                workoutId={current.id}
+                warmup={blockSetting(current.warmup)}
+                cooldown={blockSetting(current.cooldown)}
+                autoWarm={autoWarmup(session, current.name)}
+                autoCool={autoCooldown(session)}
+                extraNames={mobilityNames}
+                settings={warmSettings}
+              />
+            ) : null}
             <div className="row" style={{ justifyContent: "flex-end" }}>
               <PdfDownload href={`/api/pdf?client=${c.id}&kind=programme&programme=${prog.id}`} label="Programme PDF" text />
               {current ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=workout&workout=${current.id}`} label={`${current.name} PDF`} text /> : null}
@@ -175,6 +248,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
         </>
       )}
 
+      <ClientWarmSettings clientId={c.id} initial={warmSettings} first={first} />
+
       <div className="card">
         <h2>Recent workouts</h2>
         {!logs?.length ? (
@@ -190,7 +265,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               .forEach((s) => byEx.set(s.exercise_name, [...(byEx.get(s.exercise_name) ?? []), s]));
             const mins = l.finished_at ? Math.round((+new Date(l.finished_at) - +new Date(l.started_at)) / 60000) : null;
             return (
-              <div key={l.id} className="bx">
+              <div key={l.id} id={`log-${l.id}`} className={`bx${l.id === sp.log ? " bx-hl" : ""}`}>
                 <div className="bx-head">
                   <div>
                     <b>{l.workout_name}</b>
@@ -198,6 +273,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                       {new Date(l.started_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
                       {mins ? ` · ${mins} min` : ""}
                     </div>
+                    {warmText(warmLogs.get(l.id)) ? <div className="muted small">{warmText(warmLogs.get(l.id))}</div> : null}
                   </div>
                   {l.coach_seen_at ? (
                     <span className="chip">Seen</span>
@@ -237,6 +313,11 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                                   <a className="mini pink" href={signed[s.video_path!]} target="_blank" rel="noopener">
                                     ▶ Set {s.set_number}
                                   </a>
+                                  {comparable.has(s.video_path!) ? (
+                                    <Link className="mini pink" href={`/coach/clients/${id}/compare?v=${encodeURIComponent(s.video_path!)}&log=${l.id}`} title="Side by side with an earlier video of this exercise">
+                                      ⇆ Compare
+                                    </Link>
+                                  ) : null}
                                   {canKeep ? (
                                     <form action={keepSetVideo}>
                                       <input type="hidden" name="path" value={s.video_path!} />

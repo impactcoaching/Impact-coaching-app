@@ -5,13 +5,21 @@ import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { finishWorkout } from "@/app/actions/training";
+import { setOwnIntensifier } from "@/app/actions/own-plans";
+import { IntensifierPanel } from "@/components/IntensifierPanel";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_VIDEO_SECONDS, VideoTooLong, shrinkVideo } from "@/lib/shrink-video";
 import { DemoPlayer } from "@/components/DemoPlayer";
+import { InfoButton, MuscleChips } from "@/components/ExerciseGuide";
+import type { MuscleKey } from "@/lib/muscles";
 import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type AddedExercise, type DraftPart, type DraftRow } from "@/lib/workout-draft";
 import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
-import { effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
+import { WarmBlock, type BlockKind } from "./WarmBlock";
+import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups";
+import { type Intensifier, effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 export type TrackerExercise = PlanExercise & {
   id: string;
@@ -23,10 +31,15 @@ export type TrackerExercise = PlanExercise & {
   lastParts: Record<string, IntensifierPart[]>; // "work3" -> drops / mini-sets last time
   swappedFrom?: string | null; // holiday mode: the exercise this replaces
   muscle?: string | null;
+  /** Muscles worked (0061_exercise_guides.sql). */
+  main?: MuscleKey[];
+  also?: MuscleKey[];
   /** Working sets in the plan. Anything above this was added by the client today. */
   planned?: number;
   /** An exercise the client added today, not in the plan. */
   added?: boolean;
+  /** Build-up sets added automatically: show "about half your working weight" hints. */
+  rampHints?: boolean;
 };
 
 /** The exercise library, for adding an exercise mid-session. */
@@ -53,7 +66,16 @@ export function Tracker({
   extra,
   library,
   action,
+  blocks,
+  moveDemos = {},
+  ownIntensifiers = false,
 }: {
+  /** The client's own (or empty) workout: they can set an intensifier on each exercise from here. */
+  ownIntensifiers?: boolean;
+  /** Warm-up, cool-down and Adam's extra mobility for this session. */
+  blocks?: { warm: Block | null; cool: Block | null; mobility: Block | null };
+  /** Library exercise id by lower-case name, for moves that have a demo. */
+  moveDemos?: Record<string, string>;
   workoutId: string;
   name: string;
   notes: string | null;
@@ -75,7 +97,7 @@ export function Tracker({
   const note = draft?.note ?? "";
   const rest = draft?.rest ?? null;
   const [panel, setPanel] = useState<{ ex: TrackerExercise; set: number } | null>(null);
-  const [demoFor, setDemoFor] = useState<TrackerExercise | null>(null);
+  const [demoFor, setDemoFor] = useState<{ exercise_id: string; name: string; cues: string | null } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [clearing, setClearing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +106,20 @@ export function Tracker({
   const fileFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
+  // Own workouts: the intensifier being set for one exercise, saved to the workout on Done.
+  const [intEdit, setIntEdit] = useState<{ rowId: string; name: string; intensifier: Intensifier | null; on: "last" | "all" } | null>(null);
+  const [intSaving, startInt] = useTransition();
+  const router = useRouter();
+  function saveIntensifier() {
+    if (!intEdit) return;
+    const edit = intEdit;
+    startInt(async () => {
+      const res = await setOwnIntensifier({ workoutId, rowId: edit.rowId, intensifier: edit.intensifier, intensifier_on: edit.on });
+      if (res.error) setError(res.error);
+      setIntEdit(null);
+      router.refresh();
+    });
+  }
   const [addBusy, setAddBusy] = useState(false);
   // Sets and exercises added today live in the draft on the phone, so they're there after leaving the page too.
   const extraSets = draft?.extra;
@@ -152,6 +188,42 @@ export function Tracker({
       return { ...d, rows: rows2, extra: extra2, added: (d.added ?? []).filter((a) => `add-${a.uid}` !== e.id) };
     });
   }
+  // Warm-up, cool-down and mobility: ticks live in the draft too. They aren't sets, so the set count ignores them.
+  const warm = draft?.warm ?? {};
+  const skipped = draft?.skipped ?? [];
+  const tickMove = (k: string) => change((d) => ({ ...d, warm: { ...d.warm, [k]: !d.warm?.[k] } }));
+  const skipBlock = (kind: BlockKind) => (skip: boolean) =>
+    change((d) => ({ ...d, skipped: skip ? [...new Set([...(d.skipped ?? []), kind])] : (d.skipped ?? []).filter((x) => x !== kind) }));
+  const demoId = (m: Move) => moveDemos[m.name.toLowerCase()];
+  const blockFor = (kind: BlockKind, block: Block | null | undefined, note?: string | null) =>
+    block ? (
+      <WarmBlock
+        kind={kind}
+        block={block}
+        ticked={warm}
+        skipped={skipped.includes(kind)}
+        onTick={tickMove}
+        onSkip={skipBlock(kind)}
+        hasDemo={(m) => !!demoId(m)}
+        onDemo={(m) => demoId(m) && setDemoFor({ exercise_id: demoId(m)!, name: m.name, cues: null })}
+        note={note}
+        adam={videos}
+      />
+    ) : null;
+  function warmDone(): WarmDone | null {
+    const out: WarmDone = {};
+    (["warmup", "cooldown", "mobility"] as const).forEach((kind) => {
+      const b = kind === "warmup" ? blocks?.warm : kind === "cooldown" ? blocks?.cool : blocks?.mobility;
+      if (!b) return;
+      const count = b.steps.flatMap((s) => s.moves).length;
+      const ticked = Array.from({ length: count }, (_, i) => !!warm[`${kind}:${i}`]).filter(Boolean).length;
+      out[kind] = ticked === count ? "done" : ticked ? "part" : kind !== "mobility" ? "skipped" : undefined;
+      if (!out[kind]) delete out[kind];
+    });
+    return Object.keys(out).length ? out : null;
+  }
+  const rampNote = exercises.some((e) => e.rampHints) ? "Then your first lift starts with 2 lighter build-up sets (W1, W2). They don't count as working sets." : null;
+
   const setRest = (r: { end: number; total: number } | null) => change((d) => ({ ...d, rest: r }));
   const setNote = (v: string) => change((d) => ({ ...d, note: v }));
 
@@ -271,7 +343,7 @@ export function Tracker({
       // Cleared first because a saved workout moves straight on to the next page. Put back if it didn't save.
       clearDraft(userId, workoutId);
       try {
-        const res = await finishWorkout({ workoutId, startedAt: kept?.startedAt ?? openedAt.current, note: note.trim() || null, sets });
+        const res = await finishWorkout({ workoutId, startedAt: kept?.startedAt ?? openedAt.current, note: note.trim() || null, sets, warm: warmDone() });
         if (res?.error) {
           if (kept) putDraft(userId, kept);
           setError(res.error);
@@ -336,6 +408,7 @@ export function Tracker({
       </div>
       {notes ? <p className="alert">{notes}</p> : null}
       {holidayNote ? <p className="alert ok small">{holidayNote}</p> : null}
+      {blockFor("warmup", blocks?.warm, rampNote)}
 
       {exercises.map((e, i) => {
         const linked = e.linked_to_previous || (i + 1 < exercises.length && exercises[i + 1].linked_to_previous);
@@ -347,7 +420,10 @@ export function Tracker({
                   {labels[i]}
                   {linked && !e.linked_to_previous ? ` · ${groupName(groupSizeFrom(i))}, no rest between` : ""}
                 </span>
-                <h2>{e.name}</h2>
+                <div className="nm">
+                  <h2>{e.name}</h2>
+                  <InfoButton exerciseId={e.exercise_id} name={e.name} />
+                </div>
                 {e.added ? <div className="muted small">Added today · just this session</div> : null}
                 {e.swappedFrom ? (
                   <div className="st-swapped">
@@ -360,6 +436,7 @@ export function Tracker({
                   {e.tempo ? ` · tempo ${e.tempo}` : ""}
                   {e.rest_seconds ? ` · rest ${mmss(e.rest_seconds)}` : ""}
                 </div>
+                <MuscleChips main={e.main ?? []} also={e.also ?? []} max={3} />
               </div>
               {e.has_demo ? (
                 <button className="mini pink" onClick={() => setDemoFor(e)} data-tour="demo">
@@ -367,7 +444,7 @@ export function Tracker({
                 </button>
               ) : null}
             </div>
-            {e.notes ? <p className="small" style={{ margin: 0 }}><b>Adam:</b> {e.notes}</p> : null}
+            {e.notes ? <p className="small" style={{ margin: 0 }}><b>{COACH_NAME}:</b> {e.notes}</p> : null}
 
             <div className="srow small muted" aria-hidden="true">
               <span className="n">Set</span>
@@ -383,6 +460,9 @@ export function Tracker({
                 const prev = e.last[`${kind}${n}`];
                 const film = videos && kind === "work" && e.film_set === n;
                 const hasInt = kind === "work" && intOn(e, n);
+                // Own workouts: "+ Intensifier" (or Change) beside the last planned set.
+                const canSet = ownIntensifiers && !e.added && kind === "work" && n === (e.planned ?? e.work_sets);
+                const openSet = () => setIntEdit({ rowId: e.id, name: e.name, intensifier: e.intensifier, on: e.intensifier_on });
                 return (
                   <div key={k} className="srow" data-tour="set">
                     <span className={`n${kind === "warmup" ? " w" : ""}`}>{kind === "warmup" ? `W${n}` : n}</span>
@@ -391,8 +471,8 @@ export function Tracker({
                     <button className="tick" data-tour="tick" aria-pressed={r.done} onClick={() => tick(e, i, kind, n)} aria-label={`Set ${n} done`}>
                       ✓
                     </button>
-                    {prev ? <span className="prev">Last time {prev}</span> : null}
-                    {hasInt || film ? (
+                    {prev ? <span className="prev">Last time {prev}</span> : kind === "warmup" && e.rampHints && RAMP_HINTS[j] ? <span className="prev">{RAMP_HINTS[j]}</span> : null}
+                    {hasInt || film || canSet ? (
                       <div className="srow-extra">
                         {/* Intensifier sits beside its set and opens a side panel */}
                         {hasInt ? (
@@ -402,9 +482,14 @@ export function Tracker({
                             {r.int && loggedText(r) ? <span className="num" style={{ fontWeight: 500 }}> · {loggedText(r)}</span> : null}
                           </button>
                         ) : null}
+                        {canSet ? (
+                          <button type="button" className="mini" onClick={openSet} disabled={intSaving}>
+                            {e.intensifier ? "Change intensifier" : "+ Intensifier"}
+                          </button>
+                        ) : null}
                         {film ? (
                           <button data-tour="film" className={`mini ${r.video ? "done" : "pink"}`} onClick={() => chooseVideo(k)} disabled={!!r.uploading}>
-                            {r.uploading ? r.uploading : r.video ? "Video added ✓" : "🎥 Film this set for Adam"}
+                            {r.uploading ? r.uploading : r.video ? "Video added ✓" : `🎥 Film this set for ${COACH_NAME}`}
                           </button>
                         ) : null}
                       </div>
@@ -443,8 +528,8 @@ export function Tracker({
                 Close
               </button>
             </div>
-            <ExerciseSearch library={library} busy={addBusy} onPick={(ex) => addExercise(ex as TrackerLibExercise)} />
-            <span className="muted small">It goes in with {SETS.sets} sets for today only. {videos ? "Adam's programme stays as it is, and he'll see it in your workout." : "Your plan stays as it is."}</span>
+            <ExerciseSearch library={library} busy={addBusy} canCreate onPick={(ex) => addExercise({ has_demo: false, cues: null, ...ex })} />
+            <span className="muted small">It goes in with {SETS.sets} sets for today only. {videos ? `${COACH_NAME}'s programme stays as it is, and ${HE}'ll see it in your workout.` : "Your plan stays as it is."}</span>
           </div>
         ) : (
           <button type="button" className="btn" onClick={() => setAdding(true)}>
@@ -452,10 +537,12 @@ export function Tracker({
           </button>
         )
       ) : null}
+      {blockFor("cooldown", blocks?.cool)}
+      {blockFor("mobility", blocks?.mobility)}
       <section className="card">
         <label className="field">
           <span>
-            {videos ? "Anything to tell Adam?" : "Notes for next time"} <span className="hint">(optional)</span>
+            {videos ? `Anything to tell ${COACH_NAME}?` : "Notes for next time"} <span className="hint">(optional)</span>
           </span>
           <textarea className="ctl" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Left knee felt a bit sore on the hack squat" />
         </label>
@@ -490,6 +577,16 @@ export function Tracker({
 
       {demoFor ? <DemoPlayer exerciseId={demoFor.exercise_id} name={demoFor.name} cues={demoFor.cues} onClose={() => setDemoFor(null)} /> : null}
 
+      {intEdit ? (
+        <IntensifierPanel
+          exerciseName={intEdit.name}
+          intensifier={intEdit.intensifier}
+          on={intEdit.on}
+          onChange={(p) => setIntEdit((cur) => (cur ? { ...cur, ...(p.intensifier !== undefined ? { intensifier: p.intensifier } : {}), ...(p.intensifier_on ? { on: p.intensifier_on } : {}) } : cur))}
+          onClose={saveIntensifier}
+          seesLabel="You'll see"
+        />
+      ) : null}
       {panel && panel.ex.intensifier ? createPortal(
         <IntensifierSheet
           ex={panel.ex}
@@ -637,7 +734,7 @@ function SendVideo({ e, rows, row, onPick }: { e: TrackerExercise; rows: Record<
       })}
       {target ? (
         <button className="mini" onClick={() => onPick(key(e.id, "work", target))}>
-          🎥 Send Adam a video{ticked.length ? ` of set ${target}` : ""}
+          🎥 Send {COACH_NAME} a video{ticked.length ? ` of set ${target}` : ""}
         </button>
       ) : null}
     </div>

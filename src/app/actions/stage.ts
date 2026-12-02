@@ -7,6 +7,7 @@ import { requireCoach, requireProfile } from "@/lib/auth";
 import { addDays, isDate, todayIn } from "@/lib/nutrition";
 import type { PrepTask } from "@/lib/stage";
 import { seedPrepTasks } from "@/lib/stage-server";
+import { COACH_NAME } from "@/lib/brand";
 
 type Result = { error?: string; ok?: string };
 const uuid = z.string().uuid();
@@ -50,7 +51,7 @@ export async function sendPosingRound(input: { video_path: string; note: string 
   if (error) return { error: "Couldn't send your posing round. Please try again." };
   refreshClient(user.id);
   revalidatePath("/coach/checkins");
-  return { ok: "Sent to Adam" };
+  return { ok: `Sent to ${COACH_NAME}` };
 }
 
 /* ================= posing (Adam) ================= */

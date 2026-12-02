@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { BRAND_NAME, BRAND_SHORT, COACH_NAME, ICON_DIR } from "@/lib/brand";
 
 // Lets Chrome (Android and computer) offer "Install app" and gives the home screen the Impact icon.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Impact Coaching",
-    short_name: "Impact",
-    description: "Your training, nutrition and check-ins with Adam, in one place.",
+    name: BRAND_NAME,
+    short_name: BRAND_SHORT,
+    description: `Your training, nutrition and check-ins with ${COACH_NAME}, in one place.`,
     id: "/",
     start_url: "/app",
     scope: "/",
@@ -15,9 +16,9 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     lang: "en-GB",
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: `${ICON_DIR}/icon-192.png`, sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: `${ICON_DIR}/icon-512.png`, sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: `${ICON_DIR}/maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

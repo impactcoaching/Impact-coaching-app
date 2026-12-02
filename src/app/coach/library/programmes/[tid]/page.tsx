@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { LibraryTabs } from "@/components/LibraryTabs";
@@ -19,7 +20,7 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
   const { data: t } = await supabase.from("templates").select("*").eq("id", tid).eq("kind", "training").maybeSingle<Template>();
   if (!t) notFound();
   const [{ data: library }, clients] = await Promise.all([
-    supabase.from("exercises").select("id, name, muscle, equipment, demo_url, cues").order("muscle").order("name"),
+    exercisesFor<Exercise>(supabase, "id, name, muscle, equipment, demo_url, cues", null, { byMuscle: true }).then((data) => ({ data })),
     copyTargets(supabase, me),
   ]);
   const body = trainingBody(t.body);

@@ -5,6 +5,7 @@ import { weekOf } from "@/lib/cardio";
 import { stageBasics } from "@/lib/stage-server";
 import { practicePoses, weeksOut, type PoseMark } from "@/lib/stage";
 import { PosingPractice, type RoundView } from "./PosingPractice";
+import { COACH_NAME } from "@/lib/brand";
 
 export default async function PosingPage() {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -16,7 +17,7 @@ export default async function PosingPage() {
         <h1>
           Posing<span>for competitors</span>
         </h1>
-        <p className="card muted">Posing practice is for clients getting ready for a show. If you&apos;re thinking about competing, have a word with Adam.</p>
+        <p className="card muted">Posing practice is for clients getting ready for a show. If you&apos;re thinking about competing, have a word with {COACH_NAME}.</p>
         <Link href="/app/train" className="btn">
           Back to Train
         </Link>

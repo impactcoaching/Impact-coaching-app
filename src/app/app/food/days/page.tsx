@@ -3,13 +3,16 @@ import { redirect } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
 import { dayTypeLabel, todayIn } from "@/lib/nutrition";
 import { followOwnDay } from "@/app/actions/own-plans";
+import { ownDaysOn } from "@/lib/own-days";
+import { COACH_NAME, HE } from "@/lib/brand";
 
 type Day = { id: string; name: string; week: number | null; kcal: number | null; protein_g: number | null; position: number; client_made?: boolean; based_on?: string | null };
 
-/** A self-guided client's own meal days. Adam's rules set the targets; they choose the food. */
+/** A client's own meal days. Adam (or his rules, for self-guided) sets the targets; they choose the food. */
 export default async function MyDaysPage({ searchParams }: { searchParams: Promise<{ saved?: string; removed?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
-  if (profile.status !== "self_guided") redirect("/app/food");
+  if (!(await ownDaysOn(supabase, profile))) redirect("/app/food");
+  const selfGuided = profile.status === "self_guided";
   const sp = await searchParams;
   const today = todayIn(profile.time_zone);
   const { data: plan } = await supabase.from("nutrition_plans").select("id").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -30,7 +33,7 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
       </Link>
       <span className="eyebrow">Food</span>
       <h1>
-        My own days<span>your food, your targets</span>
+        My own days<span>{selfGuided ? "your food, your targets" : `your food, ${COACH_NAME}'s targets`}</span>
       </h1>
       {sp.saved ? <p className="alert ok">{sp.saved} is saved. Pick it for any day below or in your diary.</p> : null}
       {sp.removed ? <p className="alert ok">That day has been deleted.</p> : null}
@@ -43,7 +46,9 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
       ) : (
         <>
           <p className="muted small" style={{ margin: 0 }}>
-            Your calories and protein are set by Adam&apos;s rules every 2 weeks. When they change, your own days change with them: carb and fat foods go up or down a little, protein foods stay put.
+            {selfGuided
+              ? `Your calories and protein are set by ${COACH_NAME}'s rules every 2 weeks. When they change, your own days change with them: carb and fat foods go up or down a little, protein foods stay put.`
+              : `${COACH_NAME} sets your calories and macros. When ${HE} changes them, your own days change with them: carb and fat foods go up or down a little, protein foods stay put.`}
           </p>
           <section className="card stack" style={{ gap: 10 }}>
             <span className="eyebrow">Your days</span>
@@ -72,7 +77,7 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
               })
             ) : (
               <p className="muted small" style={{ margin: 0 }}>
-                No days of your own yet. Build one from scratch, or copy one of Adam&apos;s and swap in the foods you like.
+                No days of your own yet. Build one from scratch, or copy one of {COACH_NAME}&apos;s and swap in the foods you like.
               </p>
             )}
             <Link href="/app/food/days/new" className="btn primary">
@@ -81,7 +86,7 @@ export default async function MyDaysPage({ searchParams }: { searchParams: Promi
           </section>
           {adams.length ? (
             <section className="card stack" style={{ gap: 8 }}>
-              <span className="eyebrow">Adam&apos;s days · copy and edit</span>
+              <span className="eyebrow">{COACH_NAME}&apos;s days · copy and edit</span>
               {adams.map((d) => (
                 <div key={d.id} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
                   <span>

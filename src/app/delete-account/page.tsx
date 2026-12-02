@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BRAND_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { CONTACT_EMAIL } from "@/lib/contact";
@@ -17,7 +18,7 @@ export default function DeleteAccountInfoPage() {
         <h2>How to ask</h2>
         <ol>
           <li>
-            In the Impact Coaching app, tap <b>Help</b>, then <b>Delete my account</b> at the bottom. Tick the box and tap Delete my account. <Link href="/app/delete-account">Go there now</Link> (you&apos;ll be asked to sign in).
+            In the {BRAND_NAME} app, tap <b>Help</b>, then <b>Delete my account</b> at the bottom. Tick the box and tap Delete my account. <Link href="/app/delete-account">Go there now</Link> (you&apos;ll be asked to sign in).
           </li>
           <li>
             Or email <a href={`mailto:${CONTACT_EMAIL}?subject=Please%20delete%20my%20account`}>{CONTACT_EMAIL}</a> from the email address you signed up with, with the subject &quot;Please delete my account&quot;.

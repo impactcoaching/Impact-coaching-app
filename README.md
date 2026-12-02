@@ -35,6 +35,10 @@ update public.profiles set role = 'coach', status = 'active'
 where id = (select id from auth.users where email = 'YOUR EMAIL');
 ```
 
+## A copy for another coach
+
+The same code can run as a separate app for another coach, with its own database, name and colours. See [docs/trial-copy.md](docs/trial-copy.md). Coach name, business name, colours and contact email live in `src/lib/brand.ts`; use those constants in new client-facing text instead of writing "Adam" or "Impact".
+
 ## Privacy and security
 
 - Every table has row level security: clients only ever see their own rows; the coach sees everyone's.

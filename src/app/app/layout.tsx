@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { SITE_DOMAIN } from "@/lib/brand";
 import { Brand } from "@/components/Brand";
 import { Icon } from "@/components/Icons";
 import { NavLink } from "@/components/NavLink";
@@ -68,7 +69,7 @@ export default async function ClientLayout({ children }: { children: React.React
             </Link>
             <div className="play-only">
               <p className="alert" style={{ margin: 0 }}>
-                Your free trial has finished, so you can look back at everything but not add anything new. To carry on, visit <b>impactcoachingapp.com</b> in your browser.
+                Your free trial has finished, so you can look back at everything but not add anything new. To carry on, visit <b>{SITE_DOMAIN}</b> in your browser.
               </p>
             </div>
           </>

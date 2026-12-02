@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 
 import { useMemo, useState, useTransition } from "react";
 import { saveFood, searchSupermarket } from "@/app/actions/nutrition";
-import { energyText, forGrams, suggestSwaps, swapMacroWord, type Diet, type Food, type FoundFood } from "@/lib/nutrition";
+import { cookedText, energyText, forGrams, suggestSwaps, swapMacroWord, type Diet, type Food, type FoundFood } from "@/lib/nutrition";
 import { searchOff } from "@/lib/openfoodfacts";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { Icon } from "./Icons";
@@ -181,8 +181,9 @@ export function FoodPicker({
               </span>
             </div>
             <label className="field">
-              <span>Amount in grams</span>
+              <span>Amount in grams{chosen.cooked_ratio ? ", weighed raw" : ""}</span>
               <input className="ctl num" inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value)} autoFocus />
+              {cookedText(chosen, num(grams) ?? 0) ? <span className="muted small">{cookedText(chosen, num(grams) ?? 0)}</span> : null}
             </label>
             {chosen.serving_g ? (
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
@@ -216,7 +217,8 @@ export function FoodPicker({
               <div className="swap-ideas">
                 <span className="eyebrow">Recommended swaps</span>
                 <span className="muted small">
-                  For {swapFrom.food.name}, {Math.round(swapFrom.grams)} g · {energyText(forGrams(swapFrom.food, swapFrom.grams).kcal, kj)} ·{" "}
+                  For {swapFrom.food.name}, {Math.round(swapFrom.grams)} g
+                  {cookedText(swapFrom.food, swapFrom.grams) ? ` (${cookedText(swapFrom.food, swapFrom.grams)})` : ""} · {energyText(forGrams(swapFrom.food, swapFrom.grams).kcal, kj)} ·{" "}
                   {forGrams(swapFrom.food, swapFrom.grams).protein_g} g protein
                 </span>
                 {ideas.length ? (
@@ -235,7 +237,7 @@ export function FoodPicker({
                           <span>
                             <b>{label(i.food)}</b>
                             <small>
-                              {i.grams} g · {energyText(i.kcal, kj)} · {i.protein_g} g protein
+                              {i.grams} g{cookedText(i.food, i.grams) ? ` · ${cookedText(i.food, i.grams)}` : ""} · {energyText(i.kcal, kj)} · {i.protein_g} g protein
                             </small>
                           </span>
                           <span className={`chip${Math.abs(i.diff) <= 15 ? " pink" : ""}`}>
