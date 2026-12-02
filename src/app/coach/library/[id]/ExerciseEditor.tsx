@@ -231,7 +231,7 @@ export function ExerciseEditor({ exercise: e, muscles, stockReady, usedCount }: 
         </label>
         <label className="field">
           <span>
-            Demo link <span className="hint">(optional, e.g. YouTube. Used if there&apos;s no video of your own)</span>
+            Demo link <span className="hint">(optional, e.g. YouTube. Used if there&apos;s no video of your own. Add &amp;start=5&amp;end=20 to play just part)</span>
           </span>
           <input className="ctl" name="demo_url" type="url" inputMode="url" defaultValue={e.demo_url ?? ""} placeholder="https://" />
         </label>
