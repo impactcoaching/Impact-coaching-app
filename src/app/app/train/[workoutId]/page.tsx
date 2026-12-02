@@ -134,6 +134,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
         library={own ? undefined : library.filter((e) => e.muscle !== "Mobility")}
         blocks={exercises.length ? blocks : undefined}
         moveDemos={moveDemos}
+        ownIntensifiers={own}
         action={<PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Download this workout" title="Save this workout" />}
       />
       {own && !w.draft ? (
