@@ -46,7 +46,7 @@ export async function getDemo(exerciseId: string): Promise<Demo> {
   }
 
   const embed = youtubeEmbed(e.demo_url);
-  if (embed) return { kind: "embed", src: embed };
+  if (embed) return { kind: "embed", src: embed.src, start: embed.start };
   if (e.demo_url) return { kind: "link", href: e.demo_url };
   return { kind: "none", reason: "The demo isn't loading just now. Try again in a minute." };
 }

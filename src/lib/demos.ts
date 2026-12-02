@@ -24,8 +24,28 @@ export const DEMO_LABEL: Record<DemoSource, string> = {
   none: "No demo yet",
 };
 
-/** A YouTube link as a privacy-friendly embed, or null for anything else. */
-export function youtubeEmbed(url: string | null): string | null {
+/** Seconds from a YouTube time value: "75", "75s", "1m15s" or "1:15". */
+function ytSeconds(v: string | null): number | null {
+  if (!v) return null;
+  const t = v.trim();
+  let n: number | null = null;
+  if (/^\d+s?$/.test(t)) n = parseInt(t, 10);
+  else if (/^(\d+h)?(\d+m)?(\d+s)?$/.test(t)) {
+    const [, h, m, sec] = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/) ?? [];
+    n = (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(sec) || 0);
+  } else if (/^\d{1,2}:\d{2}$/.test(t)) {
+    const [m, sec] = t.split(":").map(Number);
+    n = m * 60 + sec;
+  }
+  return n != null && n > 0 && n < 6 * 3600 ? n : null;
+}
+
+/**
+ * A YouTube link as a privacy-friendly embed, or null for anything else.
+ * Keeps a start and end time from the link (?t=12, &start=12, &end=20) so only the movement plays.
+ * rel=0 keeps suggestions to the same channel; the player loops the clip rather than showing them.
+ */
+export function youtubeEmbed(url: string | null): { src: string; start: number; end: number | null } | null {
   if (!url) return null;
   try {
     const u = new URL(url);
@@ -35,7 +55,14 @@ export function youtubeEmbed(url: string | null): string | null {
     else if (host === "youtube.com" || host === "youtube-nocookie.com") {
       id = u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1] ?? null;
     }
-    return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0` : null;
+    if (!id || !/^[A-Za-z0-9_-]{6,20}$/.test(id)) return null;
+    const start = ytSeconds(u.searchParams.get("start") ?? u.searchParams.get("t")) ?? 0;
+    let end = ytSeconds(u.searchParams.get("end"));
+    if (end != null && end <= start) end = null;
+    const q = new URLSearchParams({ playsinline: "1", rel: "0", modestbranding: "1", iv_load_policy: "3", enablejsapi: "1" });
+    if (start) q.set("start", String(start));
+    if (end) q.set("end", String(end));
+    return { src: `https://www.youtube-nocookie.com/embed/${id}?${q.toString()}`, start, end };
   } catch {
     return null;
   }
@@ -43,6 +70,6 @@ export function youtubeEmbed(url: string | null): string | null {
 
 export type Demo =
   | { kind: "video"; src: string; poster: string | null; stock: boolean; watermarked: boolean }
-  | { kind: "embed"; src: string }
+  | { kind: "embed"; src: string; start: number }
   | { kind: "link"; href: string }
   | { kind: "none"; reason: string };

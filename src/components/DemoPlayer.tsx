@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getDemo } from "@/app/actions/demos";
 import type { Demo } from "@/lib/demos";
 
@@ -41,7 +41,7 @@ export function DemoPlayer({ exerciseId, name, cues, onClose }: { exerciseId: st
             <video key={demo.src} src={demo.src} poster={demo.poster ?? undefined} controls playsInline autoPlay muted loop preload="auto" />
           ) : null}
           {demo?.kind === "embed" ? (
-            <iframe src={demo.src} title={`${name} demo`} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+            <YouTubeLoop src={demo.src} start={demo.start} title={`${name} demo`} />
           ) : null}
           {demo?.kind === "link" ? (
             <a className="btn primary" href={demo.href} target="_blank" rel="noopener noreferrer">
@@ -61,5 +61,55 @@ export function DemoPlayer({ exerciseId, name, cues, onClose }: { exerciseId: st
       </aside>
     </>,
     document.body,
+  );
+}
+
+const YT_ORIGIN = "https://www.youtube-nocookie.com";
+
+/** A YouTube demo that loops its clip (start to end) instead of finishing on YouTube's suggestions. */
+function YouTubeLoop({ src, start, title }: { src: string; start: number; title: string }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [full, setFull] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFull(`${src}&origin=${encodeURIComponent(window.location.origin)}`);
+  }, [src]);
+
+  useEffect(() => {
+    const send = (msg: object) => ref.current?.contentWindow?.postMessage(JSON.stringify(msg), YT_ORIGIN);
+    function onMessage(e: MessageEvent) {
+      if (e.origin !== YT_ORIGIN || e.source !== ref.current?.contentWindow) return;
+      let data: { event?: string; info?: unknown };
+      try {
+        data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+      } catch {
+        return;
+      }
+      const state =
+        data.event === "onStateChange"
+          ? data.info
+          : data.event === "infoDelivery" && data.info && typeof data.info === "object"
+            ? (data.info as { playerState?: number }).playerState
+            : undefined;
+      if (state === 0) {
+        send({ event: "command", func: "seekTo", args: [start, true] });
+        send({ event: "command", func: "playVideo", args: [] });
+      }
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [start]);
+
+  if (!full) return null;
+  return (
+    <iframe
+      ref={ref}
+      src={full}
+      title={title}
+      allow="autoplay; encrypted-media; picture-in-picture"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      onLoad={() => ref.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), YT_ORIGIN)}
+    />
   );
 }
