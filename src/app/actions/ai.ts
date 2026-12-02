@@ -1,6 +1,7 @@
 "use server";
 
 import { inFolder } from "@/lib/paths";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -86,7 +87,7 @@ export async function draftProgramme(_prev: AiFormResult, form: FormData): Promi
 
   const [{ data: gym }, { data: library }] = await Promise.all([
     supabase.from("gyms").select("name, equipment").eq("client_id", clientId.data).eq("is_main", true).maybeSingle(),
-    supabase.from("exercises").select("id, name, muscle, equipment").order("muscle").order("name"),
+    exercisesFor<{ id: string; name: string; muscle: string; equipment: string[] }>(supabase, "id, name, muscle, equipment", clientId.data, { byMuscle: true }).then((data) => ({ data })),
   ]);
   const kit = gym?.equipment as string[] | null | undefined;
   const usable = (library ?? []).filter((e) => !kit || missingKit(e.equipment as string[], kit).length === 0);

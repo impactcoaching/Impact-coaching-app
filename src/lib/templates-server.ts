@@ -1,4 +1,5 @@
 import type { requireCoach } from "@/lib/auth";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { daysPerWeek, kcalRange, nutritionBody, resolveExercises, resolveFoods, tagLine, templatePath, trainingBody, type Template, type TemplateKind } from "@/lib/templates";
 import { STYLES } from "@/lib/nutrition";
 import type { TemplateCard } from "@/app/coach/library/TemplateList";
@@ -10,7 +11,7 @@ export async function templateCards(supabase: Supa, kind: TemplateKind): Promise
   const { data, error } = await supabase.from("templates").select("*").eq("kind", kind).order("name");
   if (error) return { cards: [], ready: false };
   const [{ data: ex }, { data: foods }] = await Promise.all([
-    kind === "training" ? supabase.from("exercises").select("id, name") : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+    kind === "training" ? exercisesFor<{ id: string; name: string }>(supabase, "id, name", null).then((data) => ({ data })) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     kind === "nutrition" ? supabase.from("foods").select("id, name, brand").is("owner_id", null) : Promise.resolve({ data: [] as { id: string; name: string; brand: string | null }[] }),
   ]);
   const cards = ((data ?? []) as Template[]).map((t) => {

@@ -210,3 +210,12 @@ export async function autoMatchStock(skipIds: string[]): Promise<{ matched: numb
   revalidatePath("/coach/library");
   return { matched, missed, remaining: todo.length - batch.length };
 }
+
+/** A client's own exercise (0063_own_exercises.sql) goes into the library, for everyone. */
+export async function shareExercise(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.parse(form.get("id"));
+  await supabase.from("exercises").update({ owner_id: null }).eq("id", id);
+  revalidatePath("/coach/library");
+  revalidatePath(`/coach/library/${id}`);
+}

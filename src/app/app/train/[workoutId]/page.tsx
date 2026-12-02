@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { exercisesFor } from "@/lib/exercise-scope";
 import { loadMuscles } from "@/lib/muscles-load";
 import { needsGpCheck } from "@/lib/trial-server";
 import { requireClientView } from "@/lib/auth";
@@ -24,7 +25,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   // The client's own workout (or an empty one started today): exercises they add are saved to it.
   // On Adam's workouts, sets and exercises they add are for this session only (kept on the phone until Finish).
   const own = !!(w.programmes as { client_made?: boolean } | null)?.client_made;
-  const { data: lib } = await supabase.from("exercises").select("id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male").order("name");
+  const lib = await exercisesFor<unknown>(supabase, "id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male", user.id);
   type LibRow = DemoFields & { id: string; name: string; muscle: string; equipment: string[] | null };
   const library: TrackerLibExercise[] = ((lib ?? []) as LibRow[]).map((e) => ({
     id: e.id,
@@ -46,7 +47,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   const kit = away && holiday ? holidayKit(holiday.train) : null;
   const swaps = new Map<string, Lib>(); // workout_exercise id -> replacement
   if (kit) {
-    const { data: lib } = await supabase.from("exercises").select("id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues");
+    const lib = await exercisesFor<unknown>(supabase, "id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues", user.id);
     const library = ((lib ?? []) as Lib[]).map((e) => ({ ...e, equipment: e.equipment ?? [] }));
     const taken = new Set((plan ?? []).map((p) => (p.exercise as Lib).id));
     (plan ?? []).forEach((p) => {

@@ -13,6 +13,7 @@ export const intensifier = z
     z.object({ type: z.literal("cluster"), clusters: z.number().int().min(2).max(8), reps: z.number().int().min(1).max(10), rest: z.number().int().min(5).max(90) }),
     z.object({ type: z.literal("myo"), mini: z.number().int().min(1).max(8), reps: z.number().int().min(1).max(10), rest: z.number().int().min(3).max(30) }),
     z.object({ type: z.literal("partials"), reps: z.number().int().min(1).max(20) }),
+    z.object({ type: z.literal("forced"), reps: z.number().int().min(1).max(6) }),
   ])
   .nullable();
 

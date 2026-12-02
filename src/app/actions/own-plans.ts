@@ -8,7 +8,9 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireProfile } from "@/lib/auth";
 import { SETS, workingSets } from "@/lib/own-plans";
+import { intensifier } from "@/lib/schemas";
 import { ownDaysOn } from "@/lib/own-days";
+import { ALL_EQUIPMENT, MUSCLES } from "@/lib/options";
 
 const uuid = z.string().uuid();
 const NEEDS_SQL = "This needs a quick update on Adam's side first. Please try again later.";
@@ -63,6 +65,8 @@ const workoutInput = z.object({
         reps_min: z.number().int().min(1).max(100),
         reps_max: z.number().int().min(1).max(100),
         rest_seconds: z.number().int().min(0).max(600),
+        intensifier: intensifier.optional(),
+        intensifier_on: z.enum(["last", "all"]).optional(),
       }),
     )
     .min(1, "Add at least one exercise")
@@ -108,6 +112,8 @@ export async function saveOwnWorkout(input: z.input<typeof workoutInput>): Promi
       effort_type: "RIR",
       effort_value: "1-2",
       rest_seconds: e.rest_seconds,
+      intensifier: e.intensifier ?? null,
+      intensifier_on: e.intensifier_on ?? "last",
     })),
   );
   if (error) return { error: errText(error) };
@@ -131,7 +137,7 @@ export async function copyWorkout(form: FormData) {
     .select("id")
     .single();
   if (error || !nw) redirect(`/app/train?err=${encodeURIComponent(errText(error))}`);
-  type Ex = { exercise_id: string; position: number; work_sets: number; reps_type: string; reps_min: number | null; reps_max: number | null; rest_seconds: number; linked_to_previous: boolean; warmup_sets: number; tempo: string | null; effort_type: string; effort_value: string | null; notes: string | null };
+  type Ex = { exercise_id: string; position: number; work_sets: number; reps_type: string; reps_min: number | null; reps_max: number | null; rest_seconds: number; linked_to_previous: boolean; warmup_sets: number; tempo: string | null; effort_type: string; effort_value: string | null; intensifier: unknown; intensifier_on: string | null; notes: string | null };
   const list = ((w.workout_exercises as Ex[] | null) ?? []).sort((a, b) => a.position - b.position);
   if (list.length) {
     await supabase.from("workout_exercises").insert(
@@ -150,6 +156,8 @@ export async function copyWorkout(form: FormData) {
         effort_value: e.effort_value,
         rest_seconds: e.rest_seconds,
         linked_to_previous: e.linked_to_previous,
+        intensifier: e.intensifier ?? null,
+        intensifier_on: e.intensifier_on ?? "last",
         notes: e.notes,
       })),
     );
@@ -298,4 +306,37 @@ export async function followOwnDay(form: FormData) {
   await supabase.from("nutrition_days").upsert({ client_id: user.id, log_date: date, day_type_id: id.data }, { onConflict: "client_id,log_date" });
   revalidatePath("/app/food");
   redirect(`/app/food?d=${date}`);
+}
+
+// ---------- own exercises (0063_own_exercises.sql) ----------
+
+const ownExerciseInput = z.object({
+  name: z.string().trim().min(2, "Give it a name").max(80),
+  muscle: z.enum(MUSCLES as [string, ...string[]], { message: "Pick the main muscle group" }),
+  equipment: z.array(z.string()).max(30),
+});
+
+/**
+ * A client adds an exercise that isn't in the library. Only they and Adam can see it.
+ * If one with that name is already there for them, that one is used instead.
+ */
+export async function addOwnExercise(input: z.input<typeof ownExerciseInput>): Promise<{ exercise?: { id: string; name: string; muscle: string; equipment: string[] }; error?: string }> {
+  const { supabase, user } = await anyClient();
+  const parsed = ownExerciseInput.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details and try again." };
+  const name = parsed.data.name.charAt(0).toUpperCase() + parsed.data.name.slice(1);
+  const equipment = parsed.data.equipment.filter((k) => (ALL_EQUIPMENT as string[]).includes(k));
+  const cols = "id, name, muscle, equipment";
+  const same = async () => {
+    const { data } = await supabase.from("exercises").select(cols).ilike("name", name.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(1).maybeSingle();
+    return data as { id: string; name: string; muscle: string; equipment: string[] } | null;
+  };
+  const found = await same();
+  if (found) return { exercise: found };
+  const insert = (n: string) => supabase.from("exercises").insert({ name: n, muscle: parsed.data.muscle, equipment, owner_id: user.id }).select(cols).single();
+  let { data, error } = await insert(name);
+  // Names are unique across everyone, so another client may already have one called this.
+  if (error?.code === "23505") ({ data, error } = await insert(`${name} (mine)`.slice(0, 80)));
+  if (error || !data) return { error: errText(error) };
+  return { exercise: data as { id: string; name: string; muscle: string; equipment: string[] } };
 }

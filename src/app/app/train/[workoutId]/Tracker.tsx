@@ -499,7 +499,7 @@ export function Tracker({
                 Close
               </button>
             </div>
-            <ExerciseSearch library={library} busy={addBusy} onPick={(ex) => addExercise(ex as TrackerLibExercise)} />
+            <ExerciseSearch library={library} busy={addBusy} canCreate onPick={(ex) => addExercise({ has_demo: false, cues: null, ...ex })} />
             <span className="muted small">It goes in with {SETS.sets} sets for today only. {videos ? "Adam's programme stays as it is, and he'll see it in your workout." : "Your plan stays as it is."}</span>
           </div>
         ) : (

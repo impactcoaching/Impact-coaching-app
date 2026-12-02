@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { quickAddExercise } from "@/app/actions/demos";
 import { saveWorkout } from "@/app/actions/training";
 import { NumField } from "@/components/NumField";
+import { IntensifierPanel } from "@/components/IntensifierPanel";
 import { InfoButton } from "@/components/ExerciseGuide";
 import { exerciseMatches } from "@/lib/exercise-search";
 import { EQUIPMENT, MUSCLES, missingKit, type EquipmentKey } from "@/lib/options";
@@ -304,68 +305,15 @@ export function Builder({
 
       {/* Intensifier side panel */}
       {/* Panels go straight into the page body: inside a frosted card, "fixed" would stick to the card, not the screen. */}
-      {p && panel !== null ? createPortal(
-        <>
-          <div className="scrim" onClick={() => setPanel(null)} />
-          <aside className="panel" role="dialog" aria-label="Intensifier">
-            <div className="panel-head">
-              <div>
-                <span className="eyebrow">Intensifier</span>
-                <h2>{byId.get(p.exercise_id)?.name}</h2>
-              </div>
-              <button className="iconbtn" onClick={() => setPanel(null)} aria-label="Close">✕</button>
-            </div>
-            <div className="choices">
-              <label className="choice">
-                <input type="radio" checked={!p.intensifier} onChange={() => update(panel, { intensifier: null })} />
-                None
-              </label>
-              {(Object.keys(INTENSIFIERS) as IntensifierType[]).map((t) => (
-                <label key={t} className="choice">
-                  <input type="radio" checked={p.intensifier?.type === t} onChange={() => update(panel, { intensifier: { ...INTENSIFIERS[t].blank } })} />
-                  {INTENSIFIERS[t].label}
-                </label>
-              ))}
-            </div>
-            {p.intensifier ? (
-              <>
-                <div className="bx-grid">
-                  {Object.entries(p.intensifier)
-                    .filter(([k]) => k !== "type")
-                    .map(([k, v]) => (
-                      <label key={k}>
-                        {{ drops: "Drops", pct: "% lighter each drop", mini: "Mini-sets", rest: "Rest (s)", clusters: "Clusters", reps: "Reps" }[k] ?? k}
-                        <NumField
-                          className="ctl num"
-                          min={1}
-                          fallback={1}
-                          value={v as number}
-                          onValue={(n) => update(panel, { intensifier: { ...p.intensifier!, [k]: n ?? 1 } as Intensifier })}
-                        />
-                      </label>
-                    ))}
-                </div>
-                {p.intensifier.type !== "cluster" && p.intensifier.type !== "myo" ? (
-                  <div className="choices" style={{ gridTemplateColumns: "repeat(2,minmax(0,1fr))" }}>
-                    {(["last", "all"] as const).map((o) => (
-                      <label key={o} className="choice">
-                        <input type="radio" checked={p.intensifier_on === o} onChange={() => update(panel, { intensifier_on: o })} />
-                        {o === "last" ? "Last set only" : "Every set"}
-                      </label>
-                    ))}
-                  </div>
-                ) : null}
-                <p className="alert ok small" style={{ margin: 0 }}>
-                  {clientFirst} sees: {intensifierText(p.intensifier, p.intensifier_on)}
-                </p>
-              </>
-            ) : null}
-            <button className="btn primary" onClick={() => setPanel(null)}>
-              Done
-            </button>
-          </aside>
-        </>,
-        document.body,
+      {p && panel !== null ? (
+        <IntensifierPanel
+          exerciseName={byId.get(p.exercise_id)?.name ?? "Exercise"}
+          intensifier={p.intensifier}
+          on={p.intensifier_on}
+          onChange={(patch) => update(panel, patch)}
+          onClose={() => setPanel(null)}
+          seesLabel={`${clientFirst} sees`}
+        />
       ) : null}
 
       {/* Exercise picker */}

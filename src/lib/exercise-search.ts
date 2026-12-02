@@ -51,6 +51,9 @@ const INSIDE: Record<string, string> = {
   Calves: "legs",
 };
 
+// "Underhand lat pulldown" finds "Reverse-grip lat pulldown".
+const GRIP = /reverse[\s-]+grip|supinated|underhand/i;
+
 const words = (s: string) =>
   s
     .toLowerCase()
@@ -65,7 +68,7 @@ const words = (s: string) =>
 export function exerciseMatches(query: string, ex: { name: string; muscle: string }, extra = ""): boolean {
   const want = words(query);
   if (!want.length) return true;
-  const have = words(`${ex.name} ${ex.muscle} ${INSIDE[ex.muscle] ?? ""} ${extra}`);
+  const have = words(`${ex.name} ${ex.muscle} ${INSIDE[ex.muscle] ?? ""} ${GRIP.test(ex.name) ? "underhand supinated" : ""} ${extra}`);
   // "pressdown" means a pushdown (triceps) or a pulldown (lats); accept either.
   return want.every((w) =>
     have.some((h) => h.startsWith(w) || (w === "pressdown" && (h === "pushdown" || h === "pulldown"))),
