@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PlayNote } from "@/components/PlayNote";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { PLANS, TRIAL_DAYS, TRIAL_INCLUDES, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { BRAND_NAME, COACH_NAME, IS_IMPACT } from "@/lib/brand";
+import { BRAND_NAME, COACH_NAME, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
@@ -22,6 +23,10 @@ export default function CoachingPage() {
           Sign in
         </Link>
       </div>
+      <PlayNote>
+        Coaching options and prices are on our website. Visit <b>{SITE_DOMAIN}/coaching</b> in your browser. Already a client? Sign in at the top.
+      </PlayNote>
+      <div className="no-play" style={{ display: "contents" }}>
       <span className="eyebrow">Coaching with {COACH_NAME}</span>
       <h1>
         Coaching built
@@ -104,6 +109,7 @@ export default function CoachingPage() {
       <p className="small muted" style={{ margin: 0 }}>
         Already sure? <Link href="/join?start=apply">Apply for coaching</Link>. If you don&apos;t join after a trial, your account and data are deleted 30 days after it ends. See the <Link href="/privacy">privacy policy</Link>.
       </p>
+      </div>
     </main>
   );
 }

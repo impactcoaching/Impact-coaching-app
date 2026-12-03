@@ -32,7 +32,7 @@ export function SubBanner({ text }: { text: string }) {
     };
   }, [router]);
   return (
-    <Link href="/app/subscribe#start" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
+    <Link href="/app/subscribe#start" className="alert no-play" style={{ textDecoration: "none", color: "var(--fg)" }}>
       {text} <b>Sort it here ›</b>
     </Link>
   );

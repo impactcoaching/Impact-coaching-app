@@ -24,7 +24,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
           <p key={i}>{p}</p>
         ))}
         {a.link ? (
-          <Link href={a.link.href} className="btn primary block">
+          <Link href={a.link.href} className={a.link.href === "/app/join-coaching" ? "btn primary block no-play" : "btn primary block"}>
             {a.link.label}
           </Link>
         ) : null}
