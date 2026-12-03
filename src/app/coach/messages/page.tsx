@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { loadCoachInbox } from "@/lib/messages-server";
+import { MessagesTabs } from "@/components/MessagesTabs";
 
 export default async function CoachMessages() {
   const { supabase, user } = await requireCoach();
-  const { clients: list, last, unread, total } = await loadCoachInbox(supabase, user.id);
+  const { clients: list, last, unread, total, clientTotal, groupTotal } = await loadCoachInbox(supabase, user.id);
   return (
     <>
       <span className="eyebrow">Messages</span>
       <h1>
         Messages<span>{total || "no"} unread</span>
       </h1>
+      <MessagesTabs active="clients" clients={clientTotal} groups={groupTotal} />
       <div className="card">
         {!list.length ? <p className="muted" style={{ margin: 0 }}>No clients yet.</p> : null}
         {list.map((c) => {

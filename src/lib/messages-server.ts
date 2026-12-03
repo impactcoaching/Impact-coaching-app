@@ -1,5 +1,6 @@
 import type { requireProfile } from "@/lib/auth";
 import type { ChatMessage } from "@/components/Chat";
+import { loadCoachGroups, type GroupSummary } from "@/lib/groups-server";
 
 type Supa = Awaited<ReturnType<typeof requireProfile>>["supabase"];
 
@@ -36,19 +37,26 @@ export type CoachInbox = {
   clients: { id: string; full_name: string | null; status: string }[];
   last: Map<string, { sender_id: string; body: string | null; attachment_type: string | null; created_at: string }>;
   unread: Map<string, number>;
+  /** Unread 1:1 messages. */
+  clientTotal: number;
+  /** Group chats, with their unread counts. */
+  groups: GroupSummary[];
+  groupTotal: number;
+  /** Everything unread: 1:1 and groups. */
   total: number;
 };
 
 /**
- * The coach's inbox. The Messages page and the dashboard both use this, so the unread count
- * on the dashboard is always the sum of the "new" chips on the Messages page.
+ * The coach's inbox (1:1 conversations and group chats). The Messages pages and the dashboard
+ * all use this, so the unread count on the dashboard is always the sum of the "new" chips.
  * Ended or signing-up clients only show when they have something unread, so nothing is ever hidden.
  */
 export async function loadCoachInbox(supabase: Supa, coachId: string): Promise<CoachInbox> {
-  const [{ data: profiles }, { data: unreadRows }, { data: recent }] = await Promise.all([
+  const [{ data: profiles }, { data: unreadRows }, { data: recent }, groups] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status").eq("role", "client").order("full_name"),
     supabase.from("messages").select("client_id").is("read_at", null).neq("sender_id", coachId).limit(5000),
     supabase.from("messages").select("client_id, sender_id, body, attachment_type, created_at").order("created_at", { ascending: false }).limit(500),
+    loadCoachGroups(supabase, coachId),
   ]);
   const unread = new Map<string, number>();
   for (const m of unreadRows ?? []) unread.set(m.client_id, (unread.get(m.client_id) ?? 0) + 1);
@@ -60,7 +68,8 @@ export async function loadCoachInbox(supabase: Supa, coachId: string): Promise<C
     .map((p) => ({ id: p.id, full_name: p.full_name, status: String(p.status) }));
   // Unread messages whose client no longer exists as a client (e.g. the coach's own account) can't be opened, so don't count them.
   for (const id of [...unread.keys()]) if (!byId.has(id)) unread.delete(id);
-  const total = [...unread.values()].reduce((a, b) => a + b, 0);
+  const clientTotal = [...unread.values()].reduce((a, b) => a + b, 0);
+  const groupTotal = groups.reduce((a, g) => a + g.unread, 0);
   clients.sort((a, b) => (unread.get(b.id) ? 1 : 0) - (unread.get(a.id) ? 1 : 0) || (last.get(b.id)?.created_at ?? "").localeCompare(last.get(a.id)?.created_at ?? ""));
-  return { clients, last, unread, total };
+  return { clients, last, unread, clientTotal, groups, groupTotal, total: clientTotal + groupTotal };
 }
