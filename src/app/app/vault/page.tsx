@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { VaultTabs } from "@/components/VaultTabs";
 import { requireClientView } from "@/lib/auth";
 import { loadClientVault } from "@/lib/vault-server";
 import { isNew } from "@/lib/vault";
@@ -12,8 +13,9 @@ export default async function VaultPage() {
     <>
       <span className="eyebrow">Vault</span>
       <h1>
-        Your Vault<span>guides and videos from {COACH_NAME}</span>
+        Your Vault<span>guides, videos and recipes from {COACH_NAME}</span>
       </h1>
+      <VaultTabs base="/app/vault" on="folders" />
       {folders.length ? (
         <div className="vault-folders">
           {folders.map((f) => {

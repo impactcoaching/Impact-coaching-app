@@ -7,6 +7,7 @@ import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
 import { DietaryEdit } from "@/components/DietaryEdit";
 import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { PlanBuilder } from "./PlanBuilder";
+import { loadAllRecipes } from "@/lib/recipes-server";
 import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
@@ -69,6 +70,14 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   const coached = c.status === "active" || c.status === "paused";
   const ownOn = c.status === "self_guided" || (coached && !ownErr && ((ownSetting as { own_days?: boolean } | null)?.own_days ?? true));
 
+  // Recipe library (0067): the recipes, and which meals were made from one. Both empty before the SQL is run.
+  const mealIds = ((days ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id));
+  const [{ recipes }, { data: links }] = await Promise.all([
+    loadAllRecipes(supabase),
+    mealIds.length ? supabase.from("plan_meals").select("id, recipe_id, recipe_servings").in("id", mealIds).not("recipe_id", "is", null) : Promise.resolve({ data: null }),
+  ]);
+  const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
+
   const dayTypes: DayType[] = ((days ?? []) as unknown as DayRow[]).map(({ plan_meals, position: _p, ...d }) => {
     void _p;
     return {
@@ -80,6 +89,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
           name: m.name,
           notes: m.notes,
           items: [...m.plan_meal_items].sort((a, b) => a.position - b.position).map((it) => ({ food_id: it.food_id, grams: Number(it.grams) })),
+          recipe_id: linkOf.get(m.id)?.recipe_id ?? null,
+          recipe_servings: linkOf.get(m.id)?.recipe_servings != null ? Number(linkOf.get(m.id)!.recipe_servings) : null,
         })),
     };
   });
@@ -194,6 +205,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
             clientFirst={first}
             country={c.country}
             kj={kj}
+            recipes={recipes}
           />
         </>
       )}
