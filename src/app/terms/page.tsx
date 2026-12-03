@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, HE, IS_IMPACT } from "@/lib/brand";
+import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, HE, HAS_PLANS } from "@/lib/brand";
 
 export const metadata = { title: `Self-guided terms · ${BRAND_NAME}` };
 
@@ -11,7 +11,7 @@ export const metadata = { title: `Self-guided terms · ${BRAND_NAME}` };
 const UPDATED = "30 November 2026";
 
 export default function TermsPage() {
-  if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
+  if (!HAS_PLANS) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   return (
     <main className="narrow policy">
       <Brand sub="COACHING" />

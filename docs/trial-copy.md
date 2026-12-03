@@ -37,6 +37,8 @@ Takes about 30 minutes. You'll need the other coach's name, email address and (o
 
    Optional: `NEXT_PUBLIC_ACCENT` (a colour like `#4f9dff`; plain blue if left out), `NEXT_PUBLIC_WORDMARK` (the word top left; the first word of the business name if left out), `NEXT_PUBLIC_COACH_COUNTRY` (New Zealand if left out).
 
+   For a demo with everything on: `NEXT_PUBLIC_ALL_FEATURES` = `1` turns on the free trial, self-guided sign-up and the coaching, terms and move-over pages (they show Impact's prices, so turn it off again before a real coach uses the copy). Self-guided also needs the Stripe keys (test mode is fine) and the AI helpers need `ANTHROPIC_API_KEY`. Adam's templates can be loaded with the SQL in `trial-copy/templates/` and taken out again with `remove-templates.sql`.
+
    Leave out everything Stripe, Resend and Anthropic. Self-guided, the free trial, reminder emails and the AI helpers stay off in the copy.
 4. Press **Deploy**.
 5. **Settings > Functions > Function Region**: pick the same city as the database (Sydney, `syd1`, or London, `lhr1`), save, then **Deployments > ... > Redeploy**. Keeping the app server next to the database keeps it quick.

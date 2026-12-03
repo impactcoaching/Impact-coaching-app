@@ -4,12 +4,12 @@ import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { COACH_NAME, HIM, IS_IMPACT } from "@/lib/brand";
+import { COACH_NAME, HIM, HAS_PLANS } from "@/lib/brand";
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
   const { start } = await searchParams;
   // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
-  const choice = !IS_IMPACT ? "apply" : start === "trial" || start === "apply" || start === "self" ? start : null;
+  const choice = !HAS_PLANS ? "apply" : start === "trial" || start === "apply" || start === "self" ? start : null;
 
   if (!choice) {
     return (
@@ -53,7 +53,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   return (
     <main className="narrow">
       <Brand sub="COACHING" />
-      {IS_IMPACT ? (
+      {HAS_PLANS ? (
         <Link href="/join" className="small">
           ← Back
         </Link>

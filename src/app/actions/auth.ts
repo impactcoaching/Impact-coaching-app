@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
-import { COACH_NAME, HE, IS_IMPACT } from "@/lib/brand";
+import { COACH_NAME, HE, HAS_PLANS } from "@/lib/brand";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -43,7 +43,7 @@ export async function join(_: FormState, form: FormData): Promise<FormState> {
     email: parsed.data.email,
     password: parsed.data.password,
     // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
-    options: { data: { full_name: parsed.data.full_name, start: IS_IMPACT ? parsed.data.start : "apply" }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
+    options: { data: { full_name: parsed.data.full_name, start: HAS_PLANS ? parsed.data.start : "apply" }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
   });
   if (error) return { error: error.message };
   // If email confirmation is on, there's no session yet.
