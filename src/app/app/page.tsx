@@ -32,11 +32,15 @@ import { upgradeNudge } from "@/lib/upgrade";
 import { COACH_NAME, HE, HIM, cap } from "@/lib/brand";
 import { loadClientVault } from "@/lib/vault-server";
 import { isNew } from "@/lib/vault";
+import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
+import { RoadmapCard } from "@/components/home/RoadmapCard";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
   const sp = await searchParams;
   if (profile.status === "trial") return <TrialHome supabase={supabase} profile={profile} welcome={sp.welcome} readOnly={readOnly} />;
+  // Roadmap (0066): a phase that has started switches its plans over before Home loads them.
+  if (profile.status !== "pending" && !readOnly) await applyRoadmap(user.id, profile.time_zone);
   const h = await loadHome(supabase, profile);
   const today = h.today;
   const peak = profile.status === "active" ? await currentPeakWeek(supabase, user.id, today) : null;
@@ -99,6 +103,9 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   // Vault: shown in the quick links once something is shared with them (0065).
   const vault = pending ? null : await loadClientVault(supabase, profile);
   const vaultNew = vault ? vault.items.filter((i) => isNew(i.created_at)).length : 0;
+  // Only shown when Adam has turned it on.
+  const roadmap = pending ? null : await loadRoadmap(supabase, user.id, today);
+  const showRoadmap = !!roadmap?.on && roadmap.spans.length > 0;
   const holidayFood = away ? holiday!.food : "track";
   const holidayRest = away && holiday!.train === "rest";
   // Supplements to tick today. Training/rest day ones only show on those days, when the programme has set days.
@@ -192,6 +199,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       ) : null}
 
       {nudge ? <UpgradeCard kind={nudge} readOnly={readOnly} /> : null}
+      {showRoadmap ? <RoadmapCard spans={roadmap!.spans} milestones={roadmap!.milestones} latestKg={roadmap!.latestKg} /> : null}
       {on("goal") && countdown ? <CountdownCard days={goalDays!} title={countdown.title} sub={countdown.sub} /> : null}
       {h.weighIns === "daily" ? <WeighInCard date={today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
       {sg?.started && on("streaks") ? <StreakCard weigh={sg.weigh} food={sg.food} today={today} /> : null}
