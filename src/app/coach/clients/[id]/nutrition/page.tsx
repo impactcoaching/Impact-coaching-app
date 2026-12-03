@@ -10,8 +10,8 @@ import { PlanBuilder } from "./PlanBuilder";
 import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
-import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
-import { templateChoices } from "@/lib/templates-server";
+import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
+import { copyTargets, templateChoices } from "@/lib/templates-server";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -34,7 +34,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   // Two weeks back, for the average day; the table below shows the last 7.
   const from = addDays(today, -14);
 
-  const [{ data: intake }, { data: plan }, { data: foods }, { data: logs }, { data: dayRows }, { data: outs }, templates, { count: earlierLive }] = await Promise.all([
+  const [{ data: intake }, { data: plan }, { data: foods }, { data: logs }, { data: dayRows }, { data: outs }, templates, targets, { count: earlierLive }] = await Promise.all([
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("nutrition_plans").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${id}`).order("name"),
@@ -42,6 +42,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
     supabase.from("nutrition_days").select("log_date, day_type_id, water_ml").eq("client_id", id).gte("log_date", from).lte("log_date", today),
     supabase.from("eating_out").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     templateChoices(supabase, "nutrition"),
+    copyTargets(supabase, me),
     supabase.from("nutrition_plans").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
 
@@ -145,7 +146,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
       {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check the targets, set sodium and water if you use them, then make it live.</p> : null}
       <CopiedNote name={sp.copied} missing={sp.missing} what="nutrition plan" />
       <AiDraft kind="nutrition" clientId={c.id} first={first} style={(plan?.style as string | undefined) ?? defaultStyle} aiOn={aiEnabled()} />
-      <TemplateTools kind="nutrition" clientId={c.id} planId={plan?.id ?? null} first={first} templates={templates} open={!plan && !!templates?.length} />
+      <TemplateTools kind="nutrition" clientId={c.id} planId={plan?.id ?? null} first={first} templates={templates} targets={targets} open={!plan && !!templates?.length} />
 
       {!plan ? (
         <div className="card">
@@ -180,6 +181,11 @@ export default async function NutritionPage({ params, searchParams }: { params: 
                 <button className={`btn${plan.is_live ? "" : " primary"}`}>{plan.is_live ? "Hide from client" : `Make live for ${first}`}</button>
               </form>
             </div>
+            {templates !== null ? (
+              <div className="row" style={{ justifyContent: "flex-end" }}>
+                <SaveAsTemplate kind="nutrition" clientId={c.id} planId={plan.id} />
+              </div>
+            ) : null}
             <p className="muted small" style={{ margin: 0 }}>
               Sodium and water targets are yours to set. The app never suggests changes to them.
             </p>

@@ -115,7 +115,7 @@ export async function duplicateTemplate(form: FormData) {
   void _u;
   const { data } = await supabase.from("templates").insert({ ...rest, name: `${t.name} copy`.slice(0, 80) }).select("id").single();
   revalidatePath(listPath(t.kind));
-  if (data) redirect(templatePath({ id: data.id, kind: t.kind }));
+  if (data) redirect(`${templatePath({ id: data.id, kind: t.kind })}?dup=1`);
 }
 
 export async function deleteTemplate(form: FormData) {
@@ -184,6 +184,19 @@ export async function addTemplateSession(form: FormData) {
   const body = trainingBody(t.body);
   if (body.workouts.length >= 14) return;
   body.workouts.push({ name: `Day ${body.workouts.length + 1}`, weekdays: [], exercises: [] });
+  await saveTraining(supabase, t, body);
+  redirect(`${templatePath(t)}?w=${body.workouts.length - 1}`);
+}
+
+export async function duplicateTemplateSession(form: FormData) {
+  const { supabase } = await requireCoach();
+  const t = await load(supabase, uuid.parse(form.get("template_id")));
+  const index = Number(form.get("index"));
+  if (!t || t.kind !== "training") return;
+  const body = trainingBody(t.body);
+  const w = body.workouts[index];
+  if (!w || body.workouts.length >= 14) return;
+  body.workouts.push({ ...w, name: `${w.name} copy`.slice(0, 60), weekdays: [], exercises: w.exercises.map((e) => ({ ...e })) });
   await saveTraining(supabase, t, body);
   redirect(`${templatePath(t)}?w=${body.workouts.length - 1}`);
 }
@@ -358,6 +371,62 @@ async function copyNutrition(supabase: Supa, body: NutritionBody, clientId: stri
   return { missing, cardio: false, id: plan.id as string };
 }
 
+// ---------- a client's programme or plan, read back as a template body ----------
+
+async function programmeBody(supabase: Supa, progId: string, clientId: string, withCardio: boolean) {
+  const { data: prog } = await supabase.from("programmes").select("id, name, notes").eq("id", progId).eq("client_id", clientId).maybeSingle();
+  if (!prog) return null;
+  const { data: ws } = await supabase.from("workouts").select("*, workout_exercises(*, exercises(name))").eq("programme_id", prog.id).order("position");
+  const [{ data: cp }, { data: cs }] = withCardio
+    ? await Promise.all([
+        supabase.from("cardio_plans").select("weekly_minutes, daily_steps, extra_counts").eq("client_id", clientId).maybeSingle(),
+        supabase.from("cardio_sessions").select("day, kind, minutes, mode, target, iv_work, iv_rest, iv_rounds, timing, notes").eq("client_id", clientId).order("position"),
+      ])
+    : [{ data: null }, { data: null }];
+  const body = trainingBody({
+    notes: prog.notes && !prog.notes.startsWith("AI draft.") ? prog.notes : null,
+    workouts: (ws ?? []).map((w) => ({
+      name: w.name,
+      weekdays: w.weekdays ?? [],
+      exercises: [...(w.workout_exercises ?? [])]
+        .sort((a, b) => a.position - b.position)
+        .map((e) => ({ ...e, exercise: (e.exercises as { name: string } | null)?.name, id: undefined, workout_id: undefined, client_id: undefined, position: undefined, exercises: undefined })),
+    })),
+    cardio: withCardio && (cp || cs?.length) ? { ...(cp ?? { weekly_minutes: 0, daily_steps: null, extra_counts: true }), sessions: cs ?? [] } : null,
+  });
+  // Each session's own warm-up and cool-down (0054), kept when copying between clients.
+  const blocks = (ws ?? []).map((w) => ({ warmup: (w as { warmup?: unknown }).warmup ?? null, cooldown: (w as { cooldown?: unknown }).cooldown ?? null }));
+  return { name: prog.name as string, body, blocks };
+}
+
+async function planBody(supabase: Supa, planId: string, clientId: string) {
+  const { data: plan } = await supabase.from("nutrition_plans").select("id, style, notes").eq("id", planId).eq("client_id", clientId).maybeSingle();
+  if (!plan) return null;
+  // Adam's day types only: the client's own days stay with them.
+  const { data: days } = await supabase
+    .from("day_types")
+    .select("*, plan_meals(name, notes, position, plan_meal_items(food_id, grams, position, foods(name)))")
+    .eq("plan_id", plan.id)
+    .eq("client_made", false)
+    .order("position");
+  return nutritionBody({
+    style: plan.style,
+    notes: plan.notes && !plan.notes.startsWith("AI draft.") ? plan.notes : null,
+    day_types: (days ?? []).map((d) => ({
+      ...d,
+      meals: [...(d.plan_meals ?? [])]
+        .sort((a, b) => a.position - b.position)
+        .map((m) => ({
+          name: m.name,
+          notes: m.notes,
+          items: [...(m.plan_meal_items ?? [])]
+            .sort((a, b) => a.position - b.position)
+            .map((it) => ({ food_id: it.food_id, food: (it.foods as { name: string } | null)?.name, grams: Number(it.grams) })),
+        })),
+    })),
+  });
+}
+
 // ---------- save a client's plan as a template ----------
 
 export async function saveAsTemplate(form: FormData) {
@@ -369,51 +438,15 @@ export async function saveAsTemplate(form: FormData) {
   let body: TrainingBody | NutritionBody;
 
   if (k === "training") {
-    const { data: prog } = await supabase.from("programmes").select("id, name, notes").eq("id", planId).single();
-    if (!prog) return;
-    const { data: ws } = await supabase.from("workouts").select("*, workout_exercises(*, exercises(name))").eq("programme_id", prog.id).order("position");
-    name = prog.name;
-    const [{ data: cp }, { data: cs }] = await Promise.all([
-      supabase.from("cardio_plans").select("weekly_minutes, daily_steps, extra_counts").eq("client_id", clientId).maybeSingle(),
-      supabase.from("cardio_sessions").select("day, kind, minutes, mode, target, iv_work, iv_rest, iv_rounds, timing, notes").eq("client_id", clientId).order("position"),
-    ]);
-    const withCardio = form.get("with_cardio") === "on" && (cp || cs?.length);
-    body = trainingBody({
-      notes: prog.notes && !prog.notes.startsWith("AI draft.") ? prog.notes : null,
-      workouts: (ws ?? []).map((w) => ({
-        name: w.name,
-        weekdays: w.weekdays ?? [],
-        exercises: [...(w.workout_exercises ?? [])]
-          .sort((a, b) => a.position - b.position)
-          .map((e) => ({ ...e, exercise: (e.exercises as { name: string } | null)?.name, id: undefined, workout_id: undefined, client_id: undefined, position: undefined, exercises: undefined })),
-      })),
-      cardio: withCardio ? { ...(cp ?? { weekly_minutes: 0, daily_steps: null, extra_counts: true }), sessions: cs ?? [] } : null,
-    });
+    const p = await programmeBody(supabase, planId, clientId, form.get("with_cardio") === "on");
+    if (!p) return;
+    name = p.name;
+    body = p.body;
   } else {
-    const { data: plan } = await supabase.from("nutrition_plans").select("id, style, notes").eq("id", planId).single();
-    if (!plan) return;
-    const { data: days } = await supabase
-      .from("day_types")
-      .select("*, plan_meals(name, notes, position, plan_meal_items(food_id, grams, position, foods(name)))")
-      .eq("plan_id", plan.id)
-      .order("position");
+    const p = await planBody(supabase, planId, clientId);
+    if (!p) return;
     name = "Nutrition plan";
-    body = nutritionBody({
-      style: plan.style,
-      notes: plan.notes && !plan.notes.startsWith("AI draft.") ? plan.notes : null,
-      day_types: (days ?? []).map((d) => ({
-        ...d,
-        meals: [...(d.plan_meals ?? [])]
-          .sort((a, b) => a.position - b.position)
-          .map((m) => ({
-            name: m.name,
-            notes: m.notes,
-            items: [...(m.plan_meal_items ?? [])]
-              .sort((a, b) => a.position - b.position)
-              .map((it) => ({ food_id: it.food_id, food: (it.foods as { name: string } | null)?.name, grams: Number(it.grams) })),
-          })),
-      })),
-    });
+    body = p;
   }
 
   const { data: c } = await supabase.from("profiles").select("full_name").eq("id", clientId).maybeSingle();
@@ -426,6 +459,50 @@ export async function saveAsTemplate(form: FormData) {
   if (error || !data) redirect(`${listPath(k)}?error=${encodeURIComponent(tableError(error))}`);
   revalidatePath(listPath(k));
   redirect(`${templatePath({ id: data.id, kind: k })}?saved=1`);
+}
+
+// ---------- duplicate a client's programme or plan: a new draft for them, or onto another client ----------
+
+export async function copyClientPlan(_prev: TemplateResult, form: FormData): Promise<TemplateResult> {
+  const { supabase, profile: me } = await requireCoach();
+  const k = kind.safeParse(form.get("kind"));
+  const fromId = uuid.safeParse(form.get("client_id"));
+  const planId = uuid.safeParse(form.get("plan_id"));
+  const toId = uuid.safeParse(form.get("to_id"));
+  if (!k.success || !fromId.success || !planId.success) return { error: "Something went wrong. Please refresh and try again." };
+  if (!toId.success) return { error: "Pick who to copy it to." };
+  const { data: c } = await supabase.from("profiles").select("id").eq("id", toId.data).or(`role.eq.client,id.eq.${me.id}`).maybeSingle();
+  if (!c) return { error: "That client couldn't be found." };
+  const same = toId.data === fromId.data;
+  let label: string;
+  let r: { error?: string; missing: string[]; cardio?: boolean; id?: string };
+
+  if (k.data === "training") {
+    const p = await programmeBody(supabase, planId.data, fromId.data, !same && form.get("with_cardio") === "on");
+    if (!p) return { error: "That programme no longer exists." };
+    label = p.name;
+    r = await copyTraining(supabase, p.name, p.body, toId.data, !!p.body.cardio);
+    if (!r.error && r.id && p.blocks.some((b) => b.warmup || b.cooldown)) {
+      const { data: ws } = await supabase.from("workouts").select("id, position").eq("programme_id", r.id).order("position");
+      for (const w of ws ?? []) {
+        const b = p.blocks[w.position as number];
+        if (b && (b.warmup || b.cooldown)) await supabase.from("workouts").update(b).eq("id", w.id);
+      }
+    }
+  } else {
+    const p = await planBody(supabase, planId.data, fromId.data);
+    if (!p) return { error: "That plan no longer exists." };
+    label = "Nutrition plan";
+    r = await copyNutrition(supabase, p, toId.data);
+  }
+  if (r.error) return { error: r.error };
+  const page = k.data === "training" ? "training" : "nutrition";
+  revalidatePath(`/coach/clients/${toId.data}/${page}`);
+  if (r.cardio) revalidatePath(`/coach/clients/${toId.data}/cardio`);
+  const q = new URLSearchParams({ copied: label });
+  if (r.missing.length) q.set("missing", r.missing.join(", ").slice(0, 600));
+  if (r.cardio) q.set("cardio", "1");
+  redirect(`/coach/clients/${toId.data}/${page}?${q}`);
 }
 
 // ---------- re-pick plan: swap an auto-given plan for a better-fitting template, live straight away ----------
