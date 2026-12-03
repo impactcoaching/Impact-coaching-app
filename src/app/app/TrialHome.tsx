@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/lib/auth";
 import { PLANS, TRIAL_DAYS, bookingUrl, deleteDate, longDate, noteFor, tenPercentOff, trialDay, trialOver } from "@/lib/trial";
 import { COACH_NAME, SITE_DOMAIN } from "@/lib/brand";
+import { loadClientVault } from "@/lib/vault-server";
 
 async function trialStats(supabase: SupabaseClient, id: string) {
   const [{ count: sessions }, { data: foodDays }, { data: checkins }] = await Promise.all([
@@ -49,6 +50,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
   const workouts = [...((prog?.workouts as { id: string; name: string; position: number }[] | undefined) ?? [])].sort((a, b) => a.position - b.position);
   const next = workouts.length ? workouts[stats.sessions % workouts.length] : null;
   const note = noteFor(day);
+  const vault = await loadClientVault(supabase, profile);
 
   return (
     <>
@@ -130,6 +132,13 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
         </div>
       </div>
       {day >= 10 ? <BookButton /> : null}
+      {vault.folders.length ? (
+        <Link href="/app/vault" className="card" style={{ textDecoration: "none", color: "var(--fg)", gap: 4 }}>
+          <span className="eyebrow">Vault</span>
+          <b>Guides and videos from {COACH_NAME}</b>
+          <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>Open ›</span>
+        </Link>
+      ) : null}
 
       <span className="eyebrow no-play" style={{ color: "var(--muted)" }}>
         With coaching

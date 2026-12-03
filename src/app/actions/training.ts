@@ -118,7 +118,10 @@ export async function markLogSeen(form: FormData) {
   const { supabase } = await requireCoach();
   const id = uuid.parse(form.get("log_id"));
   const { data } = await supabase.from("workout_logs").update({ coach_seen_at: new Date().toISOString() }).eq("id", id).select("client_id").single();
-  if (data) revalidatePath(`/coach/clients/${data.client_id}/training`);
+  if (data) {
+    revalidatePath(`/coach/clients/${data.client_id}/training`);
+    revalidatePath(`/coach/clients/${data.client_id}/diary`);
+  }
 }
 
 /** Adam keeps a set video past the 8-week tidy-up, or lets it go again. */
@@ -130,6 +133,7 @@ export async function keepSetVideo(form: FormData) {
   if (data?.[0]) {
     revalidatePath(trainingPath(data[0].client_id as string));
     revalidatePath(`/coach/clients/${data[0].client_id}/compare`);
+    revalidatePath(`/coach/clients/${data[0].client_id}/diary`);
   }
 }
 

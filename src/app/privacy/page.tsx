@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { CONTACT_EMAIL } from "@/lib/contact";
-import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME } from "@/lib/brand";
+import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, DATA_CITY, DATA_COUNTRY } from "@/lib/brand";
 
 export const metadata = { title: `Privacy policy · ${BRAND_NAME}` };
 
@@ -109,10 +109,10 @@ export default function PrivacyPage() {
         <p>We use a small number of trusted suppliers to run the app. They store or process data on our instructions and are not allowed to use it for anything else:</p>
         <ul>
           <li>
-            <b>Database, photo and video storage, and sign-in emails:</b> Supabase, with your data stored in London, UK.
+            <b>Database, photo and video storage, and sign-in emails:</b> Supabase, with your data stored in {DATA_CITY}.
           </li>
           <li>
-            <b>App hosting:</b> Vercel, running the app from London, UK.
+            <b>App hosting:</b> Vercel, running the app from {DATA_CITY}.
           </li>
           <li>
             <b>Card payments for self-guided:</b> Stripe. You pay on Stripe&apos;s own page, so your card details go to Stripe and never to us. We keep only a Stripe customer
@@ -146,7 +146,7 @@ export default function PrivacyPage() {
 
       <section className="card">
         <h2>5. Where your information is stored</h2>
-        <p>We store your information on servers in the UK. Your coach works from {COACH_COUNTRY} and views it there.</p>
+        <p>We store your information on servers in {DATA_COUNTRY}. Your coach works from {COACH_COUNTRY} and views it there.</p>
         <ul>
           <li>
             <b>UK clients:</b> the UK recognises New Zealand as giving adequate protection to personal data, so your information can be viewed there lawfully.

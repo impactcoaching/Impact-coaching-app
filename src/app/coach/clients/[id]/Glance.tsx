@@ -71,7 +71,7 @@ export async function Glance({ supabase, client }: { supabase: Supa; client: Pro
             this week{t.newLogs ? ` · ${t.newLogs} new log${t.newLogs === 1 ? "" : "s"}` : ""}
           </span>
         </Link>
-        <Link href={`${base}/nutrition`} className="ov-tile">
+        <Link href={`${base}/diary`} className="ov-tile">
           <span className="eyebrow">Food logged</span>
           <b className="num">
             {o.food.daysLogged}
@@ -101,7 +101,7 @@ export async function Glance({ supabase, client }: { supabase: Supa; client: Pro
                     : r.date < o.today
                       ? "Not logged"
                       : "Planned";
-                const href = r.log ? `${base}/training?log=${r.log.id}#log-${r.log.id}` : r.workoutId ? `${base}/training?w=${r.workoutId}` : `${base}/training`;
+                const href = r.log ? `${base}/diary?d=${r.date}#log-${r.log.id}` : r.workoutId ? `${base}/training?w=${r.workoutId}` : `${base}/training`;
                 return (
                   <Link key={`${r.date}-${r.name}-${i}`} href={href} className="ov-row">
                     <span className={`d${isToday ? " today" : ""}`}>{dayShort(r.date)}</span>
@@ -205,6 +205,9 @@ export async function Glance({ supabase, client }: { supabase: Supa; client: Pro
               );
             })}
           </div>
+          <Link href={`${base}/diary`} className="small" style={{ alignSelf: "flex-end" }}>
+            What they ate ›
+          </Link>
         </Fold>
 
         <Fold id="ov-cardio" title="Cardio and classes" open sum={cardio.target ? `${cardio.minutes} of ${cardio.target} min` : `${cardio.minutes} min`}>
