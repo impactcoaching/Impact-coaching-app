@@ -3,7 +3,7 @@ import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { LibraryTabs } from "@/components/LibraryTabs";
-import { addTemplateSession, deleteTemplate, deleteTemplateSession, duplicateTemplate } from "@/app/actions/templates";
+import { addTemplateSession, deleteTemplate, deleteTemplateSession, duplicateTemplate, duplicateTemplateSession } from "@/app/actions/templates";
 import { daysPerWeek, resolveExercises, trainingBody, type Template } from "@/lib/templates";
 import { copyTargets } from "@/lib/templates-server";
 import { WEEKDAYS } from "@/lib/cardio";
@@ -78,6 +78,13 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
             <form action={addTemplateSession}>
               <input type="hidden" name="template_id" value={t.id} />
               <button className="link">+ Add a session</button>
+            </form>
+          ) : null}
+          {current && workouts.length < 14 ? (
+            <form action={duplicateTemplateSession}>
+              <input type="hidden" name="template_id" value={t.id} />
+              <input type="hidden" name="index" value={index} />
+              <button className="link">Duplicate {current.name}</button>
             </form>
           ) : null}
         </div>
