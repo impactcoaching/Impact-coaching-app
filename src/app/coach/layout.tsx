@@ -23,6 +23,7 @@ const NAV = [
   { href: "/coach/checkins", label: "Check-ins", icon: Icon.checkin },
   { href: "/coach/self-guided", label: "Self-guided", icon: Icon.me },
   { href: "/coach/messages", label: "Messages", icon: Icon.chat },
+  { href: "/coach/tasks", label: "Tasks", icon: Icon.tasks },
   { href: "/coach/support", label: "Support", icon: Icon.help },
   { href: "/coach/library", label: "Library", icon: Icon.library },
   { href: "/coach/vault", label: "Vault", icon: Icon.vault },
@@ -65,8 +66,8 @@ export default async function CoachLayout({ children }: { children: React.ReactN
       </div>
       <div className="tabbar coach-tabbar">
         <nav aria-label="Coach menu">
-          {/* Five fit on a phone; Self-guided, Support and Vault are on the Dashboard there. */}
-          {NAV.filter((n) => n.href !== "/coach/self-guided" && n.href !== "/coach/support" && n.href !== "/coach/vault").map((n) => (
+          {/* Five fit on a phone; Self-guided, Tasks, Support and Vault are on the Dashboard there. */}
+          {NAV.filter((n) => !["/coach/self-guided", "/coach/tasks", "/coach/support", "/coach/vault"].includes(n.href)).map((n) => (
             <NavLink key={n.href} href={n.href} exact={n.exact}>
               {n.icon}
               {n.label}

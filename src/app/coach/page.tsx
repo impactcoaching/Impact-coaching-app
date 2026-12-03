@@ -2,6 +2,9 @@ import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { loadCoachInbox } from "@/lib/messages-server";
 import { clearOldSetVideos } from "@/lib/set-videos-server";
+import { coachToday, loadOpenTasks } from "@/lib/tasks";
+import { bucketOf } from "@/lib/tasks-shared";
+import { TaskList } from "@/components/tasks/TaskList";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
@@ -28,6 +31,11 @@ export default async function CoachDashboard() {
   const signups = [...pending, ...trials.filter((c) => held.has(c.id))];
   const needWorkouts = trials.filter((c) => !(c.programmes as { is_live: boolean }[] | null)?.some((p) => p.is_live));
   const first = (profile.full_name ?? "").split(" ")[0] || "Coach";
+  // Coach tasks (0064; none before that SQL): overdue and today's on the Dashboard.
+  const today = await coachToday(profile.time_zone);
+  const { tasks } = await loadOpenTasks(supabase);
+  const dueNow = tasks.filter((t) => ["overdue", "today"].includes(bucketOf(t, today)));
+  const late = dueNow.filter((t) => bucketOf(t, today) === "overdue").length;
   return (
     <>
       <span className="eyebrow">Dashboard</span>
@@ -35,6 +43,17 @@ export default async function CoachDashboard() {
         Morning {first}
         <span>here&apos;s today</span>
       </h1>
+      {dueNow.length ? (
+        <div className="card">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2>To do today</h2>
+            <Link href="/coach/tasks" className="small">
+              All tasks
+            </Link>
+          </div>
+          <TaskList tasks={dueNow} today={today} back="/coach" />
+        </div>
+      ) : null}
       <div className="grid2">
         <Link href="/coach/clients" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Active clients</span>
@@ -69,6 +88,19 @@ export default async function CoachDashboard() {
         <Link href="/coach/messages" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Unread messages</span>
           <h2 className="num" style={{ fontSize: 44 }}>{unread ?? 0}</h2>
+        </Link>
+        <Link href="/coach/tasks" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <span className="eyebrow">Tasks</span>
+          <h2 className="num" style={{ fontSize: 44 }}>{tasks.length}</h2>
+          {late ? (
+            <span className="small" style={{ color: "var(--warn)", fontWeight: 600 }}>
+              {late} overdue
+            </span>
+          ) : dueNow.length ? (
+            <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+              {dueNow.length} due today
+            </span>
+          ) : null}
         </Link>
         <Link href="/coach/support" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Support requests</span>
