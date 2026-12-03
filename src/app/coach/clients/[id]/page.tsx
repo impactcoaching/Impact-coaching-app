@@ -11,6 +11,11 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
+import { addTask } from "@/app/actions/tasks";
+import { coachToday, loadOpenTasks } from "@/lib/tasks";
+import { dueLabel } from "@/lib/tasks-shared";
+import { TaskForm } from "@/components/tasks/TaskForm";
+import { TaskList } from "@/components/tasks/TaskList";
 import type { Profile } from "@/lib/auth";
 import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, INJURY_AREAS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
@@ -36,7 +41,7 @@ const CONSENT_LABEL: Record<string, string> = {
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireCoach();
+  const { supabase, profile } = await requireCoach();
   const { data: c } = await supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle();
   if (!c) notFound();
   const [{ data: intake }, { data: gyms }, { data: consents }] = await Promise.all([
@@ -60,6 +65,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const ageN = intake ? age(intake.date_of_birth) : null;
   const main = (gyms ?? [])[0];
   const missing = (g: { equipment: string[] }) => (Object.keys(EQUIPMENT) as EquipmentKey[]).filter((k) => !g.equipment.includes(k));
+  const today = await coachToday(profile.time_zone);
+  const { tasks, ready: tasksReady } = await loadOpenTasks(supabase, c.id);
+  const nextTask = tasks.find((t) => t.due_on);
   const consentYes = Object.keys(CONSENT_LABEL).filter((k) => latest.get(k)?.granted).length;
 
   return (
@@ -91,6 +99,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
       <ClientTabs id={c.id} active="overview" />
       {invite ? <NewInviteLink id={c.id} name={c.full_name ?? ""} started={invite.started} /> : null}
+      {tasksReady && c.status !== "signing_up" ? (
+        <Fold id="ov-tasks" title="Your tasks" open={tasks.length > 0} sum={tasks.length ? `${tasks.length} open${nextTask ? (nextTask.due_on! < today ? " · overdue" : ` · next ${/^(Today|Tomorrow)$/.test(dueLabel(nextTask.due_on, today)) ? dueLabel(nextTask.due_on, today).toLowerCase() : dueLabel(nextTask.due_on, today)}`) : ""}` : "none"}>
+          <TaskList tasks={tasks} today={today} back={`/coach/clients/${c.id}`} showClient={false} />
+          <TaskForm action={addTask} back={`/coach/clients/${c.id}`} today={today} clientId={c.id} />
+        </Fold>
+      ) : null}
       {!intake ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
