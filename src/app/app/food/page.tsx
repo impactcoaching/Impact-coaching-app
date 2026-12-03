@@ -11,6 +11,7 @@ import { Diary, type LogRow, type SavedMeal } from "./Diary";
 import { SupplementsList } from "@/components/SupplementsList";
 import { readSupplements } from "@/lib/supplements";
 import { COACH_NAME } from "@/lib/brand";
+import { loadClientRecipes, recipeFoods } from "@/lib/recipes-server";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -62,6 +63,14 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         .order("position")
     : { data: null };
 
+  // Recipe library (0067): which plan meals were made from a recipe, and the recipes they can see. Empty before the SQL.
+  const mealIds = ((dayRows ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id));
+  const [{ data: links }, { recipes }] = await Promise.all([
+    mealIds.length ? supabase.from("plan_meals").select("id, recipe_id, recipe_servings").in("id", mealIds).not("recipe_id", "is", null) : Promise.resolve({ data: null }),
+    plan ? loadClientRecipes(supabase, profile) : Promise.resolve({ recipes: [] }),
+  ]);
+  const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
+
   const planFoods = new Map<string, Food>();
   // Meal options 2 to 5 (0070), and the foods in them.
   const mealOptions = await loadMealOptions(supabase, ((dayRows ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id)));
@@ -75,6 +84,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
         id: m.id,
         name: m.name,
         notes: m.notes,
+        recipe_id: linkOf.get(m.id)?.recipe_id ?? null,
+        recipe_servings: linkOf.get(m.id)?.recipe_servings != null ? Number(linkOf.get(m.id)!.recipe_servings) : null,
         items: [...m.plan_meal_items]
           .sort((a, b) => a.position - b.position)
           .map((it) => {
@@ -93,6 +104,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   // Foods: the library plus any plan foods, and the most recent ones first.
   const all = new Map(((foods ?? []) as Food[]).map((f) => [f.id, f]));
   planFoods.forEach((f, id) => all.set(id, f));
+  for (const f of await recipeFoods(supabase, recipes)) if (!all.has(f.id)) all.set(f.id, f);
   const optionIds = [...new Set([...mealOptions.values()].flat().flatMap((o) => o.items.map((it) => it.food_id)))].filter((id) => !all.has(id));
   if (optionIds.length) {
     const { data: extra } = await supabase.from("foods").select("*").in("id", optionIds);
@@ -149,6 +161,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       dietaryNeeds={(intake?.dietary_needs as string | null | undefined) ?? null}
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}
+      recipes={recipes}
     />
       {profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
     </>

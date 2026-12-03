@@ -16,10 +16,10 @@ const cleanItems = (raw: unknown): PlanItem[] =>
 export async function loadMealOptions(supabase: Supa, mealIds: string[]): Promise<Map<string, MealOption[]>> {
   const out = new Map<string, MealOption[]>();
   if (!mealIds.length) return out;
-  const rows: { meal_id: string; option_no: number; name: string; notes: string | null; items: unknown }[] = [];
+  const rows: { meal_id: string; option_no: number; name: string; notes: string | null; items: unknown; recipe_id?: string | null; recipe_servings?: number | null }[] = [];
   // Chunked so a big plan doesn't make a too-long URL.
   for (let i = 0; i < mealIds.length; i += 150) {
-    const { data, error } = await supabase.from("meal_options").select("meal_id, option_no, name, notes, items").in("meal_id", mealIds.slice(i, i + 150));
+    const { data, error } = await supabase.from("meal_options").select("meal_id, option_no, name, notes, items, recipe_id, recipe_servings").in("meal_id", mealIds.slice(i, i + 150));
     if (error) return out;
     rows.push(...((data ?? []) as typeof rows));
   }
@@ -27,7 +27,7 @@ export async function loadMealOptions(supabase: Supa, mealIds: string[]): Promis
     .sort((a, b) => a.option_no - b.option_no)
     .forEach((r) => {
       const items = cleanItems(r.items);
-      if (items.length) (out.get(r.meal_id) ?? out.set(r.meal_id, []).get(r.meal_id)!).push({ name: r.name, notes: r.notes, items });
+      if (items.length) (out.get(r.meal_id) ?? out.set(r.meal_id, []).get(r.meal_id)!).push({ name: r.name, notes: r.notes, items, recipe_id: r.recipe_id ?? null, recipe_servings: r.recipe_servings != null ? Number(r.recipe_servings) : null });
     });
   return out;
 }
@@ -37,7 +37,7 @@ export async function insertMealOptions(supabase: Supa, mealId: string, clientId
   const list = (options ?? []).filter((o) => o.items.length).slice(0, 4);
   if (!list.length) return {};
   const { error } = await supabase.from("meal_options").insert(
-    list.map((o, i) => ({ meal_id: mealId, client_id: clientId, option_no: i + 2, name: o.name.slice(0, 60), notes: o.notes, items: o.items.map((it) => ({ food_id: it.food_id, grams: it.grams })) })),
+    list.map((o, i) => ({ meal_id: mealId, client_id: clientId, option_no: i + 2, name: o.name.slice(0, 60), notes: o.notes, items: o.items.map((it) => ({ food_id: it.food_id, grams: it.grams })), recipe_id: o.recipe_id ?? null, recipe_servings: o.recipe_servings ?? null })),
   );
   if (error) return { error: /meal_options/.test(error.message) && /exist|schema cache/i.test(error.message) ? "Meal options need SQL 0070 running first. The rest of the plan saved." : "Couldn't save the meal options. Please try again." };
   return {};

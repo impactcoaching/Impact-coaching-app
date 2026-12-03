@@ -6,7 +6,7 @@
 --   * recipe_id / recipe_servings: an option can be a recipe (SQL 0067). The link is only added if the recipes table is there.
 --   * The client reads the options in their live plan. Only the coach changes them.
 --
--- Safe to run more than once. Run it on BOTH databases: the main app and the coach-trial copy.
+-- Run AFTER 0067 (recipes). Safe to run more than once. Run it on BOTH databases: the main app and the coach-trial copy.
 
 create table if not exists public.meal_options (
   id uuid primary key default gen_random_uuid(),
@@ -46,3 +46,35 @@ drop policy if exists "meal options: coach updates" on public.meal_options;
 create policy "meal options: coach updates" on public.meal_options for update using (public.is_coach());
 drop policy if exists "meal options: coach deletes" on public.meal_options;
 create policy "meal options: coach deletes" on public.meal_options for delete using (public.is_coach());
+
+-- A client can open a recipe that's an option in their live plan, as well as one that's a meal (recipe_can_see from 0067).
+-- Needs 0067 run first.
+create or replace function public.recipe_can_see(rid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_coach() or exists (
+    select 1
+    from public.recipes r
+    join public.profiles p on p.id = auth.uid() and p.role = 'client'
+    where r.id = rid
+      and p.status not in ('signing_up', 'ended')
+      and (
+        r.share = 'everyone'
+        or (r.share = 'coached' and p.status in ('active', 'paused'))
+        or (r.share = 'chosen' and exists (select 1 from public.recipe_clients c where c.recipe_id = r.id and c.client_id = p.id))
+        or exists (
+          select 1 from public.plan_meals m
+          join public.day_types d on d.id = m.day_type_id
+          join public.nutrition_plans n on n.id = d.plan_id
+          where m.recipe_id = r.id and m.client_id = p.id and n.is_live
+        )
+        or exists (
+          select 1 from public.meal_options o
+          join public.plan_meals m on m.id = o.meal_id
+          join public.day_types d on d.id = m.day_type_id
+          join public.nutrition_plans n on n.id = d.plan_id
+          where o.recipe_id = r.id and o.client_id = p.id and n.is_live
+        )
+      )
+  );
+$$;
+grant execute on function public.recipe_can_see(uuid) to authenticated;

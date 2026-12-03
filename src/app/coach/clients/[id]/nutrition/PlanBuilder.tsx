@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { saveNutritionPlan } from "@/app/actions/nutrition";
 import { FoodPicker } from "@/components/FoodPicker";
 import { NumField } from "@/components/NumField";
+import { RecipeThumb } from "@/components/RecipeThumb";
+import { recipeTotals, scaleRecipe, servingsText, type Recipe } from "@/lib/recipes";
 import {
   cookedText,
   PORTIONS,
@@ -20,6 +22,7 @@ import {
   type Food,
   type Style,
   planDiet,
+  type MealOption,
   type PlanItem,
 } from "@/lib/nutrition";
 import { MAX_OPTIONS, fillSuggestions, gapFrom, gapText, matchItems, optionName, swapVariants, totalsOf, type Candidate, type FoodRules, type Suggestion } from "@/lib/meal-options";
@@ -37,7 +40,10 @@ export function PlanBuilder({
   country,
   kj,
   onSave,
+  recipes = [],
 }: {
+  /** The recipe library (SQL 0067), so a meal can be made from a recipe. Templates leave it out. */
+  recipes?: Recipe[];
   planId?: string;
   /** Saves the plan. Defaults to the client's plan; templates pass their own. */
   onSave?: (plan: Omit<Parameters<typeof saveNutritionPlan>[0], "planId">) => Promise<{ error?: string }>;
@@ -61,6 +67,8 @@ export function PlanBuilder({
   const [picker, setPicker] = useState<{ mi: number; sel: number } | null>(null); // meal index and option (0 = option 1)
   const [sel, setSel] = useState<Record<string, number>>({}); // open option per `${day}:${meal}`
   const [fill, setFill] = useState<number | null>(null); // meal index with Fill options open
+  const [recipeFor, setRecipeFor] = useState<{ mi: number; o: number } | null>(null); // meal index and option
+  const [recipeServ, setRecipeServ] = useState(1);
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [saving, start] = useTransition();
@@ -105,9 +113,12 @@ export function PlanBuilder({
   const openOpt = (mi: number, n: number) => setSel((cur) => ({ ...cur, [`${active}:${mi}`]: n }));
   /** The foods of option `o` (0 = the meal itself). */
   const itemsOf = (mi: number, o: number) => (o === 0 ? d.meals[mi].items : (d.meals[mi].options?.[o - 1]?.items ?? []));
-  function setItems(mi: number, o: number, items: PlanItem[]) {
-    setMeals(d.meals.map((x, j) => (j !== mi ? x : o === 0 ? { ...x, items } : { ...x, options: (x.options ?? []).map((op, k) => (k === o - 1 ? { ...op, items } : op)) })));
+  /** Option `o` of a meal (0 = the meal itself): its foods and any recipe it came from. */
+  const optOf = (mi: number, o: number): MealOption => (o === 0 ? d.meals[mi] : (d.meals[mi].options?.[o - 1] ?? { name: "", notes: null, items: [] }));
+  function patchOpt(mi: number, o: number, p: Partial<MealOption>) {
+    setMeals(d.meals.map((x, j) => (j !== mi ? x : o === 0 ? { ...x, ...p } : { ...x, options: (x.options ?? []).map((op, k) => (k === o - 1 ? { ...op, ...p } : op)) })));
   }
+  const setItems = (mi: number, o: number, items: PlanItem[]) => patchOpt(mi, o, { items });
   function addOption(mi: number, opt: { name: string; items: PlanItem[] }) {
     const m = d.meals[mi];
     if ((m.options?.length ?? 0) >= MAX_OPTIONS - 1) return;
@@ -153,7 +164,20 @@ export function PlanBuilder({
       const plan = {
         style,
         notes: notes.trim() || null,
-        dayTypes: days.map((x) => ({ ...x, notes: x.notes?.trim() || null, meals: x.meals.map((m) => ({ name: m.name, notes: m.notes, items: m.items, options: (m.options ?? []).filter((o) => o.items.length).map((o) => ({ name: o.name.trim() || "Option", notes: o.notes, items: o.items })) })) })),
+        dayTypes: days.map((x) => ({
+          ...x,
+          notes: x.notes?.trim() || null,
+          meals: x.meals.map((m) => ({
+            name: m.name,
+            notes: m.notes,
+            items: m.items,
+            recipe_id: m.recipe_id ?? null,
+            recipe_servings: m.recipe_servings ?? null,
+            options: (m.options ?? [])
+              .filter((o) => o.items.length)
+              .map((o) => ({ name: o.name.trim() || "Option", notes: o.notes, items: o.items, recipe_id: o.recipe_id ?? null, recipe_servings: o.recipe_servings ?? null })),
+          })),
+        })),
       };
       const r = onSave ? await onSave(plan) : await saveNutritionPlan({ ...plan, planId: planId ?? "" });
       if (r.error) setMsg({ error: r.error });
@@ -424,6 +448,24 @@ export function PlanBuilder({
                     ) : null}
                   </span>
                 ) : null}
+                {(() => {
+                  const cur = optOf(mi, o);
+                  const r = cur.recipe_id ? recipes.find((x) => x.id === cur.recipe_id) : null;
+                  return r ? (
+                    <div className="recipe-line">
+                      <RecipeThumb recipe={r} className="recipe-thumb" />
+                      <span>
+                        <b className="small">{r.title}</b> <span className="chip pink">Recipe</span>
+                        <span className="muted small" style={{ display: "block" }}>
+                          {servingsText(cur.recipe_servings ?? 1)}. Change any grams below just for {clientFirst}; the recipe stays as it is.{" "}
+                          <button className="link small" onClick={() => patchOpt(mi, o, { recipe_id: null, recipe_servings: null })}>
+                            Unlink
+                          </button>
+                        </span>
+                      </span>
+                    </div>
+                  ) : null;
+                })()}
                 {items.map((it, ii) => {
                   const f = byId.get(it.food_id);
                   return (
@@ -449,9 +491,22 @@ export function PlanBuilder({
                     </div>
                   );
                 })}
-                <button className="link small" style={{ alignSelf: "flex-start" }} onClick={() => setPicker({ mi, sel: o })}>
-                  + Add food
-                </button>
+                <div className="row" style={{ gap: 14 }}>
+                  <button className="link small" onClick={() => setPicker({ mi, sel: o })}>
+                    + Add food
+                  </button>
+                  {recipes.length ? (
+                    <button
+                      className="link small"
+                      onClick={() => {
+                        setRecipeServ(optOf(mi, o).recipe_servings ?? 1);
+                        setRecipeFor({ mi, o });
+                      }}
+                    >
+                      {optOf(mi, o).recipe_id ? "Change recipe" : "+ Add a recipe"}
+                    </button>
+                  ) : null}
+                </div>
               </div>
             );
           })}
@@ -485,11 +540,66 @@ export function PlanBuilder({
             const mi = fill;
             const m = d.meals[mi];
             const room = MAX_OPTIONS - 1 - (m.options?.length ?? 0);
-            setMeals(d.meals.map((x, j) => (j === mi ? { ...x, options: [...(x.options ?? []), ...picked.slice(0, room).map((p) => ({ name: p.name, notes: null, items: p.items }))] } : x)));
+            setMeals(d.meals.map((x, j) => (j === mi ? { ...x, options: [...(x.options ?? []), ...picked.slice(0, room).map((p) => ({ name: p.name, notes: null, items: p.items, recipe_id: p.recipe_id ?? null, recipe_servings: p.recipe_id ? 1 : null }))] } : x)));
             openOpt(mi, (m.options?.length ?? 0) + 1);
             setFill(null);
           }}
         />
+      ) : null}
+
+      {recipeFor !== null && d.meals[recipeFor.mi] ? (
+        <>
+          <div className="scrim" onClick={() => setRecipeFor(null)} />
+          <aside className="panel sheet" role="dialog" aria-label="Add a recipe">
+            <span className="sheet-grab" aria-hidden />
+            <div className="panel-head">
+              <h2>Add a recipe to {d.meals[recipeFor.mi].name}{recipeFor.o ? `, option ${recipeFor.o + 1}` : ""}</h2>
+              <button className="iconbtn" onClick={() => setRecipeFor(null)} aria-label="Close">
+                ✕
+              </button>
+            </div>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <span className="small">Servings</span>
+              <div className="stepper">
+                <button aria-label="Fewer" onClick={() => setRecipeServ((v) => Math.max(0.5, v - 0.5))}>
+                  −
+                </button>
+                <b className="num">{servingsText(recipeServ)}</b>
+                <button aria-label="More" onClick={() => setRecipeServ((v) => Math.min(8, v + 0.5))}>
+                  +
+                </button>
+              </div>
+            </div>
+            {itemsOf(recipeFor.mi, recipeFor.o).length ? <span className="muted small">This replaces the foods in the meal.</span> : null}
+            <div className="picker-list">
+              {recipes
+                .filter((r) => r.items.length)
+                .map((r) => {
+                  const t = recipeTotals(r, recipeServ, byId);
+                  return (
+                    <button
+                      key={r.id}
+                      className="recipe-fit"
+                      onClick={() => {
+                        const items = scaleRecipe(r, recipeServ).filter((it) => it.grams >= 1);
+                        patchOpt(recipeFor.mi, recipeFor.o, recipeFor.o ? { items, recipe_id: r.id, recipe_servings: recipeServ, name: r.title.slice(0, 60) } : { items, recipe_id: r.id, recipe_servings: recipeServ });
+                        setRecipeFor(null);
+                      }}
+                    >
+                      <RecipeThumb recipe={r} className="recipe-thumb" />
+                      <span>
+                        <b className="small">{r.title}</b>
+                        <small className="num">
+                          {energyText(t.kcal, kj)} · P {t.protein_g} · C {t.carbs_g} · F {t.fat_g}
+                        </small>
+                      </span>
+                      <span className="chip pink">Add</span>
+                    </button>
+                  );
+                })}
+            </div>
+          </aside>
+        </>
       ) : null}
 
       {picker !== null ? (

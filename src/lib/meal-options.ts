@@ -154,7 +154,7 @@ function short(name: string) {
 }
 
 /** A meal from the template library or recipes that Fill options can scale. */
-export type Candidate = { key: string; kind: ReturnType<typeof mealKind>; source: "template" | "recipe" | "swap"; name?: string; items: PlanItem[] };
+export type Candidate = { key: string; kind: ReturnType<typeof mealKind>; source: "template" | "recipe" | "swap"; name?: string; recipe_id?: string; items: PlanItem[] };
 
 const DIET_OK: Record<Diet, Diet[]> = {
   any: ["vegan", "vegetarian", "pescatarian", "any"],
@@ -229,7 +229,7 @@ export function swapVariants(meal: PlanMeal, foods: Food[], byId: Map<string, Fo
   return out;
 }
 
-export type Suggestion = { name: string; items: PlanItem[]; totals: Totals; gap: Gap; source: Candidate["source"] };
+export type Suggestion = { name: string; items: PlanItem[]; totals: Totals; gap: Gap; source: Candidate["source"]; recipe_id?: string };
 
 /**
  * Up to `max` meals from the library, scaled to match `base`, that the client can eat and that aren't already options.
@@ -261,7 +261,7 @@ export function fillSuggestions(
     taken.add(key);
     const lead = items.map((it) => byId.get(it.food_id)).find((f) => f?.food_group && ["protein", "dairy", "shake", "legume"].includes(f.food_group))?.id ?? "";
     const score = Math.abs(gap.kcal) + Math.abs(gap.protein_g) * 4 + Math.abs(gap.carbs_g) * 4 + Math.abs(gap.fat_g) * 9 + (c.source === "recipe" ? -8 : c.source === "template" ? -4 : 0);
-    out.push({ name: c.name ?? optionName(items, byId), items, totals, gap, source: c.source, score, lead });
+    out.push({ name: c.name ?? optionName(items, byId), items, totals, gap, source: c.source, recipe_id: c.recipe_id, score, lead });
   }
   out.sort((a, b) => a.score - b.score);
   // Variety first: one per main protein food, then the rest.
@@ -275,7 +275,7 @@ export function fillSuggestions(
 export function pickedMeal(m: PlanMeal, pick: number): PlanMeal {
   if (!pick || !m.options?.[pick - 1]) return m;
   const o = m.options[pick - 1];
-  return { ...m, notes: o.notes ?? m.notes, items: o.items };
+  return { ...m, notes: o.notes ?? m.notes, items: o.items, recipe_id: o.recipe_id ?? null, recipe_servings: o.recipe_servings ?? null };
 }
 
 /** Which option a logged meal matches (by its foods), so a reload shows the one they ate. */
@@ -294,3 +294,29 @@ export function loggedOption(m: PlanMeal, loggedFoodIds: string[]): number | nul
   });
   return bestHits >= 0.5 ? best : null;
 }
+
+/** Recipes from the library as Fill options candidates, one serving each (Fill options scales them). */
+export function recipeCandidates(recipes: { id: string; title: string; tags: string[]; serves: number; items: PlanItem[] }[]): Candidate[] {
+  const kinds = (tags: string[]): Candidate["kind"][] => {
+    const k: Candidate["kind"][] = [];
+    if (tags.includes("Breakfast")) k.push("breakfast");
+    if (tags.includes("Lunch & dinner")) k.push("main");
+    if (tags.includes("Snacks")) k.push("snack", "bed", "post");
+    return k.length ? k : ["breakfast", "main", "snack"];
+  };
+  return recipes
+    .filter((r) => r.items.length)
+    .flatMap((r) =>
+      kinds(r.tags).map((kind) => ({
+        key: `recipe:${r.id}`,
+        kind,
+        source: "recipe" as const,
+        name: r.title.slice(0, 60),
+        recipe_id: r.id,
+        items: r.items.map((i) => ({ food_id: i.food_id, grams: i.grams / (r.serves || 1) })),
+      })),
+    );
+}
+
+/** Totals of a whole day of picks (option 1 unless picked), for the coach's day check. */
+export const optionsOf = (m: PlanMeal): MealOption[] => [m, ...(m.options ?? [])];
