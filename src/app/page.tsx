@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
-import { IS_IMPACT } from "@/lib/brand";
+import { IS_IMPACT, HAS_PLANS } from "@/lib/brand";
 
 export default async function Home() {
   const supabase = await createClient();
@@ -29,7 +29,7 @@ export default async function Home() {
         <Link className="btn block" href="/join">
           I&apos;m new here
         </Link>
-        {IS_IMPACT ? (
+        {HAS_PLANS ? (
           <Link className="small" href="/coaching" style={{ textAlign: "center", padding: "10px 0" }}>
             Coaching options and the free trial ›
           </Link>

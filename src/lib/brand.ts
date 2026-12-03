@@ -9,6 +9,12 @@ const pick = (v: string | undefined, fallback: string) => (v && v.trim() ? v.tri
 /** True on Adam's own app, false on a copy set up for another coach. */
 export const IS_IMPACT = !process.env.NEXT_PUBLIC_BRAND_NAME?.trim();
 
+/**
+ * The free trial, the self-guided tier and the public coaching, terms and move-over pages.
+ * Always on in Adam's app. A copy has them off unless NEXT_PUBLIC_ALL_FEATURES=1 (for a demo).
+ */
+export const HAS_PLANS = IS_IMPACT || process.env.NEXT_PUBLIC_ALL_FEATURES?.trim() === "1";
+
 /** The coach's first name, as clients see it: "Message Adam". */
 export const COACH_NAME = pick(process.env.NEXT_PUBLIC_COACH_NAME, "Adam");
 /** Full name for the privacy policy and terms. */

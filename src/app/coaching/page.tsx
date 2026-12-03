@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { PLANS, TRIAL_DAYS, TRIAL_INCLUDES, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { BRAND_NAME, COACH_NAME, IS_IMPACT } from "@/lib/brand";
+import { BRAND_NAME, COACH_NAME, HAS_PLANS } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function CoachingPage() {
-  if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
+  if (!HAS_PLANS) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   const book = bookingUrl();
   return (
     <main className="narrow">
