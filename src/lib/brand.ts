@@ -44,6 +44,9 @@ export const ACCENT_HI = hex(process.env.NEXT_PUBLIC_ACCENT_HI, IS_IMPACT && !pr
 /** The accent as "r, g, b" for rgba(). */
 export const ACCENT_RGB = rgb(ACCENT).join(", ");
 
+/** Currency new coaching packages start in (NEXT_PUBLIC_CURRENCY: gbp, nzd, aud, usd, eur or cad). */
+export const CURRENCY = (["gbp", "nzd", "aud", "usd", "eur", "cad"] as const).find((c) => c === process.env.NEXT_PUBLIC_CURRENCY?.trim().toLowerCase()) ?? "gbp";
+
 /** Public contact address: privacy page, terms, and the reply-to on app emails. Not used for sign-in. */
 export const CONTACT_EMAIL = pick(process.env.NEXT_PUBLIC_CONTACT_EMAIL, "hello@impactcoachingapp.com");
 /** The app's web address without https://, for wording such as "Share example.com/join". */
