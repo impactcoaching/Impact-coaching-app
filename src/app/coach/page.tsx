@@ -5,6 +5,7 @@ import { clearOldSetVideos } from "@/lib/set-videos-server";
 import { coachToday, loadOpenTasks } from "@/lib/tasks";
 import { bucketOf } from "@/lib/tasks-shared";
 import { TaskList } from "@/components/tasks/TaskList";
+import { loadPaymentRows } from "@/lib/payments-server";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
@@ -36,6 +37,10 @@ export default async function CoachDashboard() {
   const { tasks } = await loadOpenTasks(supabase);
   const dueNow = tasks.filter((t) => ["overdue", "today"].includes(bucketOf(t, today)));
   const late = dueNow.filter((t) => bucketOf(t, today) === "overdue").length;
+  // Coaching payments (0068; nothing before that SQL): failed or paused clients.
+  const pay = await loadPaymentRows(supabase, today);
+  const payLook = pay.rows.filter((r) => r.state.state === "failing" || r.state.state === "blocked").length;
+  const payIn = pay.rows.filter((r) => r.state.state !== "none").length;
   return (
     <>
       <span className="eyebrow">Dashboard</span>
@@ -102,6 +107,17 @@ export default async function CoachDashboard() {
             </span>
           ) : null}
         </Link>
+        {pay.ready ? (
+          <Link href="/coach/payments" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+            <span className="eyebrow">Payments</span>
+            <h2 className="num" style={{ fontSize: 44 }}>{payIn}</h2>
+            {payLook ? (
+              <span className="small" style={{ color: "var(--warn)", fontWeight: 600 }}>
+                {payLook} to look at
+              </span>
+            ) : null}
+          </Link>
+        ) : null}
         <Link href="/coach/support" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Support requests</span>
           <h2 className="num" style={{ fontSize: 44 }}>{support ?? 0}</h2>

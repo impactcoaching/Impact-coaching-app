@@ -11,6 +11,7 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
+import { PaymentFold } from "./PaymentFold";
 import { addTask } from "@/app/actions/tasks";
 import { coachToday, loadOpenTasks } from "@/lib/tasks";
 import { dueLabel } from "@/lib/tasks-shared";
@@ -42,8 +43,9 @@ const CONSENT_LABEL: Record<string, string> = {
   marketing_contact: "Contact after the trial",
 };
 
-export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string }> }) {
   const { id } = await params;
+  const { pay: payNote } = await searchParams;
   const { supabase, profile } = await requireCoach();
   const { data: c } = await supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle();
   if (!c) notFound();
@@ -114,6 +116,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <TaskForm action={addTask} back={`/coach/clients/${c.id}`} today={today} clientId={c.id} />
         </Fold>
       ) : null}
+      {c.status === "active" || c.status === "paused" ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}
       {rm?.ready && (rm.on || rm.spans.length) ? (
         <Fold id="ov-roadmap" title="Roadmap" open sum={[rmNow ? `${rmNow.name} · wk ${rmNow.week}${rmNow.weeks ? ` of ${rmNow.weeks}` : ""}` : rmNext ? `${rmNext.name} from ${fmtDay(rmNext.starts_on)}` : "No phases", rm.on ? null : "hidden"].filter(Boolean).join(" · ")}>
           <dl className="facts">

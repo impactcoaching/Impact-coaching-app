@@ -8,7 +8,7 @@ import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, HE, IS_IMPACT }
 export const metadata = { title: `Self-guided terms · ${BRAND_NAME}` };
 
 // Draft, 30 Nov 2026. Adam to check (and ideally have a solicitor glance over) before self-guided goes live.
-const UPDATED = "30 November 2026";
+const UPDATED = "3 December 2026";
 
 export default function TermsPage() {
   if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
@@ -74,8 +74,20 @@ export default function TermsPage() {
         </p>
       </section>
 
+      <section className="card" id="coaching">
+        <h2>6. Coaching paid by card</h2>
+        <p>If you&apos;re a Lifestyle or Prep coaching client and {COACH_NAME} sets you up to pay in the app:</p>
+        <ul>
+          <li>You pay for the package {COACH_NAME} gives you, by card through Stripe, either monthly or upfront for a few months where that&apos;s offered. Card details go straight to Stripe and are never stored in the app.</li>
+          <li>Payments repeat on the same date until you cancel. Cancel any time from Payments in the app. Your coaching carries on until the end of the time you&apos;ve paid for, and you won&apos;t be charged again.</li>
+          <li>Coaching starts straight away when you ask it to. If you cancel within 14 days of first paying, you can ask for a refund, minus the coaching you&apos;ve had up to then.</li>
+          <li>If a payment fails, you have 7 days to sort it. After that your plan is paused until it&apos;s paid: you can still get to Home, Payments and Help, and nothing you&apos;ve logged is lost.</li>
+          <li>We&apos;ll tell you at least 30 days before any price change, and you can cancel before it applies.</li>
+        </ul>
+      </section>
+
       <section className="card">
-        <h2>6. Contact</h2>
+        <h2>7. Contact</h2>
         <p>
           Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. These terms don&apos;t affect your legal rights as a consumer.
         </p>
