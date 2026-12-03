@@ -13,7 +13,7 @@ import { CopyToClient } from "../../CopyToClient";
 import { TemplateSession } from "./TemplateSession";
 import { CardioEditor } from "@/app/coach/clients/[id]/cardio/CardioEditor";
 
-export default async function ProgrammeTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ w?: string; saved?: string }> }) {
+export default async function ProgrammeTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ w?: string; saved?: string; dup?: string }> }) {
   const { tid } = await params;
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
@@ -43,6 +43,15 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
         <span>Programme template</span>
       </h1>
       <LibraryTabs active="programmes" />
+      <form action={duplicateTemplate} className="row" style={{ justifyContent: "flex-end", margin: 0 }}>
+        <input type="hidden" name="template_id" value={t.id} />
+        <button className="btn small">Duplicate template</button>
+      </form>
+      {sp.dup ? (
+        <p className="alert ok small" role="status" style={{ margin: 0 }}>
+          This is your copy. Rename it below and make your changes. The original hasn&apos;t changed.
+        </p>
+      ) : null}
       {sp.saved ? (
         <p className="alert ok small" role="status" style={{ margin: 0 }}>
           Saved as a template. Give it a name and tags so it&apos;s easy to find. The client&apos;s own programme hasn&apos;t changed.
@@ -135,10 +144,6 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
       />
 
       <div className="tactions">
-        <form action={duplicateTemplate}>
-          <input type="hidden" name="template_id" value={t.id} />
-          <button className="btn">Duplicate template</button>
-        </form>
         <details className="danger-zone">
           <summary>Delete template</summary>
           <form action={deleteTemplate} style={{ marginTop: 8 }}>

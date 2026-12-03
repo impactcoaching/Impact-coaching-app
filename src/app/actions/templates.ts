@@ -115,7 +115,7 @@ export async function duplicateTemplate(form: FormData) {
   void _u;
   const { data } = await supabase.from("templates").insert({ ...rest, name: `${t.name} copy`.slice(0, 80) }).select("id").single();
   revalidatePath(listPath(t.kind));
-  if (data) redirect(templatePath({ id: data.id, kind: t.kind }));
+  if (data) redirect(`${templatePath({ id: data.id, kind: t.kind })}?dup=1`);
 }
 
 export async function deleteTemplate(form: FormData) {

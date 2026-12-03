@@ -85,3 +85,15 @@ export function CopiedNote({ name, missing, cardio, what }: { name?: string; mis
     </>
   );
 }
+
+/** A one-tap "Save as template" on the programme or plan card. Cardio isn't included (use the Templates box for that). */
+export function SaveAsTemplate({ kind, clientId, planId }: { kind: "training" | "nutrition"; clientId: string; planId: string }) {
+  return (
+    <form action={saveAsTemplate}>
+      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="client_id" value={clientId} />
+      <input type="hidden" name="plan_id" value={planId} />
+      <button className="link small">Save as template</button>
+    </form>
+  );
+}

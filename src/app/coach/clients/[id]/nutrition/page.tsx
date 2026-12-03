@@ -10,7 +10,7 @@ import { PlanBuilder } from "./PlanBuilder";
 import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
-import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
+import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
 import { copyTargets, templateChoices } from "@/lib/templates-server";
 
 type DayRow = Omit<DayType, "meals"> & {
@@ -181,6 +181,11 @@ export default async function NutritionPage({ params, searchParams }: { params: 
                 <button className={`btn${plan.is_live ? "" : " primary"}`}>{plan.is_live ? "Hide from client" : `Make live for ${first}`}</button>
               </form>
             </div>
+            {templates !== null ? (
+              <div className="row" style={{ justifyContent: "flex-end" }}>
+                <SaveAsTemplate kind="nutrition" clientId={c.id} planId={plan.id} />
+              </div>
+            ) : null}
             <p className="muted small" style={{ margin: 0 }}>
               Sodium and water targets are yours to set. The app never suggests changes to them.
             </p>

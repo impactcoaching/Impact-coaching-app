@@ -15,7 +15,7 @@ import { workoutDays } from "@/lib/training";
 import { WEEKDAYS } from "@/lib/cardio";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
-import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
+import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
 import { copyTargets, templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
 import { ClientWarmSettings, SessionBlocks } from "./WarmControls";
@@ -177,6 +177,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               />
             ) : null}
             <div className="row" style={{ justifyContent: "flex-end" }}>
+              {templates !== null ? <SaveAsTemplate kind="training" clientId={c.id} planId={prog.id} /> : null}
               <PdfDownload href={`/api/pdf?client=${c.id}&kind=programme&programme=${prog.id}`} label="Programme PDF" text />
               {current ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=workout&workout=${current.id}`} label={`${current.name} PDF`} text /> : null}
             </div>
