@@ -1,5 +1,6 @@
 // Gathers a client's plan from the database and shapes it for the PDF layout in PlanPdf.tsx.
 // Row level security still applies: a client only ever reads their own live plan.
+import { loadMealOptions } from "@/lib/meal-options-server";
 import { readSupplements, supplementDetail } from "@/lib/supplements";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientNote } from "@/lib/notes";
@@ -96,7 +97,7 @@ type DayRow = {
   cupped: number | null;
   thumbs: number | null;
   notes: string | null;
-  plan_meals: { name: string; notes: string | null; position: number; plan_meal_items: { grams: number; position: number; food: Food | null }[] }[];
+  plan_meals: { id: string; name: string; notes: string | null; position: number; plan_meal_items: { grams: number; position: number; food: Food | null }[] }[];
 };
 
 async function loadNutrition(supabase: SupabaseClient, clientId: string, asCoach: boolean, country: string | null): Promise<{ nutrition: PdfNutrition; days: DayRow[] } | null> {
@@ -106,10 +107,15 @@ async function loadNutrition(supabase: SupabaseClient, clientId: string, asCoach
   if (!plan) return null;
   const { data } = await supabase
     .from("day_types")
-    .select("*, plan_meals(name, notes, position, plan_meal_items(grams, position, food:foods(*)))")
+    .select("*, plan_meals(id, name, notes, position, plan_meal_items(grams, position, food:foods(*)))")
     .eq("plan_id", plan.id)
     .order("position");
   const days = (data ?? []) as unknown as DayRow[];
+  // Meal options 2 to 5 (0070), listed under each meal.
+  const options = await loadMealOptions(supabase, days.flatMap((d) => (d.plan_meals ?? []).map((m) => m.id)));
+  const optIds = [...new Set([...options.values()].flat().flatMap((o) => o.items.map((it) => it.food_id)))];
+  const { data: optFoods } = optIds.length ? await supabase.from("foods").select("*").in("id", optIds) : { data: [] };
+  const foodOf = new Map(((optFoods ?? []) as Food[]).map((f) => [f.id, f]));
   const kj = showsKj(country);
   const style = plan.style as Style;
   const dayTypes: PdfDayType[] = days.map((d) => {
@@ -132,15 +138,21 @@ async function loadNutrition(supabase: SupabaseClient, clientId: string, asCoach
       meals: [...(d.plan_meals ?? [])]
         .sort((a, b) => a.position - b.position)
         .filter((m) => m.plan_meal_items?.length)
-        .map((m) => {
+        .flatMap((m) => {
+          const row = (f: Food, grams: number) => ({ food: f.brand ? `${f.name} (${f.brand})` : f.name, amount: `${grams} g`, kcal: forGrams(f, grams).kcal, cooked: cookedText(f, grams) || undefined });
           const items = [...m.plan_meal_items]
             .sort((a, b) => a.position - b.position)
             .filter((it) => it.food)
-            .map((it) => {
-              const f = it.food!;
-              return { food: f.brand ? `${f.name} (${f.brand})` : f.name, amount: `${Number(it.grams)} g`, kcal: forGrams(f, Number(it.grams)).kcal, cooked: cookedText(f, Number(it.grams)) || undefined };
-            });
-          return { name: m.name, notes: clientNote(m.notes), items, kcal: items.reduce((a, x) => a + x.kcal, 0) };
+            .map((it) => row(it.food!, Number(it.grams)));
+          const opts = options.get(m.id) ?? [];
+          const first = { name: opts.length ? `${m.name} · option 1` : m.name, notes: clientNote(m.notes), items, kcal: items.reduce((a, x) => a + x.kcal, 0) };
+          return [
+            first,
+            ...opts.map((o, k) => {
+              const its = o.items.filter((it) => foodOf.has(it.food_id)).map((it) => row(foodOf.get(it.food_id)!, it.grams));
+              return { name: `${m.name} · option ${k + 2}: ${o.name}`, notes: clientNote(o.notes), items: its, kcal: its.reduce((a, x) => a + x.kcal, 0) };
+            }),
+          ];
         }),
     };
   });

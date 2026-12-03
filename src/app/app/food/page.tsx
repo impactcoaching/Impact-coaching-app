@@ -1,6 +1,7 @@
 import { clientNote } from "@/lib/notes";
 import Link from "next/link";
 import { ownDaysOn } from "@/lib/own-days";
+import { loadMealOptions } from "@/lib/meal-options-server";
 import { requireClientView } from "@/lib/auth";
 import { currentPeakWeek } from "@/lib/peak-server";
 import { aiEnabled } from "@/lib/ai";
@@ -71,6 +72,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
 
   const planFoods = new Map<string, Food>();
+  // Meal options 2 to 5 (0070), and the foods in them.
+  const mealOptions = await loadMealOptions(supabase, ((dayRows ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id)));
   // Own days (0040/0053). If Adam has switched them off, theirs drop out of the diary's day picker too.
   const ownOn = await ownDaysOn(supabase, profile);
   const dayTypes: DayType[] = ((dayRows ?? []) as unknown as DayRow[]).filter((d) => ownOn || !(d as { client_made?: boolean }).client_made).map(({ plan_meals, ...d }) => ({
@@ -89,6 +92,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
             if (it.food) planFoods.set(it.food.id, it.food);
             return { food_id: it.food_id, grams: Number(it.grams) };
           }),
+        options: mealOptions.get(m.id) ?? [],
       })),
   }));
   const ownDays = ((dayRows ?? []) as { client_made?: boolean }[]).filter((d) => d.client_made).length;
@@ -101,6 +105,11 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const all = new Map(((foods ?? []) as Food[]).map((f) => [f.id, f]));
   planFoods.forEach((f, id) => all.set(id, f));
   for (const f of await recipeFoods(supabase, recipes)) if (!all.has(f.id)) all.set(f.id, f);
+  const optionIds = [...new Set([...mealOptions.values()].flat().flatMap((o) => o.items.map((it) => it.food_id)))].filter((id) => !all.has(id));
+  if (optionIds.length) {
+    const { data: extra } = await supabase.from("foods").select("*").in("id", optionIds);
+    ((extra ?? []) as Food[]).forEach((f) => all.set(f.id, f));
+  }
   const recentIds = [...new Set((recentLogs ?? []).map((r) => r.food_id as string))].slice(0, 12);
   const recent = recentIds.map((id) => all.get(id)).filter((f): f is Food => !!f);
 

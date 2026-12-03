@@ -8,6 +8,7 @@ import { baseTargets, moveOwnDays, syncOwnDays } from "@/lib/own-days-server";
 import { forGrams, type Food, type FoundFood } from "@/lib/nutrition";
 import { searchOff } from "@/lib/openfoodfacts";
 import { dayTypeInput } from "@/lib/schemas";
+import { insertMealOptions } from "@/lib/meal-options-server";
 
 const uuid = z.string().uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -112,6 +113,7 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
   // Keep day types that still exist (so a client's past days keep their day type), add new ones, remove the rest.
   // The client's own days (client_made) are theirs: never touched here, only kept in step with Adam's targets below.
   const before = await baseTargets(supabase, planId);
+  let optionsError: string | null = null;
   const { data: existing } = await supabase.from("day_types").select("id").eq("plan_id", planId).eq("client_made", false);
   const keep = new Set(dayTypes.map((d) => d.id).filter(Boolean));
   const gone = (existing ?? []).map((d) => d.id as string).filter((id) => !keep.has(id));
@@ -146,11 +148,12 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
           .insert(m.items.map((it, ii) => ({ meal_id: meal.id, client_id: clientId, food_id: it.food_id, grams: it.grams, position: ii })));
         if (itemErr) return { error: "Couldn't save the meals. Please try again." };
       }
+      if (m.options?.length && !optionsError) optionsError = (await insertMealOptions(supabase, meal.id as string, clientId, m.options)).error ?? null;
     }
   }
   await syncOwnDays(supabase, planId, clientId, before);
   revalidatePath(`/coach/clients/${clientId}/nutrition`);
-  return {};
+  return optionsError ? { error: optionsError } : {};
 }
 
 /** Adam's per-client switch for My own days (0053). Self-guided clients always have them. */

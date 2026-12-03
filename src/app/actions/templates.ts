@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireCoach } from "@/lib/auth";
 import { parseCardioForm } from "@/lib/cardio-form";
 import { dayTypeInput, planExercise } from "@/lib/schemas";
+import { insertMealOptions, loadMealOptions } from "@/lib/meal-options-server";
 import {
   AUDIENCE,
   COMPETITOR,
@@ -247,7 +248,7 @@ export async function saveTemplateNutrition(input: z.input<typeof nutritionInput
   if (!p.success) return { error: "Some of the numbers aren't valid. Check each day type." };
   const t = await load(supabase, p.data.templateId);
   if (!t || t.kind !== "nutrition") return { error: "That template no longer exists." };
-  const ids = [...new Set(p.data.dayTypes.flatMap((d) => d.meals.flatMap((m) => m.items.map((i) => i.food_id))))];
+  const ids = [...new Set(p.data.dayTypes.flatMap((d) => d.meals.flatMap((m) => [...m.items, ...(m.options ?? []).flatMap((o) => o.items)].map((i) => i.food_id))))];
   const { data: foods } = ids.length ? await supabase.from("foods").select("id, name").in("id", ids) : { data: [] };
   const names = new Map((foods ?? []).map((f) => [f.id as string, f.name as string]));
   const body: NutritionBody = {
@@ -255,7 +256,8 @@ export async function saveTemplateNutrition(input: z.input<typeof nutritionInput
     notes: p.data.notes,
     day_types: p.data.dayTypes.map(({ id: _id, ...d }) => {
       void _id;
-      return { ...d, meals: d.meals.map((m) => ({ ...m, items: m.items.map((i) => ({ food_id: i.food_id, food: names.get(i.food_id), grams: i.grams })) })) };
+      const named = (items: { food_id: string; grams: number }[]) => items.map((i) => ({ food_id: i.food_id, food: names.get(i.food_id), grams: i.grams }));
+      return { ...d, meals: d.meals.map((m) => ({ ...m, items: named(m.items), options: (m.options ?? []).map((o) => ({ ...o, items: named(o.items) })) })) };
     }),
   };
   const { error } = await supabase.from("templates").update({ body }).eq("id", t.id);
@@ -366,6 +368,8 @@ async function copyNutrition(supabase: Supa, body: NutritionBody, clientId: stri
         .from("plan_meal_items")
         .insert(m.items.map((it, ii) => ({ meal_id: meal.id, client_id: clientId, food_id: it.food_id, grams: it.grams, position: ii })));
       if (iErr) return fail("Couldn't copy the meals. Please try again.");
+      // Options 2 to 5 (SQL 0070). Before it's run, the plan copies without them.
+      if (m.options?.length) await insertMealOptions(supabase, meal.id as string, clientId, m.options);
     }
   }
   return { missing, cardio: false, id: plan.id as string };
@@ -405,10 +409,11 @@ async function planBody(supabase: Supa, planId: string, clientId: string) {
   // Adam's day types only: the client's own days stay with them.
   const { data: days } = await supabase
     .from("day_types")
-    .select("*, plan_meals(name, notes, position, plan_meal_items(food_id, grams, position, foods(name)))")
+    .select("*, plan_meals(id, name, notes, position, plan_meal_items(food_id, grams, position, foods(name)))")
     .eq("plan_id", plan.id)
     .eq("client_made", false)
     .order("position");
+  const opts = await loadMealOptions(supabase, (days ?? []).flatMap((d) => ((d.plan_meals ?? []) as { id: string }[]).map((m) => m.id)));
   return nutritionBody({
     style: plan.style,
     notes: plan.notes && !plan.notes.startsWith("AI draft.") ? plan.notes : null,
@@ -422,6 +427,7 @@ async function planBody(supabase: Supa, planId: string, clientId: string) {
           items: [...(m.plan_meal_items ?? [])]
             .sort((a, b) => a.position - b.position)
             .map((it) => ({ food_id: it.food_id, food: (it.foods as { name: string } | null)?.name, grams: Number(it.grams) })),
+          options: opts.get(m.id) ?? [],
         })),
     })),
   });

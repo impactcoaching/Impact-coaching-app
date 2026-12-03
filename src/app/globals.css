@@ -1197,6 +1197,18 @@ a.ov-row:hover .n b { color: var(--pink-hi); }
 .rm-msadd { display: grid; grid-template-columns: minmax(0, 1fr) 150px 110px auto; gap: 8px; }
 @media (max-width: 560px) { .rm-msadd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .rm-msadd > input:first-of-type { grid-column: 1 / -1; } .rm-msadd > button { grid-column: 1 / -1; } }
 
+/* Meal options (0070): option tabs on a planned meal, coach builder and client Food page */
+.otabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.otabs::-webkit-scrollbar { display: none; }
+.otabs .mini { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.otabs .mini[aria-pressed="true"] { border-color: var(--pink); color: var(--fg); background: var(--pink-soft); }
+.otabs .mini.off { border-style: dashed; }
+.otabs .mini.add { color: var(--muted); border-style: dashed; }
+.okline { color: var(--ok, #5fd39a); font-size: 12.5px; }
+.sug { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.03); color: var(--fg); text-align: left; font: inherit; cursor: pointer; }
+.sug[aria-pressed="true"] { border-color: rgba(var(--pink-rgb), .6); }
+.sug .tick { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--muted); display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+.sug[aria-pressed="true"] .tick { background: var(--pink); border-color: var(--pink); color: #fff; }
 /* ---------- recipe library (0067) ---------- */
 .recipe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); gap: 10px; }
 .recipe-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--fg); text-decoration: none; min-width: 0; }

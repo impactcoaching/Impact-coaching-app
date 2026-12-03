@@ -29,6 +29,7 @@ import {
   type Totals,
 } from "@/lib/nutrition";
 import { COACH_NAME, HE, HIM, HIS } from "@/lib/brand";
+import { loggedOption, optionName, pickedMeal } from "@/lib/meal-options";
 import { RecipeThumb } from "@/components/RecipeThumb";
 import { recipesThatFit, servingsText, type Recipe } from "@/lib/recipes";
 
@@ -155,7 +156,37 @@ export function Diary({
     [eats, dietaryNeeds, dayTypes, byId],
   );
   const totals = sum(logs);
-  const t = current;
+  // Meal options (0070): which option they're having for each meal today. What they logged wins; else what they tapped (kept on this phone).
+  const picksKey = `impact-picks:${userId}:${date}:${current?.id ?? ""}`;
+  const [tapped, setTapped] = useState<Record<number, number>>({});
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(picksKey) ?? "{}");
+      if (v && typeof v === "object") setTapped(v as Record<number, number>);
+    } catch {
+      /* nothing saved */
+    }
+  }, [picksKey]);
+  const picks = useMemo(() => {
+    const out: Record<number, number> = {};
+    current?.meals.forEach((m, mi) => {
+      if (!m.options?.length) return;
+      const logged = loggedOption(m, logs.filter((l) => l.meal === m.name && l.food_id).map((l) => l.food_id as string));
+      out[mi] = Math.min(logged ?? tapped[mi] ?? 0, m.options.length);
+    });
+    return out;
+  }, [current, logs, tapped]);
+  function pick(mi: number, n: number) {
+    setMealSwaps((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => key !== String(mi))));
+    const next = { ...tapped, [mi]: n };
+    setTapped(next);
+    try {
+      localStorage.setItem(picksKey, JSON.stringify(next));
+    } catch {
+      /* private browsing */
+    }
+  }
+  const t = useMemo(() => (current ? { ...current, meals: current.meals.map((m, mi) => pickedMeal(m, picks[mi] ?? 0)) } : null), [current, picks]);
   const left = t?.kcal ? t.kcal - totals.kcal : null;
   const base = style === "plan" && t?.meals.length ? t.meals.map((m) => m.name) : DEFAULT_MEALS;
   // Extra meals the client added (e.g. Meal 5, Meal 6), kept on this phone so they show every day. They go before Snacks.
@@ -208,7 +239,7 @@ export function Diary({
   const mealBase = (mi: number) => mealSwaps[mi]?.items ?? t!.meals[mi].items;
   const itemFor = (mi: number, ii: number) => {
     const base = mealBase(mi)[ii];
-    return swaps[`${mi}:${ii}`] ?? base;
+    return swaps[`${mi}.${picks[mi] ?? 0}:${ii}`] ?? base;
   };
   /** A starting name for a saved meal: its first two foods, e.g. "Greek yoghurt and Granola". */
   const mealName = (rows: LogRow[]) =>
@@ -397,6 +428,17 @@ export function Diary({
       {style === "plan" && t?.meals.length ? (
         <div className="card" data-tour="meals">
           <h2>Your meals</h2>
+          {t.meals.some((_, mi) => current?.meals[mi]?.options?.length) ? (
+            (() => {
+              const pt = sum(t.meals.flatMap((m, mi) => m.items.map((_, ii) => itemFor(mi, ii))).map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));
+              return (
+                <span className="muted small">
+                  Pick one of each. Today&apos;s picks come to <b style={{ color: "var(--fg)" }}>{energyText(pt.kcal, kj)}</b> · P {Math.round(pt.protein_g)} · C {Math.round(pt.carbs_g)} · F {Math.round(pt.fat_g)}
+                  {t.kcal ? `, against ${t.kcal.toLocaleString("en-GB")} kcal` : ""}.
+                </span>
+              );
+            })()
+          ) : null}
           {t.meals.map((m, mi) => {
             const items = mealBase(mi).map((_, ii) => itemFor(mi, ii));
             const recipeId = mealSwaps[mi]?.recipe_id ?? m.recipe_id ?? null;
@@ -449,6 +491,21 @@ export function Diary({
                     </div>
                   )}
                 </div>
+                {current?.meals[mi]?.options?.length && !own ? (
+                  <div className="otabs" role="group" aria-label={`${m.name} options`}>
+                    {[current.meals[mi], ...current.meals[mi].options!].map((op, k) => (
+                      <button
+                        key={k}
+                        className="mini"
+                        aria-pressed={(picks[mi] ?? 0) === k}
+                        disabled={busy || (done && (picks[mi] ?? 0) !== k)}
+                        onClick={() => pick(mi, k)}
+                      >
+                        {k === 0 ? optionName(current.meals[mi].items, byId) : (op as { name: string }).name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 {own ? (
                   <div className="row" style={{ justifyContent: "space-between" }}>
                     <span className="muted small">Plan was {energyText(mt.kcal, kj)}</span>
@@ -477,7 +534,7 @@ export function Diary({
                   ? null
                   : items.map((it, ii) => {
                       const f = byId.get(it.food_id);
-                      const swapped = !!swaps[`${mi}:${ii}`];
+                      const swapped = !!swaps[`${mi}.${picks[mi] ?? 0}:${ii}`];
                       return (
                         <div key={ii} className="frow">
                           <span>
@@ -740,7 +797,7 @@ export function Diary({
               const r = await updateFoodLog({ id: row.id, grams: g, meal, food_id: f.id });
               if (r.error) return r;
             }
-            setSwaps((cur) => ({ ...cur, [`${swap.meal}:${swap.item}`]: { food_id: f.id, grams: g } }));
+            setSwaps((cur) => ({ ...cur, [`${swap.meal}.${picks[swap.meal] ?? 0}:${swap.item}`]: { food_id: f.id, grams: g } }));
             setSwap(null);
           }}
         />

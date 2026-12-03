@@ -7,6 +7,8 @@ import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
 import { DietaryEdit } from "@/components/DietaryEdit";
 import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { PlanBuilder } from "./PlanBuilder";
+import { loadMealOptions, templateCandidates } from "@/lib/meal-options-server";
+import { recipeCandidates } from "@/lib/meal-options";
 import { loadAllRecipes } from "@/lib/recipes-server";
 import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
@@ -79,6 +81,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   ]);
   const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
 
+  const options = await loadMealOptions(supabase, mealIds);
+  const candidates = plan ? [...(await templateCandidates(supabase, (foods ?? []) as Food[])), ...recipeCandidates(recipes)] : [];
   const dayTypes: DayType[] = ((days ?? []) as unknown as DayRow[]).map(({ plan_meals, position: _p, ...d }) => {
     void _p;
     return {
@@ -92,6 +96,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
           items: [...m.plan_meal_items].sort((a, b) => a.position - b.position).map((it) => ({ food_id: it.food_id, grams: Number(it.grams) })),
           recipe_id: linkOf.get(m.id)?.recipe_id ?? null,
           recipe_servings: linkOf.get(m.id)?.recipe_servings != null ? Number(linkOf.get(m.id)!.recipe_servings) : null,
+          options: options.get(m.id) ?? [],
         })),
     };
   });
@@ -208,6 +213,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
             initialNotes={plan.notes}
             initialDays={dayTypes}
             foods={(foods ?? []) as Food[]}
+            candidates={candidates}
+            rules={{ eats: intake?.eats ?? null, dietaryNeeds: intake?.dietary_needs ?? null, allergies: (intake?.allergies as string[] | null) ?? [], country: c.country }}
             clientFirst={first}
             country={c.country}
             kj={kj}

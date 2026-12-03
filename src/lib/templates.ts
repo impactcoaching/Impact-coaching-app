@@ -26,7 +26,8 @@ export type TemplateCardio = { weekly_minutes: number; daily_steps: number | nul
 export type TrainingBody = { notes: string | null; workouts: TemplateWorkout[]; cardio: TemplateCardio | null };
 
 export type TemplateItem = { food_id?: string; food?: string; grams: number };
-export type TemplateMeal = { name: string; notes: string | null; items: TemplateItem[] };
+export type TemplateOption = { name: string; notes: string | null; items: TemplateItem[] };
+export type TemplateMeal = { name: string; notes: string | null; items: TemplateItem[]; options?: TemplateOption[] };
 export type TemplateDay = {
   name: string;
   weekdays: number[];
@@ -132,6 +133,11 @@ export function trainingBody(raw: unknown): TrainingBody {
 }
 
 /** Read a nutrition body safely, filling in defaults for anything left out. */
+const tItems = (raw: unknown): TemplateItem[] =>
+  arr<Record<string, unknown>>(raw)
+    .map((it) => ({ food_id: s(it.food_id) ?? undefined, food: s(it.food) ?? undefined, grams: n(it.grams) ?? 0 }))
+    .filter((it) => it.grams > 0);
+
 export function nutritionBody(raw: unknown): NutritionBody {
   const b = (raw ?? {}) as Record<string, unknown>;
   const style = (["macros", "plan", "portions"].includes(String(b.style)) ? b.style : "macros") as Style;
@@ -157,9 +163,12 @@ export function nutritionBody(raw: unknown): NutritionBody {
       meals: arr<Record<string, unknown>>(d.meals).map((m, mi) => ({
         name: s(m.name) ?? `Meal ${mi + 1}`,
         notes: s(m.notes),
-        items: arr<Record<string, unknown>>(m.items)
-          .map((it) => ({ food_id: s(it.food_id) ?? undefined, food: s(it.food) ?? undefined, grams: n(it.grams) ?? 0 }))
-          .filter((it) => it.grams > 0),
+        items: tItems(m.items),
+        // Options 2 to 5 (SQL 0070).
+        options: arr<Record<string, unknown>>(m.options)
+          .map((o, oi) => ({ name: s(o.name) ?? `Option ${oi + 2}`, notes: s(o.notes), items: tItems(o.items) }))
+          .filter((o) => o.items.length)
+          .slice(0, 4),
       })),
     })),
   };
@@ -194,18 +203,21 @@ export function resolveFoods(body: NutritionBody, foods: { id: string; name: str
   // Unbranded foods win a name clash, so "Chicken breast" means the plain one.
   [...foods].sort((a, b) => Number(!!b.brand) - Number(!!a.brand)).forEach((f) => byName.set(key(f.name), f));
   const missing = new Set<string>();
+  const resolve = (items: TemplateItem[]) =>
+    items.flatMap((it) => {
+      const hit = it.food_id && ids.has(it.food_id) ? ids.get(it.food_id)! : it.food ? byName.get(key(it.food)) : undefined;
+      if (!hit) {
+        missing.add(it.food ?? "A food that's been deleted");
+        return [];
+      }
+      return [{ food_id: hit.id, food: hit.name, grams: it.grams }];
+    });
   const day_types = body.day_types.map((d) => ({
     ...d,
     meals: d.meals.map((m) => ({
       ...m,
-      items: m.items.flatMap((it) => {
-        const hit = it.food_id && ids.has(it.food_id) ? ids.get(it.food_id)! : it.food ? byName.get(key(it.food)) : undefined;
-        if (!hit) {
-          missing.add(it.food ?? "A food that's been deleted");
-          return [];
-        }
-        return [{ food_id: hit.id, food: hit.name, grams: it.grams }];
-      }),
+      items: resolve(m.items),
+      options: (m.options ?? []).map((o) => ({ ...o, items: resolve(o.items) })).filter((o) => o.items.length),
     })),
   }));
   return { day_types, missing: [...missing] };
