@@ -30,6 +30,8 @@ import { StreakCard } from "@/components/home/StreakCard";
 import { UpgradeCard } from "@/components/home/UpgradeCard";
 import { upgradeNudge } from "@/lib/upgrade";
 import { COACH_NAME, HE, HIM, cap } from "@/lib/brand";
+import { loadClientVault } from "@/lib/vault-server";
+import { isNew } from "@/lib/vault";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -94,6 +96,9 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       })()
     : null;
   const showPrep = !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
+  // Vault: shown in the quick links once something is shared with them (0065).
+  const vault = pending ? null : await loadClientVault(supabase, profile);
+  const vaultNew = vault ? vault.items.filter((i) => isNew(i.created_at)).length : 0;
   const holidayFood = away ? holiday!.food : "track";
   const holidayRest = away && holiday!.train === "rest";
   // Supplements to tick today. Training/rest day ones only show on those days, when the programme has set days.
@@ -236,6 +241,12 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
             {Icon.camera}
             Progress photos
           </Link>
+          {vault?.folders.length ? (
+            <Link href="/app/vault">
+              {Icon.vault}
+              Vault{vaultNew ? <span className="chip pink" style={{ marginLeft: "auto", padding: "1px 8px" }}>{vaultNew} new</span> : null}
+            </Link>
+          ) : null}
           {holiday ? null : (
             <Link href="/app/holiday">
               {Icon.sun}

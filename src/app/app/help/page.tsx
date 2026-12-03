@@ -4,6 +4,8 @@ import { ARTICLES, CATEGORIES, MOST_ASKED, articlesFor, helpPlanFor, usesSupport
 import { loadExtraArticles } from "@/lib/support-server";
 import { HelpSearch } from "./HelpSearch";
 import { StillStuck } from "@/components/StillStuck";
+import { loadClientVault } from "@/lib/vault-server";
+import { COACH_NAME } from "@/lib/brand";
 
 /** Help centre (Adam, 1 Dec 2026 NZ). Every plan sees it, with articles for their plan. */
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ cat?: string }> }) {
@@ -39,6 +41,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
     );
   }
 
+  const vault = await loadClientVault(supabase, profile);
   const popular = MOST_ASKED[plan].map((s) => ARTICLES.find((a) => a.slug === s)).filter((a) => a && all.includes(a));
   return (
     <>
@@ -60,6 +63,12 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           ) : null;
         })}
       </div>
+      {vault.folders.length ? (
+        <Link href="/app/vault" className="card" style={{ textDecoration: "none", color: "var(--fg)", gap: 2 }}>
+          <b>Your Vault</b>
+          <span className="muted small">Guides, videos and links from {COACH_NAME}</span>
+        </Link>
+      ) : null}
       <span className="eyebrow">Most asked</span>
       <div className="help-list">
         {popular.map((a) => (
