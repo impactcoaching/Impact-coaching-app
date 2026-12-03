@@ -2,6 +2,11 @@
 // Card details never touch this app: people pay on Stripe's own checkout page.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+/** Card payments for coaching packages need only the secret key (prices are made by the app). */
+export function stripeKeyReady() {
+  return !!process.env.STRIPE_SECRET_KEY;
+}
+
 export function stripeReady() {
   return !!process.env.STRIPE_SECRET_KEY && !!process.env.STRIPE_PRICE_SELF_GUIDED;
 }

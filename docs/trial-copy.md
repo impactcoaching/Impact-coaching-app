@@ -37,7 +37,9 @@ Takes about 30 minutes. You'll need the other coach's name, email address and (o
 
    Optional: `NEXT_PUBLIC_ACCENT` (a colour like `#4f9dff`; plain blue if left out), `NEXT_PUBLIC_WORDMARK` (the word top left; the first word of the business name if left out), `NEXT_PUBLIC_COACH_COUNTRY` (New Zealand if left out).
 
-   Leave out everything Stripe, Resend and Anthropic. Self-guided, the free trial, reminder emails and the AI helpers stay off in the copy.
+   Leave out Resend and Anthropic, and `STRIPE_PRICE_SELF_GUIDED`. Self-guided, the free trial, reminder emails and the AI helpers stay off in the copy.
+
+   Card payments for the coach's own packages (optional, see "Taking payments" below): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SUPABASE_SERVICE_ROLE_KEY`, plus `NEXT_PUBLIC_CURRENCY` (`nzd`, `aud`, `gbp`, `usd`, `eur` or `cad`; pounds if left out).
 4. Press **Deploy**.
 5. **Settings > Functions > Function Region**: pick the same city as the database (Sydney, `syd1`, or London, `lhr1`), save, then **Deployments > ... > Redeploy**. Keeping the app server next to the database keeps it quick.
 
@@ -52,6 +54,18 @@ where id = (select id from auth.users where email = 'THEIR EMAIL');
 ```
 
 3. They sign out and back in, and land on the coach side. To add their client: **Clients > Add client**, then send the link it gives them.
+
+## Taking payments (optional)
+
+The coach can sell their own packages in the app (Payments), paid by card into **their own** Stripe account. You never handle their money.
+
+1. The coach makes a Stripe account and gives you (or adds in Vercel themselves) the **secret key** from Developers > API keys. Start with a test key (`sk_test_...`).
+2. In their Stripe: **Developers > Webhooks > Add destination**, URL `https://THEIR-COPY-ADDRESS/api/stripe/webhook`, events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Copy its signing secret (`whsec_...`).
+3. In the copy's Vercel: add `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (Supabase > Project Settings > API keys, the secret one) and `NEXT_PUBLIC_CURRENCY`, then redeploy. Mark the two Stripe keys and the service key Sensitive; never the `NEXT_PUBLIC_` ones.
+4. In their Stripe: **Settings > Billing > Customer portal**: turn on "update payment method", "cancel subscriptions" and "invoice history", so clients can manage their card from the app.
+5. The coach adds packages on **Payments**, then on a client's Overview sets the package and "Card, in the app". The client sees "Your coaching package is ready to pay".
+
+A client whose payment fails gets 7 days, then their plan pauses (Home, Payments and Help stay open) until it's paid. Clients not set up for payments are never paused.
 
 ## Good to know
 

@@ -29,6 +29,8 @@ import {
   type Totals,
 } from "@/lib/nutrition";
 import { COACH_NAME, HE, HIM, HIS } from "@/lib/brand";
+import { RecipeThumb } from "@/components/RecipeThumb";
+import { recipesThatFit, servingsText, type Recipe } from "@/lib/recipes";
 
 export type LogRow = Totals & { id: string; meal: string; name: string; grams: number | null; eating_out: boolean; food_id?: string | null };
 export type SavedMeal = { id: string; name: string; items: { food_id: string; grams: number }[] };
@@ -85,7 +87,10 @@ export function Diary({
   loggedDays = [],
   saved = [],
   yesterday = {},
+  recipes = [],
 }: {
+  /** Recipes this client can see (SQL 0067): shown on plan meals made from one, and offered by Swap meal. */
+  recipes?: Recipe[];
   userId: string;
   date: string;
   today: string;
@@ -121,6 +126,9 @@ export function Diary({
   const [picker, setPicker] = useState<{ meal: string; eatingOut?: boolean } | null>(null);
   const [swap, setSwap] = useState<{ meal: number; item: number } | null>(null);
   const [swaps, setSwaps] = useState<Record<string, { food_id: string; grams: number }>>({});
+  // A whole meal swapped for a recipe, by meal index (for today only, like single-food swaps).
+  const [mealSwaps, setMealSwaps] = useState<Record<number, { recipe_id: string; servings: number; items: { food_id: string; grams: number }[] }>>({});
+  const [mealSwap, setMealSwap] = useState<number | null>(null);
   const [showPlan, setShowPlan] = useState<number[]>([]);
   const [outPanel, setOutPanel] = useState(false);
   const [edit, setEdit] = useState<{ id: string; grams: string; meal: string } | null>(null);
@@ -197,8 +205,9 @@ export function Diary({
     run(() => saveDay({ date, portions: next }));
   }
 
+  const mealBase = (mi: number) => mealSwaps[mi]?.items ?? t!.meals[mi].items;
   const itemFor = (mi: number, ii: number) => {
-    const base = t!.meals[mi].items[ii];
+    const base = mealBase(mi)[ii];
     return swaps[`${mi}:${ii}`] ?? base;
   };
   /** A starting name for a saved meal: its first two foods, e.g. "Greek yoghurt and Granola". */
@@ -389,7 +398,10 @@ export function Diary({
         <div className="card" data-tour="meals">
           <h2>Your meals</h2>
           {t.meals.map((m, mi) => {
-            const items = m.items.map((_, ii) => itemFor(mi, ii));
+            const items = mealBase(mi).map((_, ii) => itemFor(mi, ii));
+            const recipeId = mealSwaps[mi]?.recipe_id ?? m.recipe_id ?? null;
+            const recipe = recipeId ? recipes.find((r) => r.id === recipeId) : null;
+            const servings = mealSwaps[mi]?.servings ?? m.recipe_servings ?? 1;
             const mt = sum(items.map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));
             const rows = logs.filter((l) => l.meal === m.name);
             // Logged the plan (every planned food is in the diary), or had their own instead.
@@ -429,6 +441,11 @@ export function Diary({
                       <button className="link small" onClick={() => setPicker({ meal: m.name })} disabled={busy}>
                         Had my own
                       </button>
+                      {recipes.length && !rows.length ? (
+                        <button className="link small" onClick={() => setMealSwap(mi)} disabled={busy}>
+                          Swap meal
+                        </button>
+                      ) : null}
                     </div>
                   )}
                 </div>
@@ -442,6 +459,18 @@ export function Diary({
                       {folded ? "Show plan" : "Hide plan"}
                     </button>
                   </div>
+                ) : null}
+                {!folded && recipe ? (
+                  <Link href={`/app/vault/recipes/${recipe.id}?s=${servings}&meal=${encodeURIComponent(m.name)}`} className="recipe-line">
+                    <RecipeThumb recipe={recipe} className="recipe-thumb" />
+                    <span>
+                      <b className="small">{recipe.title}</b>
+                      {mealSwaps[mi] ? <span className="chip pink" style={{ marginLeft: 6 }}>swapped</span> : null}
+                      <span className="muted small" style={{ display: "block" }}>
+                        {servingsText(servings)} · <span style={{ color: "var(--pink-hi)", fontWeight: 600 }}>View recipe ›</span>
+                      </span>
+                    </span>
+                  </Link>
                 ) : null}
                 {!folded && m.notes ? <span className="muted small">{m.notes}</span> : null}
                 {folded
@@ -715,6 +744,88 @@ export function Diary({
             setSwap(null);
           }}
         />
+      ) : null}
+
+      {mealSwap !== null && t?.meals[mealSwap] ? (
+        <>
+          <div className="scrim" onClick={() => setMealSwap(null)} />
+          <aside className="panel sheet" role="dialog" aria-label={`Swap ${t.meals[mealSwap].name}`}>
+            <span className="sheet-grab" aria-hidden />
+            <div className="panel-head">
+              <h2>Swap {t.meals[mealSwap].name}</h2>
+              <button className="iconbtn" onClick={() => setMealSwap(null)} aria-label="Close">
+                ✕
+              </button>
+            </div>
+            {(() => {
+              const mi = mealSwap;
+              const plan = t.meals[mi];
+              const target = sum(plan.items.map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));
+              // Only recipes that suit how they eat, with nothing they've said they're allergic to.
+              const RANK = { vegan: 0, vegetarian: 1, pescatarian: 2, any: 3 } as const;
+              const allowed = eats === "vegan" || eats === "vegetarian" || eats === "pescatarian" ? RANK[eats] : 3;
+              const suits = recipes.filter((r) => {
+                const fs = r.items.map((it) => byId.get(it.food_id));
+                if (fs.some((f) => (f?.allergens ?? []).some((x) => allergies.includes(x)))) return false;
+                if (fs.some((f) => f?.diet && RANK[f.diet] > allowed)) return false;
+                // A food we don't know the diet of: trust the recipe's tags for vegans and vegetarians.
+                if (allowed < 2 && fs.some((f) => !f?.diet)) return r.tags.includes("Vegan") || (allowed === 1 && r.tags.includes("Vegetarian"));
+                return true;
+              });
+              const fits = recipesThatFit(suits, target, byId, mealSwaps[mi]?.recipe_id ?? plan.recipe_id);
+              return (
+                <>
+                  <span className="eyebrow">{COACH_NAME}&apos;s recipes that fit</span>
+                  <span className="muted small">
+                    About {Math.round(target.kcal)} kcal and {Math.round(target.protein_g)} g protein. Servings worked out for you.
+                  </span>
+                  {fits.length ? (
+                    <div className="picker-list">
+                      {fits.map((x) => (
+                        <button
+                          key={x.recipe.id}
+                          className="recipe-fit"
+                          onClick={() => {
+                            const k = x.servings / (x.recipe.serves || 1);
+                            const items = x.recipe.items.map((it) => ({ food_id: it.food_id, grams: Math.max(1, Math.round(it.grams * k)) }));
+                            setMealSwaps((cur) => ({ ...cur, [mi]: { recipe_id: x.recipe.id, servings: x.servings, items } }));
+                            setSwaps((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => !key.startsWith(`${mi}:`))));
+                            setMealSwap(null);
+                          }}
+                        >
+                          <RecipeThumb recipe={x.recipe} className="recipe-thumb" />
+                          <span>
+                            <b className="small">{x.recipe.title}</b>
+                            <small className="num">
+                              {servingsText(x.servings)} · {energyText(x.totals.kcal, kj)} · {Math.round(x.totals.protein_g)} g protein
+                            </small>
+                          </span>
+                          <span className={`chip${Math.abs(x.off) <= 25 ? " pink" : ""}`}>
+                            {Math.abs(x.off) <= 25 ? "About the same" : `${x.off > 0 ? "+" : "−"}${Math.round(Math.abs(x.off))} kcal`}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="muted small">None of the recipes fit this meal&apos;s numbers. You can still swap single foods with the Swap buttons.</span>
+                  )}
+                  {mealSwaps[mi] ? (
+                    <button
+                      className="btn"
+                      onClick={() => {
+                        setMealSwaps((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => key !== String(mi))));
+                        setSwaps((cur) => Object.fromEntries(Object.entries(cur).filter(([key]) => !key.startsWith(`${mi}:`))));
+                        setMealSwap(null);
+                      }}
+                    >
+                      Back to the planned meal
+                    </button>
+                  ) : null}
+                </>
+              );
+            })()}
+          </aside>
+        </>
       ) : null}
 
       {savedFor ? (

@@ -135,7 +135,8 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
     for (const [mi, m] of meals.entries()) {
       const { data: meal, error } = await supabase
         .from("plan_meals")
-        .insert({ day_type_id: dayId, client_id: clientId, name: m.name, notes: m.notes, position: mi })
+        // Recipe link only sent when there is one, so plans still save before SQL 0067 has been run.
+        .insert({ day_type_id: dayId, client_id: clientId, name: m.name, notes: m.notes, position: mi, ...(m.recipe_id ? { recipe_id: m.recipe_id, recipe_servings: m.recipe_servings ?? 1 } : {}) })
         .select("id")
         .single();
       if (error || !meal) return { error: "Couldn't save the meals. Please try again." };

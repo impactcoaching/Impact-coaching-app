@@ -6,6 +6,7 @@ import { stripe, type StripeSubscription } from "@/lib/stripe";
 const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
 const KNOWN = new Set(["incomplete", "incomplete_expired", "trialing", "active", "past_due", "unpaid", "canceled", "paused"]);
 const UUID = /^[0-9a-f-]{36}$/i;
+const LIVE = new Set(["trialing", "active", "past_due", "unpaid"]);
 
 export async function saveSubscription(sub: StripeSubscription, clientHint?: string | null) {
   const db = adminClient();
@@ -14,8 +15,22 @@ export async function saveSubscription(sub: StripeSubscription, clientHint?: str
   const { data: found } = await db.from("subscriptions").select("client_id, past_due_since, status").eq("stripe_subscription_id", sub.id).maybeSingle();
   const clientId = found?.client_id ?? (UUID.test(sub.metadata?.client_id ?? "") ? sub.metadata!.client_id : clientHint && UUID.test(clientHint) ? clientHint : null);
   if (!clientId) return;
-  const { data: row } = found ? { data: found } : await db.from("subscriptions").select("client_id, past_due_since, status").eq("client_id", clientId).maybeSingle();
+  const { data: row } = found ? { data: found } : await db.from("subscriptions").select("client_id, past_due_since, status, stripe_subscription_id").eq("client_id", clientId).maybeSingle();
   const status = KNOWN.has(sub.status) ? sub.status : "incomplete";
+  // One row per client. A different subscription that has ended (say the old self-guided one, stopped when they
+  // moved to a coaching package) must not overwrite the one they're paying now.
+  const other = row && "stripe_subscription_id" in row && row.stripe_subscription_id && row.stripe_subscription_id !== sub.id ? (row.stripe_subscription_id as string) : null;
+  if (other && !LIVE.has(status) && LIVE.has(row!.status as string)) return;
+  // Coaching packages (0068) say which package and option on the subscription.
+  const coaching = sub.metadata?.kind === "coaching" && UUID.test(sub.metadata?.package_id ?? "");
+  // Paying for coaching while an older subscription is still running: stop the older one, so nobody pays twice.
+  if (coaching && other && LIVE.has(status) && LIVE.has(row!.status as string)) {
+    try {
+      await stripe("DELETE", `subscriptions/${other}`);
+    } catch (e) {
+      console.error("[stripe] couldn't stop the older subscription", other, e);
+    }
+  }
   const failing = status === "past_due" || status === "unpaid";
   const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null;
   const { error } = await db.from("subscriptions").upsert(
@@ -29,6 +44,7 @@ export async function saveSubscription(sub: StripeSubscription, clientHint?: str
       cancel_at_period_end: !!sub.cancel_at_period_end,
       past_due_since: failing ? (row?.past_due_since ?? new Date().toISOString()) : null,
       ...(sub.trial_end ? { trial_used: true } : {}),
+      ...(coaching ? { package_id: sub.metadata!.package_id, choice: sub.metadata?.choice === "upfront" ? "upfront" : "monthly" } : {}),
     },
     { onConflict: "client_id" },
   );

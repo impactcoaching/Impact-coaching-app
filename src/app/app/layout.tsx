@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { SITE_DOMAIN } from "@/lib/brand";
+import { headers } from "next/headers";
 import { Brand } from "@/components/Brand";
 import { Icon } from "@/components/Icons";
 import { NavLink } from "@/components/NavLink";
@@ -13,6 +14,10 @@ import { trialOver } from "@/lib/trial";
 import { subscriptionOk } from "@/lib/self-guided";
 import { SubBanner } from "@/components/SubBanner";
 import { WorkoutInProgress } from "@/components/WorkoutInProgress";
+import { PaymentBlocked } from "@/components/PaymentBlocked";
+import { loadClientPayment } from "@/lib/payments-server";
+import { allowedWhenBlocked, longDay } from "@/lib/payments";
+import { todayIn } from "@/lib/nutrition";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const { supabase, profile, mode } = await requireClientView();
@@ -30,6 +35,24 @@ export default async function ClientLayout({ children }: { children: React.React
     : !sub || sub.status === "none" || sub.status.startsWith("incomplete")
       ? "Add your card to start your free days and unlock your plan."
       : "Your subscription isn't active, so you can look back at everything but not add anything new.";
+  // Coaching packages paid in the app (0068). Nobody without a package set up is ever paused.
+  const coached = profile.role === "client" && ["active", "paused"].includes(profile.status);
+  const pay = coached ? (await loadClientPayment(supabase, profile.id, todayIn(profile.time_zone))).state : null;
+  const blocked = pay?.state === "blocked" ? pay : null;
+  const path = (await headers()).get("x-pathname") ?? "";
+  const onHome = path === "/app" || !path;
+  // Paused for payment: Home (which says why and how to pay), paying, and Help only.
+  if (blocked && mode === "client" && path && !allowedWhenBlocked(path)) redirect("/app");
+  const payNote =
+    pay?.state === "failing"
+      ? pay.reason === "failed"
+        ? `Your last payment didn't go through. Pay before ${longDay(pay.pauseOn)} to keep your plan open.`
+        : pay.reason === "bank"
+          ? `Your next payment is due. Pay by bank transfer before ${longDay(pay.pauseOn)} to keep your plan open.`
+          : `Your coaching needs paying before ${longDay(pay.pauseOn)} to keep your plan open.`
+      : pay?.state === "due"
+        ? "Your coaching package is ready to pay."
+        : null;
   return (
     <>
       {mode === "client" && profile.intro_seen_at === null ? <IntroReel first={first} /> : null}
@@ -38,6 +61,11 @@ export default async function ClientLayout({ children }: { children: React.React
           <Brand href="/app" />
           {mode === "client" ? (
             <div className="capp-top-right">
+              {pay && pay.state !== "none" ? (
+                <Link href="/app/pay" className="small no-play" style={{ color: "var(--fg)" }}>
+                  Payments
+                </Link>
+              ) : null}
               <Link href="/app/help" className="small" style={{ color: "var(--fg)", display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.help}</span>Help
               </Link>
@@ -75,16 +103,24 @@ export default async function ClientLayout({ children }: { children: React.React
           </>
         ) : null}
         {mode !== "me" && subNote ? <SubBanner text={subNote} /> : null}
+        {payNote && path !== "/app/pay" ? (
+          <Link href="/app/pay" className="alert no-play" style={{ textDecoration: "none", color: "var(--fg)" }}>
+            {payNote} <b>Sort it here ›</b>
+          </Link>
+        ) : null}
         {mode === "view" ? (
           <fieldset disabled className="readonly">
-            {children}
+            {blocked && onHome ? <PaymentBlocked state={blocked} first={first || "there"} readOnly /> : children}
           </fieldset>
+        ) : blocked && onHome ? (
+          <PaymentBlocked state={blocked} first={first || "there"} readOnly={false} />
         ) : (
           children
         )}
       </div>
       {mode !== "view" ? <WorkoutInProgress userId={profile.id} /> : null}
-      <div className="tabbar">
+      {blocked && mode === "client" ? null : (
+        <div className="tabbar">
         <nav aria-label="Main">
           <NavLink href="/app" exact>{Icon.home}Home</NavLink>
           <NavLink href="/app/train">{Icon.train}Train</NavLink>
@@ -96,8 +132,9 @@ export default async function ClientLayout({ children }: { children: React.React
             <NavLink href="/app/messages">{Icon.chat}Messages</NavLink>
           )}
         </nav>
-      </div>
-      {mode === "client" ? <Tour /> : null}
+        </div>
+      )}
+      {mode === "client" && !blocked ? <Tour /> : null}
     </>
   );
 }

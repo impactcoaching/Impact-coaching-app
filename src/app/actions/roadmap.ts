@@ -1,0 +1,218 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireCoach } from "@/lib/auth";
+import { addDays, todayIn } from "@/lib/nutrition";
+import { stageBasics } from "@/lib/stage-server";
+import { applyRoadmap, latestWeight } from "@/lib/roadmap-server";
+import { PHASE_KINDS, kindLabel, kindWeeks, type PhaseKind } from "@/lib/roadmap";
+
+const uuid = z.string().uuid();
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const optDate = z.union([date, z.literal("")]).optional().transform((v) => v || null);
+const optId = z.union([uuid, z.literal("")]).optional().transform((v) => v || null);
+const KINDS = PHASE_KINDS.map((k) => k.value) as [PhaseKind, ...PhaseKind[]];
+const MODULES = ["general", "fat_loss", "off_season", "prep_female", "prep_male"] as const;
+
+const page = (clientId: string) => `/coach/clients/${clientId}/roadmap`;
+function done(clientId: string, flag?: string): never {
+  revalidatePath(page(clientId));
+  revalidatePath(`/coach/clients/${clientId}`);
+  revalidatePath("/app");
+  revalidatePath("/app/roadmap");
+  redirect(flag ? `${page(clientId)}?rm=${flag}` : page(clientId));
+}
+
+async function clientOf(supabase: Awaited<ReturnType<typeof requireCoach>>["supabase"], id: string) {
+  const { data } = await supabase.from("profiles").select("id, time_zone").eq("id", id).maybeSingle();
+  return data as { id: string; time_zone: string | null } | null;
+}
+
+/** Show or hide the roadmap for this client. */
+export async function setRoadmapOn(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.parse(form.get("client_id"));
+  const on = form.get("on") === "true";
+  const { error } = await supabase.from("client_settings").upsert({ client_id: id, roadmap_on: on }, { onConflict: "client_id" });
+  done(id, error ? "sql" : undefined);
+}
+
+/** A sensible start date for a new phase: after the last one, or around the show for peak week and reverse diet. */
+function defaultStart(kind: PhaseKind, last: { kind: string; starts_on: string } | null, today: string, show: string | null) {
+  if (show && kind === "peak") return addDays(show, -6);
+  if (show && kind === "reverse") return addDays(show, 1);
+  if (!last) return today;
+  const after = addDays(last.starts_on, kindWeeks(last.kind) * 7);
+  return after < today ? today : after;
+}
+
+export async function addPhase(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.parse(form.get("client_id"));
+  const kind = z.enum(KINDS).parse(form.get("kind"));
+  const c = await clientOf(supabase, id);
+  if (!c) done(id);
+  const today = todayIn(c.time_zone);
+  const [{ data: last }, { showDate }] = await Promise.all([
+    supabase.from("roadmap_phases").select("kind, starts_on").eq("client_id", id).order("starts_on", { ascending: false }).limit(1).maybeSingle(),
+    stageBasics(supabase, id),
+  ]);
+  const starts_on = defaultStart(kind, last, today, showDate);
+  const { data, error } = await supabase.from("roadmap_phases").insert({ client_id: id, kind, name: kindLabel(kind), starts_on, switched_at: starts_on <= today ? new Date().toISOString() : null }).select("id").single();
+  if (error || !data) done(id, "sql");
+  revalidatePath(page(id));
+  redirect(`${page(id)}?open=${data.id}#p-${data.id}`);
+}
+
+const phaseSchema = z.object({
+  id: uuid,
+  name: z.string().trim().min(1).max(60),
+  starts_on: date,
+  programme_id: optId,
+  nutrition_plan_id: optId,
+  checkin_module: z.union([z.enum(MODULES), z.literal("")]).optional().transform((v) => v || null),
+  note: z.string().trim().max(1000).optional().transform((v) => v || null),
+  auto_switch: z.boolean(),
+});
+
+export async function savePhase(form: FormData) {
+  const { supabase } = await requireCoach();
+  const clientId = uuid.parse(form.get("client_id"));
+  const d = phaseSchema.safeParse({
+    id: form.get("id"),
+    name: form.get("name") ?? "",
+    starts_on: form.get("starts_on") ?? "",
+    programme_id: form.get("programme_id") ?? "",
+    nutrition_plan_id: form.get("nutrition_plan_id") ?? "",
+    checkin_module: form.get("checkin_module") ?? "",
+    note: form.get("note") ?? "",
+    auto_switch: form.get("auto_switch") === "on",
+  });
+  if (!d.success) done(clientId, "check");
+  const { data: before } = await supabase.from("roadmap_phases").select("starts_on, programme_id, nutrition_plan_id, checkin_module, auto_switch").eq("id", d.data.id).eq("client_id", clientId).maybeSingle();
+  if (!before) done(clientId);
+  // Changed what goes live, or when: switch again (once) when it starts, or now if it already has.
+  const changed =
+    before.starts_on !== d.data.starts_on ||
+    before.programme_id !== d.data.programme_id ||
+    before.nutrition_plan_id !== d.data.nutrition_plan_id ||
+    before.checkin_module !== d.data.checkin_module ||
+    (!before.auto_switch && d.data.auto_switch);
+  const { id, ...rest } = d.data;
+  const { error } = await supabase.from("roadmap_phases").update({ ...rest, ...(changed ? { switched_at: null } : {}) }).eq("id", id);
+  if (error) done(clientId, "sql");
+  if (changed) {
+    const c = await clientOf(supabase, clientId);
+    await applyRoadmap(clientId, c?.time_zone ?? null);
+  }
+  done(clientId);
+}
+
+export async function deletePhase(form: FormData) {
+  const { supabase } = await requireCoach();
+  const clientId = uuid.parse(form.get("client_id"));
+  await supabase.from("roadmap_phases").delete().eq("id", uuid.parse(form.get("id"))).eq("client_id", clientId);
+  done(clientId);
+}
+
+/** Fill an empty roadmap with a starting shape Adam can then change. */
+export async function quickStart(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.parse(form.get("client_id"));
+  const shape = z.enum(["competitor", "lifestyle"]).parse(form.get("shape"));
+  const c = await clientOf(supabase, id);
+  if (!c) done(id);
+  const today = todayIn(c.time_zone);
+  const { count } = await supabase.from("roadmap_phases").select("id", { count: "exact", head: true }).eq("client_id", id);
+  if (count) done(id);
+  const rows: { kind: PhaseKind; starts_on: string }[] = [];
+  let showDay: string | null = null;
+  if (shape === "lifestyle") {
+    let d = today;
+    for (const kind of ["fat_loss", "diet_break", "fat_loss", "maintenance"] as PhaseKind[]) {
+      rows.push({ kind, starts_on: d });
+      d = addDays(d, kindWeeks(kind) * 7);
+    }
+  } else {
+    const { showDate } = await stageBasics(supabase, id);
+    showDay = showDate && showDate > addDays(today, 7) ? showDate : null;
+    if (showDay) {
+      const peak = addDays(showDay, -6);
+      const prep = addDays(peak, -kindWeeks("prep") * 7);
+      if (prep > today) rows.push({ kind: "offseason", starts_on: today });
+      rows.push({ kind: "prep", starts_on: prep > today ? prep : today });
+      rows.push({ kind: "peak", starts_on: peak });
+      rows.push({ kind: "reverse", starts_on: addDays(showDay, 1) });
+    } else {
+      let d = today;
+      for (const kind of ["offseason", "prep", "peak", "reverse"] as PhaseKind[]) {
+        rows.push({ kind, starts_on: d });
+        d = addDays(d, kindWeeks(kind) * 7);
+      }
+    }
+  }
+  // Phases that have already started don't switch anything: nothing is linked yet anyway.
+  const { error } = await supabase
+    .from("roadmap_phases")
+    .insert(rows.map((r) => ({ client_id: id, kind: r.kind, name: kindLabel(r.kind), starts_on: r.starts_on, switched_at: r.starts_on <= today ? new Date().toISOString() : null })));
+  if (error) done(id, "sql");
+  if (showDay) await supabase.from("roadmap_milestones").insert({ client_id: id, title: "Show day", due_on: showDay });
+  done(id);
+}
+
+const msSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  due_on: optDate,
+  target_kg: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? Number(v.replace(",", ".")) : null))
+    .refine((v) => v == null || (Number.isFinite(v) && v >= 20 && v <= 400)),
+});
+const readMs = (form: FormData) => msSchema.safeParse({ title: form.get("title") ?? "", due_on: form.get("due_on") ?? "", target_kg: form.get("target_kg") ?? "" });
+
+export async function addMilestone(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.parse(form.get("client_id"));
+  const d = readMs(form);
+  if (!d.success) done(id, "check");
+  const start_kg = d.data.target_kg != null ? await latestWeight(supabase, id) : null;
+  const { error } = await supabase.from("roadmap_milestones").insert({ client_id: id, ...d.data, start_kg });
+  done(id, error ? "sql" : undefined);
+}
+
+export async function saveMilestone(form: FormData) {
+  const { supabase } = await requireCoach();
+  const clientId = uuid.parse(form.get("client_id"));
+  const msId = uuid.parse(form.get("id"));
+  const d = readMs(form);
+  if (!d.success) done(clientId, "check");
+  const { data: before } = await supabase.from("roadmap_milestones").select("target_kg, start_kg").eq("id", msId).maybeSingle();
+  const newTarget = before && d.data.target_kg != null && Number(before.target_kg) !== d.data.target_kg;
+  const start_kg = newTarget || (d.data.target_kg != null && before?.start_kg == null) ? await latestWeight(supabase, clientId) : undefined;
+  await supabase
+    .from("roadmap_milestones")
+    .update({ ...d.data, ...(start_kg !== undefined ? { start_kg } : {}) })
+    .eq("id", msId)
+    .eq("client_id", clientId);
+  done(clientId);
+}
+
+export async function toggleMilestone(form: FormData) {
+  const { supabase } = await requireCoach();
+  const clientId = uuid.parse(form.get("client_id"));
+  const msId = uuid.parse(form.get("id"));
+  const isDone = form.get("done") === "true";
+  await supabase.from("roadmap_milestones").update({ done_at: isDone ? null : new Date().toISOString() }).eq("id", msId).eq("client_id", clientId);
+  done(clientId);
+}
+
+export async function deleteMilestone(form: FormData) {
+  const { supabase } = await requireCoach();
+  const clientId = uuid.parse(form.get("client_id"));
+  await supabase.from("roadmap_milestones").delete().eq("id", uuid.parse(form.get("id"))).eq("client_id", clientId);
+  done(clientId);
+}

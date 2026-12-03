@@ -10,7 +10,7 @@ import { TemplateMeta } from "../../TemplateMeta";
 import { CopyToClient } from "../../CopyToClient";
 import { TemplatePlan } from "./TemplatePlan";
 
-export default async function NutritionTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ saved?: string }> }) {
+export default async function NutritionTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ saved?: string; dup?: string }> }) {
   const { tid } = await params;
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
@@ -34,6 +34,15 @@ export default async function NutritionTemplatePage({ params, searchParams }: { 
         <span>Nutrition template{range ? ` · ${range}` : ""}</span>
       </h1>
       <LibraryTabs active="nutrition" />
+      <form action={duplicateTemplate} className="row" style={{ justifyContent: "flex-end", margin: 0 }}>
+        <input type="hidden" name="template_id" value={t.id} />
+        <button className="btn small">Duplicate template</button>
+      </form>
+      {sp.dup ? (
+        <p className="alert ok small" role="status" style={{ margin: 0 }}>
+          This is your copy. Rename it below and make your changes. The original hasn&apos;t changed.
+        </p>
+      ) : null}
       {sp.saved ? (
         <p className="alert ok small" role="status" style={{ margin: 0 }}>
           Saved as a template. Give it a name and tags so it&apos;s easy to find. The client&apos;s own plan hasn&apos;t changed.
@@ -58,10 +67,6 @@ export default async function NutritionTemplatePage({ params, searchParams }: { 
       </p>
 
       <div className="tactions">
-        <form action={duplicateTemplate}>
-          <input type="hidden" name="template_id" value={t.id} />
-          <button className="btn">Duplicate template</button>
-        </form>
         <details className="danger-zone">
           <summary>Delete template</summary>
           <form action={deleteTemplate} style={{ marginTop: 8 }}>

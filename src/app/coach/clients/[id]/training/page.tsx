@@ -3,7 +3,7 @@ import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
-import { addWorkout, createProgramme, deleteWorkout, setProgrammeLive } from "@/app/actions/training";
+import { addWorkout, createProgramme, deleteWorkout, duplicateWorkout, setProgrammeLive } from "@/app/actions/training";
 import type { Exercise, PlanExercise } from "@/lib/training";
 import { Builder } from "./Builder";
 import { ProgrammeEdit } from "./ProgrammeEdit";
@@ -15,8 +15,8 @@ import { workoutDays } from "@/lib/training";
 import { WEEKDAYS } from "@/lib/cardio";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
-import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
-import { templateChoices } from "@/lib/templates-server";
+import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
+import { copyTargets, templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
 import { ClientWarmSettings, SessionBlocks } from "./WarmControls";
 import { loadWorkoutLogs, workoutLogExtras } from "@/lib/workout-logs-server";
@@ -32,12 +32,13 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   if (!c) notFound();
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
 
-  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, { count: earlierLive }] = await Promise.all([
+  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, targets, { count: earlierLive }] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     exercisesFor<Exercise>(supabase, "id, name, muscle, equipment, demo_url, cues", id, { byMuscle: true }).then((data) => ({ data })),
     loadWorkoutLogs(supabase, id, { limit: 5 }).then((data) => ({ data })),
     templateChoices(supabase, "training"),
+    copyTargets(supabase, me),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
 
@@ -105,7 +106,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
 
       <AiDraft kind="training" clientId={c.id} first={first} aiOn={aiEnabled()} />
       {trainDays}
-      <TemplateTools kind="training" clientId={c.id} planId={prog?.id ?? null} first={first} templates={templates} open={!prog && !!templates?.length} />
+      <TemplateTools kind="training" clientId={c.id} planId={prog?.id ?? null} first={first} templates={templates} targets={targets} open={!prog && !!templates?.length} />
 
       {!prog ? (
         <div className="card">
@@ -145,6 +146,12 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                 <input type="hidden" name="programme_id" value={prog.id} />
                 <button className="link">+ Add a session</button>
               </form>
+              {current ? (
+                <form action={duplicateWorkout}>
+                  <input type="hidden" name="workout_id" value={current.id} />
+                  <button className="link">Duplicate {current.name}</button>
+                </form>
+              ) : null}
             </div>
             {anyDays ? (
               <div className="week-plan" aria-label={`${first}'s week`}>
@@ -170,6 +177,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               />
             ) : null}
             <div className="row" style={{ justifyContent: "flex-end" }}>
+              {templates !== null ? <SaveAsTemplate kind="training" clientId={c.id} planId={prog.id} /> : null}
               <PdfDownload href={`/api/pdf?client=${c.id}&kind=programme&programme=${prog.id}`} label="Programme PDF" text />
               {current ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=workout&workout=${current.id}`} label={`${current.name} PDF`} text /> : null}
             </div>

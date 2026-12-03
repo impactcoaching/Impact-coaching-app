@@ -7,11 +7,12 @@ import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
 import { DietaryEdit } from "@/components/DietaryEdit";
 import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { PlanBuilder } from "./PlanBuilder";
+import { loadAllRecipes } from "@/lib/recipes-server";
 import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
-import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
-import { templateChoices } from "@/lib/templates-server";
+import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
+import { copyTargets, templateChoices } from "@/lib/templates-server";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -34,7 +35,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   // Two weeks back, for the average day; the table below shows the last 7.
   const from = addDays(today, -14);
 
-  const [{ data: intake }, { data: plan }, { data: foods }, { data: logs }, { data: dayRows }, { data: outs }, templates, { count: earlierLive }] = await Promise.all([
+  const [{ data: intake }, { data: plan }, { data: foods }, { data: logs }, { data: dayRows }, { data: outs }, templates, targets, { count: earlierLive }] = await Promise.all([
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("nutrition_plans").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${id}`).order("name"),
@@ -42,6 +43,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
     supabase.from("nutrition_days").select("log_date, day_type_id, water_ml").eq("client_id", id).gte("log_date", from).lte("log_date", today),
     supabase.from("eating_out").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     templateChoices(supabase, "nutrition"),
+    copyTargets(supabase, me),
     supabase.from("nutrition_plans").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
 
@@ -69,6 +71,14 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   const coached = c.status === "active" || c.status === "paused";
   const ownOn = c.status === "self_guided" || (coached && !ownErr && ((ownSetting as { own_days?: boolean } | null)?.own_days ?? true));
 
+  // Recipe library (0067): the recipes, and which meals were made from one. Both empty before the SQL is run.
+  const mealIds = ((days ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id));
+  const [{ recipes }, { data: links }] = await Promise.all([
+    loadAllRecipes(supabase),
+    mealIds.length ? supabase.from("plan_meals").select("id, recipe_id, recipe_servings").in("id", mealIds).not("recipe_id", "is", null) : Promise.resolve({ data: null }),
+  ]);
+  const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
+
   const dayTypes: DayType[] = ((days ?? []) as unknown as DayRow[]).map(({ plan_meals, position: _p, ...d }) => {
     void _p;
     return {
@@ -80,6 +90,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
           name: m.name,
           notes: m.notes,
           items: [...m.plan_meal_items].sort((a, b) => a.position - b.position).map((it) => ({ food_id: it.food_id, grams: Number(it.grams) })),
+          recipe_id: linkOf.get(m.id)?.recipe_id ?? null,
+          recipe_servings: linkOf.get(m.id)?.recipe_servings != null ? Number(linkOf.get(m.id)!.recipe_servings) : null,
         })),
     };
   });
@@ -145,7 +157,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
       {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check the targets, set sodium and water if you use them, then make it live.</p> : null}
       <CopiedNote name={sp.copied} missing={sp.missing} what="nutrition plan" />
       <AiDraft kind="nutrition" clientId={c.id} first={first} style={(plan?.style as string | undefined) ?? defaultStyle} aiOn={aiEnabled()} />
-      <TemplateTools kind="nutrition" clientId={c.id} planId={plan?.id ?? null} first={first} templates={templates} open={!plan && !!templates?.length} />
+      <TemplateTools kind="nutrition" clientId={c.id} planId={plan?.id ?? null} first={first} templates={templates} targets={targets} open={!plan && !!templates?.length} />
 
       {!plan ? (
         <div className="card">
@@ -180,6 +192,11 @@ export default async function NutritionPage({ params, searchParams }: { params: 
                 <button className={`btn${plan.is_live ? "" : " primary"}`}>{plan.is_live ? "Hide from client" : `Make live for ${first}`}</button>
               </form>
             </div>
+            {templates !== null ? (
+              <div className="row" style={{ justifyContent: "flex-end" }}>
+                <SaveAsTemplate kind="nutrition" clientId={c.id} planId={plan.id} />
+              </div>
+            ) : null}
             <p className="muted small" style={{ margin: 0 }}>
               Sodium and water targets are yours to set. The app never suggests changes to them.
             </p>
@@ -194,6 +211,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
             clientFirst={first}
             country={c.country}
             kj={kj}
+            recipes={recipes}
           />
         </>
       )}

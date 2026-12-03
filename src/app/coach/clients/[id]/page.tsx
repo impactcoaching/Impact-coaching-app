@@ -11,12 +11,16 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
+import { PaymentFold } from "./PaymentFold";
 import { addTask } from "@/app/actions/tasks";
 import { coachToday, loadOpenTasks } from "@/lib/tasks";
 import { dueLabel } from "@/lib/tasks-shared";
 import { TaskForm } from "@/components/tasks/TaskForm";
 import { TaskList } from "@/components/tasks/TaskList";
 import type { Profile } from "@/lib/auth";
+import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
+import { fmtDay, fmtWeekday } from "@/lib/roadmap";
+import { todayIn } from "@/lib/nutrition";
 import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, INJURY_AREAS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
 
 const label = <T extends { value: string; label: string }>(list: readonly T[], v: string | null) => list.find((x) => x.value === v)?.label ?? v ?? "–";
@@ -39,8 +43,9 @@ const CONSENT_LABEL: Record<string, string> = {
   marketing_contact: "Contact after the trial",
 };
 
-export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string }> }) {
   const { id } = await params;
+  const { pay: payNote } = await searchParams;
   const { supabase, profile } = await requireCoach();
   const { data: c } = await supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle();
   if (!c) notFound();
@@ -68,6 +73,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const today = await coachToday(profile.time_zone);
   const { tasks, ready: tasksReady } = await loadOpenTasks(supabase, c.id);
   const nextTask = tasks.find((t) => t.due_on);
+  // Roadmap (0066): a phase that has started switches its plans over, then a one-line summary.
+  if (live) await applyRoadmap(c.id, c.time_zone);
+  const rm = live ? await loadRoadmap(supabase, c.id, todayIn(c.time_zone)) : null;
+  const rmNow = rm?.spans.find((p) => p.state === "now") ?? null;
+  const rmNext = rm?.spans.find((p) => p.state === "next") ?? null;
+  const rmMs = rm?.milestones.find((m) => !m.done_at) ?? null;
   const consentYes = Object.keys(CONSENT_LABEL).filter((k) => latest.get(k)?.granted).length;
 
   return (
@@ -103,6 +114,35 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <Fold id="ov-tasks" title="Your tasks" open={tasks.length > 0} sum={tasks.length ? `${tasks.length} open${nextTask ? (nextTask.due_on! < today ? " · overdue" : ` · next ${/^(Today|Tomorrow)$/.test(dueLabel(nextTask.due_on, today)) ? dueLabel(nextTask.due_on, today).toLowerCase() : dueLabel(nextTask.due_on, today)}`) : ""}` : "none"}>
           <TaskList tasks={tasks} today={today} back={`/coach/clients/${c.id}`} showClient={false} />
           <TaskForm action={addTask} back={`/coach/clients/${c.id}`} today={today} clientId={c.id} />
+        </Fold>
+      ) : null}
+      {c.status === "active" || c.status === "paused" ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}
+      {rm?.ready && (rm.on || rm.spans.length) ? (
+        <Fold id="ov-roadmap" title="Roadmap" open sum={[rmNow ? `${rmNow.name} · wk ${rmNow.week}${rmNow.weeks ? ` of ${rmNow.weeks}` : ""}` : rmNext ? `${rmNext.name} from ${fmtDay(rmNext.starts_on)}` : "No phases", rm.on ? null : "hidden"].filter(Boolean).join(" · ")}>
+          <dl className="facts">
+            {rmNext ? (
+              <>
+                <dt>Next</dt>
+                <dd>
+                  {rmNext.name} from {fmtWeekday(rmNext.starts_on)}
+                </dd>
+              </>
+            ) : null}
+            {rmMs ? (
+              <>
+                <dt>Next milestone</dt>
+                <dd>
+                  {rmMs.title}
+                  {rmMs.due_on ? <span className="muted"> · {fmtDay(rmMs.due_on)}</span> : null}
+                </dd>
+              </>
+            ) : null}
+            <dt>Client sees it</dt>
+            <dd>{rm.on ? "Yes" : "No"}</dd>
+          </dl>
+          <Link href={`/coach/clients/${c.id}/roadmap`} className="small">
+            Open roadmap ›
+          </Link>
         </Fold>
       ) : null}
       {!intake ? (

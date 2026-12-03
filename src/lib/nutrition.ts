@@ -53,7 +53,8 @@ export type DayType = {
   meals: PlanMeal[];
 };
 
-export type PlanMeal = { id?: string; name: string; notes: string | null; items: PlanItem[] };
+/** recipe_id / recipe_servings: the meal was made from a recipe in the library (SQL 0067). */
+export type PlanMeal = { id?: string; name: string; notes: string | null; items: PlanItem[]; recipe_id?: string | null; recipe_servings?: number | null };
 export type PlanItem = { food_id: string; grams: number };
 
 export type Totals = { kcal: number; protein_g: number; carbs_g: number; fat_g: number; fibre_g: number; sodium_mg: number };
