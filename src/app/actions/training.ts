@@ -38,6 +38,33 @@ export async function addWorkout(form: FormData) {
   redirect(`${trainingPath(prog.client_id)}?w=${w?.id ?? ""}`);
 }
 
+/** A copy of one session at the end of the same programme, with its exercises, warm-up and cool-down. No set days, so it doesn't clash. */
+export async function duplicateWorkout(form: FormData) {
+  const { supabase } = await requireCoach();
+  const id = uuid.parse(form.get("workout_id"));
+  const { data: w } = await supabase.from("workouts").select("*").eq("id", id).single();
+  if (!w) return;
+  const { count } = await supabase.from("workouts").select("id", { count: "exact", head: true }).eq("programme_id", w.programme_id);
+  const { id: _id, created_at: _c, updated_at: _u, ...rest } = w;
+  void _id;
+  void _c;
+  void _u;
+  const row = { ...rest, name: `${w.name} copy`.slice(0, 60), position: count ?? 0, ...("weekdays" in w ? { weekdays: [] } : {}) };
+  const { data: copy } = await supabase.from("workouts").insert(row).select("id").single();
+  if (!copy) redirect(`${trainingPath(w.client_id)}?w=${id}`);
+  const { data: ex } = await supabase.from("workout_exercises").select("*").eq("workout_id", id).order("position");
+  if (ex?.length) {
+    const rows = ex.map(({ id: _e, created_at: _ec, ...e }) => (void _e, void _ec, { ...e, workout_id: copy.id }));
+    const { error } = await supabase.from("workout_exercises").insert(rows);
+    if (error) {
+      await supabase.from("workouts").delete().eq("id", copy.id);
+      redirect(`${trainingPath(w.client_id)}?w=${id}`);
+    }
+  }
+  revalidatePath(trainingPath(w.client_id));
+  redirect(`${trainingPath(w.client_id)}?w=${copy.id}`);
+}
+
 export async function deleteWorkout(form: FormData) {
   const { supabase } = await requireCoach();
   const id = uuid.parse(form.get("workout_id"));
