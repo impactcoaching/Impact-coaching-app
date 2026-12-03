@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { VaultTabs } from "@/components/VaultTabs";
 import { requireCoach } from "@/lib/auth";
 import { shareShort, type VaultFolder } from "@/lib/vault";
 import { createVaultFolder, moveVaultFolder } from "@/app/actions/vault";
@@ -20,8 +21,9 @@ export default async function CoachVaultPage({ searchParams }: { searchParams: P
     <>
       <span className="eyebrow">Vault</span>
       <h1>
-        Vault<span>guides, files and links for clients</span>
+        Vault<span>guides, files, links and recipes</span>
       </h1>
+      <VaultTabs base="/coach/vault" on="folders" />
       {f.error ? <p className="alert small" style={{ margin: 0 }}>{ERRORS.sql}</p> : null}
       {sp.error ? <p className="alert error small" style={{ margin: 0 }}>{ERRORS[sp.error] ?? ERRORS.save}</p> : null}
       {sp.deleted ? <p className="alert ok small" style={{ margin: 0 }}>Folder deleted.</p> : null}
