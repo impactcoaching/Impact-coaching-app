@@ -6,6 +6,7 @@ export const Icon = {
   home: <svg viewBox="0 0 24 24" {...P}><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>,
   train: <svg viewBox="0 0 24 24" {...P}><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12" /></svg>,
   food: <svg viewBox="0 0 24 24" {...P}><path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2 1-3 4-3 8h3" /></svg>,
+  tasks: <svg viewBox="0 0 24 24" {...P}><path d="M4 6.5l1.8 1.8L9 5M4 12.5l1.8 1.8L9 11M4 18.5l1.8 1.8L9 17M12 7h8M12 13h8M12 19h8" /></svg>,
   checkin: <svg viewBox="0 0 24 24" {...P}><rect x="4" y="4" width="16" height="17" rx="2" /><path d="M9 3h6v3H9zM8.5 13l2.5 2.5 4.5-5" /></svg>,
   help: <svg viewBox="0 0 24 24" {...P}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1" /></svg>,
   chat: <svg viewBox="0 0 24 24" {...P}><path d="M4 5h16v11H9l-5 4z" /></svg>,
