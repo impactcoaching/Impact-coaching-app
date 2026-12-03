@@ -229,6 +229,15 @@ dl.facts dd { margin: 0; }
 .week-plan .today { border-color: var(--pink); background: var(--pink-soft); }
 .week-plan .today b { color: var(--pink-hi); }
 .week-plan .wp-tick { color: var(--pink-hi); font-weight: 700; }
+/* Coach Diary: the week strip and a day's food */
+.diary-week > a:hover { border-color: rgba(var(--pink-rgb), 0.5); }
+.diary-week .sel { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink) inset; }
+.diary-week .wp-tick { font-size: 8px; letter-spacing: 2px; min-height: 10px; }
+.dl-meal { display: flex; flex-direction: column; }
+.dl-meal-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 6px 0 4px; }
+.dl-item { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; font-size: 13.5px; padding: 6px 0; border-top: 1px solid var(--line); }
+.dl-item > span:first-child { min-width: 0; }
+.dl-item .m { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; margin-left: auto; }
 .wtabs a[aria-current="page"] { border-color: var(--pink); color: var(--fg); background: var(--pink-soft); }
 .bx { border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 12px; }
 .bx.linked { margin-top: -10px; border-top-left-radius: 4px; border-top-right-radius: 4px; border-left: 2px solid var(--pink); }

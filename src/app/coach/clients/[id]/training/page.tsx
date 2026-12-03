@@ -3,7 +3,7 @@ import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
-import { addWorkout, createProgramme, deleteWorkout, keepSetVideo, markLogSeen, setProgrammeLive } from "@/app/actions/training";
+import { addWorkout, createProgramme, deleteWorkout, setProgrammeLive } from "@/app/actions/training";
 import type { Exercise, PlanExercise } from "@/lib/training";
 import { Builder } from "./Builder";
 import { ProgrammeEdit } from "./ProgrammeEdit";
@@ -11,7 +11,7 @@ import { WorkoutDays } from "./WorkoutDays";
 import { CoachTrainDays } from "./CoachTrainDays";
 import { loadDaySessions, usualDays } from "@/lib/training-days-server";
 import { canSwapUpperLower } from "@/lib/training-days";
-import { partsText, workoutDays, type IntensifierPart } from "@/lib/training";
+import { workoutDays } from "@/lib/training";
 import { WEEKDAYS } from "@/lib/cardio";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
@@ -19,8 +19,9 @@ import { CopiedNote, TemplateTools } from "@/components/TemplateTools";
 import { templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
 import { ClientWarmSettings, SessionBlocks } from "./WarmControls";
-import { clipsWithEarlier } from "@/lib/set-videos-server";
-import { autoCooldown, autoWarmup, blockSetting, readWarmSettings, type WarmDone } from "@/lib/warmups";
+import { loadWorkoutLogs, workoutLogExtras } from "@/lib/workout-logs-server";
+import { WorkoutLogCard } from "../WorkoutLogCard";
+import { autoCooldown, autoWarmup, blockSetting, readWarmSettings } from "@/lib/warmups";
 
 export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string; log?: string }> }) {
   const { id } = await params;
@@ -31,37 +32,19 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   if (!c) notFound();
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
 
-  // Drops and mini-sets come with 0024_intensifier_logs.sql; read without them until it's run.
-  // "added" (sets and exercises the client added on the day) comes with 0050_client_extras.sql.
-  // ?log= (from the Overview) makes sure that workout is shown, even if it's older than the last 5.
-  const recentLogs = (cols: "all" | "parts" | "basic", only?: string) => {
-    const q = supabase
-      .from("workout_logs")
-      .select(
-        cols === "all"
-          ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path, intensifier_parts, added)"
-          : cols === "parts"
-            ? "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path, intensifier_parts)"
-            : "id, workout_name, started_at, finished_at, client_note, coach_seen_at, set_logs(exercise_name, set_kind, set_number, weight_kg, reps, intensifier_done, video_path)",
-      )
-      .eq("client_id", id);
-    return only ? q.eq("id", only) : q.order("started_at", { ascending: false }).limit(5);
-  };
-  const withFallback = (only?: string) =>
-    recentLogs("all", only).then(async (r) => (r.error ? ((await recentLogs("parts", only)).error ? recentLogs("basic", only) : recentLogs("parts", only)) : r));
   const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, { count: earlierLive }] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     exercisesFor<Exercise>(supabase, "id, name, muscle, equipment, demo_url, cues", id, { byMuscle: true }).then((data) => ({ data })),
-    withFallback(),
+    loadWorkoutLogs(supabase, id, { limit: 5 }).then((data) => ({ data })),
     templateChoices(supabase, "training"),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
   ]);
 
   const logs = recent ?? [];
   if (sp.log && /^[0-9a-f-]{36}$/i.test(sp.log) && !logs.some((l) => l.id === sp.log)) {
-    const { data: one } = await withFallback(sp.log);
-    if (one?.length) logs.unshift(...one);
+    const one = await loadWorkoutLogs(supabase, id, { only: sp.log });
+    if (one.length) logs.unshift(...one);
   }
 
   // A self-guided client's own "My workouts" (0040_own_plans.sql) isn't Adam's programme, so skip it here.
@@ -87,38 +70,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     return { name: e?.name ?? "", muscle: e?.muscle ?? null, work_sets: p.work_sets as number, equipment: (e?.equipment as string[] | null) ?? [] };
   });
   const mobilityNames = (library ?? []).filter((e) => e.muscle === "Mobility").map((e) => e.name as string);
-  const warmLogs = new Map<string, WarmDone>();
-  if (logs.length) {
-    const { data } = await supabase.from("workout_logs").select("id, warm_done").in("id", logs.map((l) => l.id));
-    (data ?? []).forEach((r) => r.warm_done && warmLogs.set(r.id as string, r.warm_done as WarmDone));
-  }
-  const warmText = (d: WarmDone | undefined) =>
-    d
-      ? (["warmup", "cooldown", "mobility"] as const)
-          .filter((k) => d[k])
-          .map((k) => `${k === "warmup" ? "Warm-up" : k === "cooldown" ? "Cool-down" : "Mobility"} ${d[k] === "done" ? "✓" : d[k] === "part" ? "partly" : "skipped"}`)
-          .join(" · ")
-      : "";
-
-  // Signed links for any set videos in the recent logs (valid for an hour).
-  const paths = (logs ?? []).flatMap((l) => l.set_logs.map((s) => s.video_path).filter((p): p is string => !!p));
-  const signed: Record<string, string> = {};
-  if (paths.length) {
-    const { data } = await supabase.storage.from("set-videos").createSignedUrls(paths, 3600);
-    data?.forEach((d) => {
-      if (d.path && d.signedUrl) signed[d.path] = d.signedUrl;
-    });
-  }
-  // Clips with an earlier video of the same exercise get a Compare button.
-  const comparable = await clipsWithEarlier(supabase, id, paths);
-  // Which clips Adam has kept past the 8-week tidy-up (needs 0035_set_video_cleanup.sql).
-  const kept = new Set<string>();
-  let canKeep = false;
-  if (paths.length) {
-    const { data, error } = await supabase.from("set_logs").select("video_path, video_keep").in("video_path", paths);
-    canKeep = !error;
-    data?.forEach((r) => r.video_keep && kept.add(r.video_path as string));
-  }
+  const extras = await workoutLogExtras(supabase, id, logs);
 
   // Training days (0056): the client's usual days and how the live programme sits on them. Hidden before the SQL is run.
   const [{ data: daysRow, error: daysErr }, { data: liveProg }, { data: who }] = await Promise.all([
@@ -251,94 +203,18 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       <ClientWarmSettings clientId={c.id} initial={warmSettings} first={first} />
 
       <div className="card">
-        <h2>Recent workouts</h2>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h2>Recent workouts</h2>
+          <Link href={`/coach/clients/${c.id}/diary`} className="small">
+            All in Diary ›
+          </Link>
+        </div>
         {!logs?.length ? (
           <p className="muted" style={{ margin: 0 }}>
             Nothing logged yet.
           </p>
         ) : (
-          logs.map((l) => {
-            const byEx = new Map<string, typeof l.set_logs>();
-            l.set_logs
-              .filter((s) => s.set_kind === "work")
-              .sort((a, b) => a.set_number - b.set_number)
-              .forEach((s) => byEx.set(s.exercise_name, [...(byEx.get(s.exercise_name) ?? []), s]));
-            const mins = l.finished_at ? Math.round((+new Date(l.finished_at) - +new Date(l.started_at)) / 60000) : null;
-            return (
-              <div key={l.id} id={`log-${l.id}`} className={`bx${l.id === sp.log ? " bx-hl" : ""}`}>
-                <div className="bx-head">
-                  <div>
-                    <b>{l.workout_name}</b>
-                    <div className="muted small">
-                      {new Date(l.started_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
-                      {mins ? ` · ${mins} min` : ""}
-                    </div>
-                    {warmText(warmLogs.get(l.id)) ? <div className="muted small">{warmText(warmLogs.get(l.id))}</div> : null}
-                  </div>
-                  {l.coach_seen_at ? (
-                    <span className="chip">Seen</span>
-                  ) : (
-                    <form action={markLogSeen}>
-                      <input type="hidden" name="log_id" value={l.id} />
-                      <button className="mini pink">Mark as seen</button>
-                    </form>
-                  )}
-                </div>
-                {l.client_note ? <p className="small" style={{ margin: 0 }}>“{l.client_note}”</p> : null}
-                <div className="tbl-wrap">
-                  <table className="table">
-                    <tbody>
-                      {[...byEx.entries()].map(([name, sets]) => {
-                        const isAdded = (s: unknown) => !!(s as { added?: boolean }).added;
-                        const wholeAdded = sets.every(isAdded);
-                        return (
-                        <tr key={name}>
-                          <td>
-                            {name}
-                            {wholeAdded ? <span className="muted small"> · added by {first}</span> : null}
-                          </td>
-                          <td className="num muted">
-                            {sets
-                              .map((s) => {
-                                const extra = partsText((s as { intensifier_parts?: IntensifierPart[] | null }).intensifier_parts);
-                                return `${s.weight_kg ?? "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}${!wholeAdded && isAdded(s) ? " (extra set)" : ""}`;
-                              })
-                              .join(", ")}
-                          </td>
-                          <td>
-                            {sets
-                              .filter((s) => s.video_path && signed[s.video_path])
-                              .map((s) => (
-                                <span key={s.set_number} className="row" style={{ gap: 4, flexWrap: "nowrap", display: "inline-flex", marginRight: 6 }}>
-                                  <a className="mini pink" href={signed[s.video_path!]} target="_blank" rel="noopener">
-                                    ▶ Set {s.set_number}
-                                  </a>
-                                  {comparable.has(s.video_path!) ? (
-                                    <Link className="mini pink" href={`/coach/clients/${id}/compare?v=${encodeURIComponent(s.video_path!)}&log=${l.id}`} title="Side by side with an earlier video of this exercise">
-                                      ⇆ Compare
-                                    </Link>
-                                  ) : null}
-                                  {canKeep ? (
-                                    <form action={keepSetVideo}>
-                                      <input type="hidden" name="path" value={s.video_path!} />
-                                      <input type="hidden" name="keep" value={kept.has(s.video_path!) ? "0" : "1"} />
-                                      <button className={`mini${kept.has(s.video_path!) ? " done" : ""}`} title={kept.has(s.video_path!) ? "Kept. Tap to let it clear after 8 weeks" : "Keep this video past 8 weeks"}>
-                                        {kept.has(s.video_path!) ? "Kept ✓" : "Keep"}
-                                      </button>
-                                    </form>
-                                  ) : null}
-                                </span>
-                              ))}
-                          </td>
-                        </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            );
-          })
+          logs.map((l) => <WorkoutLogCard key={l.id} log={l} clientId={c.id} first={first} tz={(who?.time_zone as string | null) ?? null} x={extras} highlight={l.id === sp.log} />)
         )}
         <p className="muted small" style={{ margin: 0 }}>
           A + after a set means they did the intensifier. Videos clear after 8 weeks unless you tap Keep.

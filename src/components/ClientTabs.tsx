@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const TABS = [
   { key: "overview", label: "Overview", href: (id: string) => `/coach/clients/${id}` },
+  { key: "diary", label: "Diary", href: (id: string) => `/coach/clients/${id}/diary` },
   { key: "training", label: "Training", href: (id: string) => `/coach/clients/${id}/training` },
   { key: "cardio", label: "Cardio", href: (id: string) => `/coach/clients/${id}/cardio` },
   { key: "habits", label: "Habits", href: (id: string) => `/coach/clients/${id}/habits` },
