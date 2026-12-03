@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
+import { BrandLogo } from "@/components/BrandLogo";
 import { AuthForm } from "@/components/AuthForm";
 import { signIn, sendReset } from "@/app/actions/auth";
 import { COACH_NAME, HE } from "@/lib/brand";
@@ -10,6 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="narrow">
       <Brand sub="COACHING" />
+      <BrandLogo />
       <h1>
         {reset ? "Reset" : "Welcome"}
         <span>{reset ? "password" : sp.error === "link" ? "aboard" : "back"}</span>
