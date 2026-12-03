@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
+import { BrandLogo } from "@/components/BrandLogo";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
 import { IS_IMPACT } from "@/lib/brand";
@@ -17,6 +18,7 @@ export default async function Home() {
   return (
     <main className="narrow" style={{ minHeight: "100dvh", justifyContent: "center" }}>
       <Brand sub="COACHING" />
+      <BrandLogo />
       <h1>
         {IS_IMPACT ? "Make an impact." : "Your coaching."}
         <span>{IS_IMPACT ? "Real coaching. Real results." : "All in one place."}</span>
