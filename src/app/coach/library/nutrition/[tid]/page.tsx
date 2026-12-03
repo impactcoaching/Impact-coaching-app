@@ -9,6 +9,7 @@ import type { DayType, Food } from "@/lib/nutrition";
 import { TemplateMeta } from "../../TemplateMeta";
 import { CopyToClient } from "../../CopyToClient";
 import { TemplatePlan } from "./TemplatePlan";
+import { templateCandidates } from "@/lib/meal-options-server";
 
 export default async function NutritionTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ saved?: string; dup?: string }> }) {
   const { tid } = await params;
@@ -21,7 +22,8 @@ export default async function NutritionTemplatePage({ params, searchParams }: { 
   const body = nutritionBody(t.body);
   // Seed SQL can name foods rather than give ids: match them to the food library here.
   const { day_types, missing } = resolveFoods(body, (foods ?? []) as Food[]);
-  const days: DayType[] = day_types.map((d) => ({ ...d, meals: d.meals.map((m) => ({ name: m.name, notes: m.notes, items: m.items.map((i) => ({ food_id: i.food_id, grams: i.grams })) })) }));
+  const days: DayType[] = day_types.map((d) => ({ ...d, meals: d.meals.map((m) => ({ name: m.name, notes: m.notes, items: m.items.map((i) => ({ food_id: i.food_id, grams: i.grams })), options: (m.options ?? []).map((o) => ({ name: o.name, notes: o.notes, items: o.items.map((i) => ({ food_id: i.food_id, grams: i.grams })) })) })) }));
+  const candidates = await templateCandidates(supabase, (foods ?? []) as Food[]);
   const range = kcalRange(body);
 
   return (
@@ -61,7 +63,7 @@ export default async function NutritionTemplatePage({ params, searchParams }: { 
 
       <TemplateMeta t={t} notes={null} />
 
-      <TemplatePlan templateId={t.id} style={body.style} notes={body.notes} days={days} foods={(foods ?? []) as Food[]} />
+      <TemplatePlan templateId={t.id} style={body.style} notes={body.notes} days={days} foods={(foods ?? []) as Food[]} candidates={candidates} />
       <p className="muted small" style={{ margin: 0 }}>
         Energy shows in kcal here. Clients in countries that use kJ see both once it&apos;s copied onto them.
       </p>

@@ -7,6 +7,7 @@ import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
 import { DietaryEdit } from "@/components/DietaryEdit";
 import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { PlanBuilder } from "./PlanBuilder";
+import { loadMealOptions, templateCandidates } from "@/lib/meal-options-server";
 import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
@@ -70,6 +71,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
   const coached = c.status === "active" || c.status === "paused";
   const ownOn = c.status === "self_guided" || (coached && !ownErr && ((ownSetting as { own_days?: boolean } | null)?.own_days ?? true));
 
+  const options = await loadMealOptions(supabase, ((days ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id)));
+  const candidates = plan ? await templateCandidates(supabase, (foods ?? []) as Food[]) : [];
   const dayTypes: DayType[] = ((days ?? []) as unknown as DayRow[]).map(({ plan_meals, position: _p, ...d }) => {
     void _p;
     return {
@@ -81,6 +84,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
           name: m.name,
           notes: m.notes,
           items: [...m.plan_meal_items].sort((a, b) => a.position - b.position).map((it) => ({ food_id: it.food_id, grams: Number(it.grams) })),
+          options: options.get(m.id) ?? [],
         })),
     };
   });
@@ -197,6 +201,8 @@ export default async function NutritionPage({ params, searchParams }: { params: 
             initialNotes={plan.notes}
             initialDays={dayTypes}
             foods={(foods ?? []) as Food[]}
+            candidates={candidates}
+            rules={{ eats: intake?.eats ?? null, dietaryNeeds: intake?.dietary_needs ?? null, allergies: (intake?.allergies as string[] | null) ?? [], country: c.country }}
             clientFirst={first}
             country={c.country}
             kj={kj}

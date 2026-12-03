@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { saveNutritionPlan } from "@/app/actions/nutrition";
 import { FoodPicker } from "@/components/FoodPicker";
 import { NumField } from "@/components/NumField";
@@ -18,7 +19,10 @@ import {
   type DayType,
   type Food,
   type Style,
+  planDiet,
+  type PlanItem,
 } from "@/lib/nutrition";
+import { MAX_OPTIONS, fillSuggestions, gapFrom, gapText, matchItems, optionName, swapVariants, totalsOf, type Candidate, type FoodRules, type Suggestion } from "@/lib/meal-options";
 
 
 export function PlanBuilder({
@@ -27,6 +31,8 @@ export function PlanBuilder({
   initialNotes,
   initialDays,
   foods: initialFoods,
+  candidates = [],
+  rules = null,
   clientFirst,
   country,
   kj,
@@ -39,6 +45,10 @@ export function PlanBuilder({
   initialNotes: string | null;
   initialDays: DayType[];
   foods: Food[];
+  /** Meals from the template library for Fill options. */
+  candidates?: Candidate[];
+  /** The client's food rules, so Fill options only suggests what they can eat. Templates have none. */
+  rules?: { eats: string | null; dietaryNeeds: string | null; allergies: string[]; country: string | null } | null;
   clientFirst: string;
   country: string | null;
   kj: boolean;
@@ -48,7 +58,9 @@ export function PlanBuilder({
   const [days, setDays] = useState<DayType[]>(initialDays.length ? initialDays : [blankDayType("Every day", [1, 2, 3, 4, 5, 6, 7])]);
   const [active, setActive] = useState(0);
   const [foods, setFoods] = useState(initialFoods);
-  const [picker, setPicker] = useState<number | null>(null); // meal index
+  const [picker, setPicker] = useState<{ mi: number; sel: number } | null>(null); // meal index and option (0 = option 1)
+  const [sel, setSel] = useState<Record<string, number>>({}); // open option per `${day}:${meal}`
+  const [fill, setFill] = useState<number | null>(null); // meal index with Fill options open
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [saving, start] = useTransition();
@@ -89,17 +101,59 @@ export function PlanBuilder({
     setDirty(true);
   }
   const setMeals = (meals: DayType["meals"]) => patch({ meals });
+  const selOf = (mi: number) => Math.min(sel[`${active}:${mi}`] ?? 0, d.meals[mi]?.options?.length ?? 0);
+  const openOpt = (mi: number, n: number) => setSel((cur) => ({ ...cur, [`${active}:${mi}`]: n }));
+  /** The foods of option `o` (0 = the meal itself). */
+  const itemsOf = (mi: number, o: number) => (o === 0 ? d.meals[mi].items : (d.meals[mi].options?.[o - 1]?.items ?? []));
+  function setItems(mi: number, o: number, items: PlanItem[]) {
+    setMeals(d.meals.map((x, j) => (j !== mi ? x : o === 0 ? { ...x, items } : { ...x, options: (x.options ?? []).map((op, k) => (k === o - 1 ? { ...op, items } : op)) })));
+  }
+  function addOption(mi: number, opt: { name: string; items: PlanItem[] }) {
+    const m = d.meals[mi];
+    if ((m.options?.length ?? 0) >= MAX_OPTIONS - 1) return;
+    setMeals(d.meals.map((x, j) => (j === mi ? { ...x, options: [...(x.options ?? []), { name: opt.name, notes: null, items: opt.items }] } : x)));
+    openOpt(mi, (m.options?.length ?? 0) + 1);
+  }
+  function removeOption(mi: number, o: number) {
+    setMeals(d.meals.map((x, j) => (j === mi ? { ...x, options: (x.options ?? []).filter((_, k) => k !== o - 1) } : x)));
+    openOpt(mi, 0);
+  }
+  /** Rescale an option's protein, carb and fat sources to match option 1. */
+  function matchOption(mi: number, o: number) {
+    setItems(mi, o, matchItems(itemsOf(mi, o), totalsOf(d.meals[mi].items, byId), byId));
+  }
+  const foodRules: FoodRules | null = useMemo(
+    () =>
+      rules
+        ? {
+            diet: planDiet(rules.eats, rules.dietaryNeeds, days.flatMap((x) => x.meals.flatMap((m) => m.items.map((it) => byId.get(it.food_id))))),
+            allergies: rules.allergies,
+            said: rules.dietaryNeeds,
+            country: rules.country,
+          }
+        : null,
+    [rules, days, byId],
+  );
 
   const macroKcal = kcalFromMacros(d.protein_g, d.carbs_g, d.fat_g);
   const kcalGap = d.kcal && macroKcal ? Math.abs(macroKcal - d.kcal) / d.kcal : 0;
   const planTotals = sum(d.meals.flatMap((m) => m.items.map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {}))));
+  // The furthest any mix of picks can land from option 1's day (sum of each meal's worst option), so the coach knows the day holds.
+  const worstMix = d.meals.reduce(
+    (acc, m) => {
+      const base = totalsOf(m.items, byId);
+      const gaps = (m.options ?? []).map((o) => gapFrom(base, totalsOf(o.items, byId)));
+      return { kcal: acc.kcal + Math.max(0, ...gaps.map((g) => Math.abs(g.kcal))), off: acc.off + gaps.filter((g) => !g.ok).length, any: acc.any || gaps.length > 0 };
+    },
+    { kcal: 0, off: 0, any: false },
+  );
 
   function save() {
     start(async () => {
       const plan = {
         style,
         notes: notes.trim() || null,
-        dayTypes: days.map((x) => ({ ...x, notes: x.notes?.trim() || null, meals: x.meals.map((m) => ({ name: m.name, notes: m.notes, items: m.items })) })),
+        dayTypes: days.map((x) => ({ ...x, notes: x.notes?.trim() || null, meals: x.meals.map((m) => ({ name: m.name, notes: m.notes, items: m.items, options: (m.options ?? []).filter((o) => o.items.length).map((o) => ({ name: o.name.trim() || "Option", notes: o.notes, items: o.items })) })) })),
       };
       const r = onSave ? await onSave(plan) : await saveNutritionPlan({ ...plan, planId: planId ?? "" });
       if (r.error) setMsg({ error: r.error });
@@ -286,8 +340,20 @@ export function PlanBuilder({
               {d.protein_g ? `, ${planTotals.protein_g} of ${d.protein_g} g protein` : ""}.
             </span>
           ) : null}
+          {worstMix.any ? (
+            <span className={worstMix.off ? "warnline" : "okline"}>
+              {worstMix.off
+                ? `${worstMix.off} ${worstMix.off === 1 ? "option doesn't" : "options don't"} match option 1 closely. Tap Match on ${worstMix.off === 1 ? "it" : "each"} so any mix of picks keeps the day on target.`
+                : `Every option matches option 1, so any mix of picks stays within ${worstMix.kcal} kcal of the day.`}
+            </span>
+          ) : null}
           {d.meals.map((m, mi) => {
-            const t = sum(m.items.map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));
+            const o = selOf(mi);
+            const items = itemsOf(mi, o);
+            const t = totalsOf(items, byId);
+            const base = o === 0 ? t : totalsOf(m.items, byId);
+            const gap = o === 0 ? null : gapFrom(base, t);
+            const opts = m.options ?? [];
             return (
               <div key={mi} className="bx">
                 <div className="bx-head">
@@ -305,7 +371,60 @@ export function PlanBuilder({
                     ✕
                   </button>
                 </div>
-                {m.items.map((it, ii) => {
+                <div className="otabs" role="group" aria-label={`${m.name} options`}>
+                  <button className="mini" aria-pressed={o === 0} onClick={() => openOpt(mi, 0)}>
+                    1{opts.length ? ` ${optionName(m.items, byId)}` : " Option 1"}
+                  </button>
+                  {opts.map((op, k) => (
+                    <button
+                      key={k}
+                      className={`mini${gapFrom(totalsOf(m.items, byId), totalsOf(op.items, byId)).ok ? "" : " off"}`}
+                      aria-pressed={o === k + 1}
+                      onClick={() => openOpt(mi, k + 1)}
+                    >
+                      {k + 2} {op.name}
+                    </button>
+                  ))}
+                  {opts.length < MAX_OPTIONS - 1 && m.items.length ? (
+                    <>
+                      <button className="mini add" onClick={() => addOption(mi, { name: `Option ${opts.length + 2}`, items: [] })}>
+                        + Option
+                      </button>
+                      <button className="mini pink" onClick={() => setFill(mi)}>
+                        Fill options
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+                {o > 0 ? (
+                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <input
+                      className="ctl"
+                      style={{ flex: 1, minWidth: 160 }}
+                      value={opts[o - 1]?.name ?? ""}
+                      maxLength={60}
+                      aria-label="Option name"
+                      onChange={(e) => setMeals(d.meals.map((x, j) => (j === mi ? { ...x, options: opts.map((op, k) => (k === o - 1 ? { ...op, name: e.target.value } : op)) } : x)))}
+                    />
+                    <button className="link small" style={{ color: "var(--muted)" }} onClick={() => removeOption(mi, o)}>
+                      Remove option
+                    </button>
+                  </div>
+                ) : null}
+                {gap && items.length ? (
+                  <span className={gap.ok ? "okline" : "warnline"}>
+                    {gap.ok ? "Matches option 1" : `Off option 1 by ${gapText(gap)}`}
+                    {!gap.ok ? (
+                      <>
+                        {" "}
+                        <button className="link small" onClick={() => matchOption(mi, o)}>
+                          Match
+                        </button>
+                      </>
+                    ) : null}
+                  </span>
+                ) : null}
+                {items.map((it, ii) => {
                   const f = byId.get(it.food_id);
                   return (
                     <div key={ii} className="frow">
@@ -321,18 +440,16 @@ export function PlanBuilder({
                         fallback={0}
                         aria-label="Grams"
                         value={it.grams}
-                        onValue={(n) =>
-                          setMeals(d.meals.map((x, j) => (j === mi ? { ...x, items: x.items.map((y, k) => (k === ii ? { ...y, grams: n ?? 0 } : y)) } : x)))
-                        }
+                        onValue={(n) => setItems(mi, o, items.map((y, k) => (k === ii ? { ...y, grams: n ?? 0 } : y)))}
                       />
                       <span className="muted small">g</span>
-                      <button className="iconbtn" aria-label="Remove food" onClick={() => setMeals(d.meals.map((x, j) => (j === mi ? { ...x, items: x.items.filter((_, k) => k !== ii) } : x)))}>
+                      <button className="iconbtn" aria-label="Remove food" onClick={() => setItems(mi, o, items.filter((_, k) => k !== ii))}>
                         ✕
                       </button>
                     </div>
                   );
                 })}
-                <button className="link small" style={{ alignSelf: "flex-start" }} onClick={() => setPicker(mi)}>
+                <button className="link small" style={{ alignSelf: "flex-start" }} onClick={() => setPicker({ mi, sel: o })}>
                   + Add food
                 </button>
               </div>
@@ -349,6 +466,32 @@ export function PlanBuilder({
 
       {msg?.ok && !dirty ? <p className="alert ok small">{msg.ok}</p> : null}
 
+      {fill !== null && d.meals[fill] ? (
+        <FillOptions
+          meal={d.meals[fill]}
+          suggestions={fillSuggestions(
+            d.meals[fill],
+            d.meals[fill].options ?? [],
+            [...candidates, ...swapVariants(d.meals[fill], foods, byId, foodRules)],
+            byId,
+            foodRules,
+          )}
+          room={MAX_OPTIONS - 1 - (d.meals[fill].options?.length ?? 0)}
+          clientFirst={rules ? clientFirst : null}
+          kj={kj}
+          byId={byId}
+          onClose={() => setFill(null)}
+          onAdd={(picked) => {
+            const mi = fill;
+            const m = d.meals[mi];
+            const room = MAX_OPTIONS - 1 - (m.options?.length ?? 0);
+            setMeals(d.meals.map((x, j) => (j === mi ? { ...x, options: [...(x.options ?? []), ...picked.slice(0, room).map((p) => ({ name: p.name, notes: null, items: p.items }))] } : x)));
+            openOpt(mi, (m.options?.length ?? 0) + 1);
+            setFill(null);
+          }}
+        />
+      ) : null}
+
       {picker !== null ? (
         <FoodPicker
           title="Add food to the meal"
@@ -359,11 +502,105 @@ export function PlanBuilder({
           onClose={() => setPicker(null)}
           onPick={(f, g) => {
             setFoods((cur) => (cur.some((x) => x.id === f.id) ? cur : [...cur, f]));
-            setMeals(d.meals.map((x, j) => (j === picker ? { ...x, items: [...x.items, { food_id: f.id, grams: g }] } : x)));
+            setItems(picker.mi, picker.sel, [...itemsOf(picker.mi, picker.sel), { food_id: f.id, grams: g }]);
             setPicker(null);
           }}
         />
       ) : null}
     </div>
+  );
+}
+
+const SOURCES = { all: "All", template: "Your templates", swap: "Swapped foods", recipe: "Recipes" } as const;
+
+/** Meals from the template library (and swaps of this meal), scaled to option 1, that the client can eat. Tick the ones to keep. */
+function FillOptions({
+  meal,
+  suggestions,
+  room,
+  clientFirst,
+  kj,
+  byId,
+  onClose,
+  onAdd,
+}: {
+  meal: DayType["meals"][number];
+  suggestions: Suggestion[];
+  room: number;
+  clientFirst: string | null;
+  kj: boolean;
+  byId: Map<string, Food>;
+  onClose: () => void;
+  onAdd: (picked: Suggestion[]) => void;
+}) {
+  const [src, setSrc] = useState<keyof typeof SOURCES>("all");
+  const [picked, setPicked] = useState<Set<number>>(() => new Set(suggestions.slice(0, room).map((_, i) => i)));
+  const base = totalsOf(meal.items, byId);
+  const shown = suggestions.map((s, i) => ({ s, i })).filter(({ s }) => src === "all" || s.source === src);
+  const has = new Set(suggestions.map((s) => s.source));
+  const n = picked.size;
+  const toggle = (i: number) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (next.has(i)) next.delete(i);
+      else if (next.size < room) next.add(i);
+      return next;
+    });
+  return createPortal(
+    <>
+      <div className="scrim" onClick={onClose} />
+      <aside className="panel sheet wide" role="dialog" aria-label={`Fill options for ${meal.name}`}>
+        <div className="sheet-grab" aria-hidden="true" />
+        <div className="panel-head">
+          <div>
+            <span className="eyebrow">Fill options</span>
+            <h2>{meal.name}</h2>
+          </div>
+          <button className="iconbtn" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        <span className="muted small">
+          Matching option 1: <b style={{ color: "var(--fg)" }}>{energyText(base.kcal, kj)} · P {Math.round(base.protein_g)} · C {Math.round(base.carbs_g)} · F {Math.round(base.fat_g)}</b>
+          {clientFirst ? ` · only foods that suit ${clientFirst}'s food rules` : ""}
+        </span>
+        {has.size > 1 ? (
+          <div className="otabs">
+            {(Object.keys(SOURCES) as (keyof typeof SOURCES)[])
+              .filter((k) => k === "all" || has.has(k as Suggestion["source"]))
+              .map((k) => (
+                <button key={k} className="mini" aria-pressed={src === k} onClick={() => setSrc(k)}>
+                  {SOURCES[k]}
+                </button>
+              ))}
+          </div>
+        ) : null}
+        {shown.length ? (
+          shown.map(({ s, i }) => (
+            <button key={i} type="button" className="sug" aria-pressed={picked.has(i)} onClick={() => toggle(i)}>
+              <span className="tick">{picked.has(i) ? "✓" : ""}</span>
+              <span>
+                <b>{s.name}</b>
+                <span className="muted small" style={{ display: "block" }}>
+                  {s.items
+                    .map((it) => `${byId.get(it.food_id)?.name.split(",")[0] ?? "Food"} ${Math.round(it.grams)} g`)
+                    .join(" · ")}
+                </span>
+              </span>
+              <span className="muted small num" style={{ textAlign: "right" }}>
+                {gapText(s.gap).split(" · ")[0]}
+                <br />P {Math.round(s.totals.protein_g)} · C {Math.round(s.totals.carbs_g)} · F {Math.round(s.totals.fat_g)}
+              </span>
+            </button>
+          ))
+        ) : (
+          <p className="muted small">Nothing in the library matches this meal closely enough. Add an option and pick the foods yourself, then tap Match.</p>
+        )}
+        <button className="btn primary" disabled={!n} onClick={() => onAdd([...picked].sort((a, b) => a - b).map((i) => suggestions[i]))}>
+          {n ? `Add ${n} option${n > 1 ? "s" : ""}` : room ? "Pick at least one" : "This meal has 5 options"}
+        </button>
+      </aside>
+    </>,
+    document.body,
   );
 }

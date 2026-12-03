@@ -53,7 +53,9 @@ export type DayType = {
   meals: PlanMeal[];
 };
 
-export type PlanMeal = { id?: string; name: string; notes: string | null; items: PlanItem[] };
+/** Options 2 to 5 of a meal (SQL 0070). Option 1 is the meal itself. */
+export type MealOption = { name: string; notes: string | null; items: PlanItem[] };
+export type PlanMeal = { id?: string; name: string; notes: string | null; items: PlanItem[]; options?: MealOption[] };
 export type PlanItem = { food_id: string; grams: number };
 
 export type Totals = { kcal: number; protein_g: number; carbs_g: number; fat_g: number; fibre_g: number; sodium_mg: number };
