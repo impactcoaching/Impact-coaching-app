@@ -104,6 +104,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               <button className="btn small">View as client</button>
             </form>
           ) : null}
+          {["active", "trial", "paused", "self_guided"].includes(c.status) ? (
+            <form action={viewAsClient}>
+              <input type="hidden" name="id" value={c.id} />
+              <input type="hidden" name="to" value="train" />
+              <button className="btn small">Log a workout</button>
+            </form>
+          ) : null}
           <StatusControl key={c.status} id={c.id} status={c.status} />
         </div>
       </div>

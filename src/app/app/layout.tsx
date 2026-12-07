@@ -40,6 +40,8 @@ export default async function ClientLayout({ children }: { children: React.React
   const blocked = pay?.state === "blocked" ? pay : null;
   const path = (await headers()).get("x-pathname") ?? "";
   const onHome = path === "/app" || !path;
+  // Viewing as a client, a workout can be logged with them in person. Everything else stays read only.
+  const logging = mode === "view" && /^\/app\/train\/[0-9a-f-]{36}$/i.test(path);
   // Paused for payment: Home (which says why and how to pay), paying, and Help only.
   if (blocked && mode === "client" && path && !allowedWhenBlocked(path)) redirect("/app");
   const payNote =
@@ -79,9 +81,13 @@ export default async function ClientLayout({ children }: { children: React.React
             </form>
           )}
         </div>
-        {mode === "view" ? (
+        {logging ? (
           <div className="modebar view">
-            <b>Viewing as {name}.</b> This is exactly what they see. Read only, so nothing you tap changes their app.
+            <b>Logging for {name}.</b> Finish workout saves it to their Recent workouts.
+          </div>
+        ) : mode === "view" ? (
+          <div className="modebar view">
+            <b>Viewing as {name}.</b> Read only. To log a workout with them, tap Start on a session in Train.
           </div>
         ) : mode === "me" ? (
           <div className="modebar">
@@ -100,7 +106,7 @@ export default async function ClientLayout({ children }: { children: React.React
             {payNote} <b>Sort it here ›</b>
           </Link>
         ) : null}
-        {mode === "view" ? (
+        {mode === "view" && !logging ? (
           <fieldset disabled className="readonly">
             {blocked && onHome ? <PaymentBlocked state={blocked} first={first || "there"} readOnly /> : children}
           </fieldset>
@@ -110,7 +116,7 @@ export default async function ClientLayout({ children }: { children: React.React
           children
         )}
       </div>
-      {mode !== "view" ? <WorkoutInProgress userId={profile.id} /> : null}
+      <WorkoutInProgress userId={profile.id} />
       {blocked && mode === "client" ? null : (
         <div className="tabbar">
         <nav aria-label="Main">

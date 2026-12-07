@@ -61,6 +61,7 @@ export function WorkoutLogCard({
             {when}
             {mins ? ` · ${mins} min` : l.finished_at ? "" : " · not finished"}
           </div>
+          {l.logged_by && l.logged_by !== clientId ? <div className="muted small">Logged by you, with {first}</div> : null}
           {warm ? <div className="muted small">{warm}</div> : null}
         </div>
         {l.coach_seen_at ? (
