@@ -17,7 +17,9 @@ import { RAMP_SETS, blockSetting, blocksFor, rampIndex, readWarmSettings } from 
 
 export default async function WorkoutPage({ params }: { params: Promise<{ workoutId: string }> }) {
   const { workoutId } = await params;
-  const { supabase, user, profile } = await requireClientView();
+  const { supabase, user, profile, mode } = await requireClientView();
+  // The coach logging this with the client in person: no set videos or changes to their own workouts.
+  const byCoach = mode === "view";
   if (await needsGpCheck(supabase, profile)) redirect("/app/train");
   // "*" so this still works before 0040_own_plans.sql adds workouts.draft.
   const { data: w } = await supabase.from("workouts").select("*, programmes(*)").eq("id", workoutId).maybeSingle();
@@ -130,16 +132,16 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
           Add your first exercise below. Add more as you go, then tap Finish workout at the end.
         </p>
       ) : null}
-      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"}
-        extra={own ? <AddExercise workoutId={w.id} library={library.filter((e) => e.muscle !== "Mobility").map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
+      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={!byCoach && profile.status !== "self_guided"}
+        extra={own && !byCoach ? <AddExercise workoutId={w.id} library={library.filter((e) => e.muscle !== "Mobility").map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
         library={own ? undefined : library.filter((e) => e.muscle !== "Mobility")}
         swapLibrary={library.filter((e) => e.muscle !== "Mobility" && e.muscle !== "Cardio")}
         blocks={exercises.length ? blocks : undefined}
         moveDemos={moveDemos}
-        ownIntensifiers={own}
+        ownIntensifiers={own && !byCoach}
         action={<PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Download this workout" title="Save this workout" />}
       />
-      {own && !w.draft ? (
+      {own && !w.draft && !byCoach ? (
         <Link href={`/app/train/mine/${w.id}`} className="btn small" style={{ alignSelf: "center" }}>
           Edit this workout
         </Link>

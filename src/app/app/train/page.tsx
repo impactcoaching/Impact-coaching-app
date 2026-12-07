@@ -18,7 +18,7 @@ import { canSwapUpperLower } from "@/lib/training-days";
 import { COACH_NAME } from "@/lib/brand";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
-  const { supabase, user, profile } = await requireClientView();
+  const { supabase, user, profile, mode } = await requireClientView();
   const sp = await searchParams;
   if (await needsGpCheck(supabase, profile)) {
     return (
@@ -51,7 +51,11 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const { data: ownProg } = await supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle();
   type OwnW = { id: string; name: string; position: number; draft?: boolean; workout_exercises: { count: number }[] };
   const mine = ((ownProg?.workouts as OwnW[] | undefined) ?? []).filter((w) => !w.draft).sort((a, b) => a.position - b.position);
-  const { data: logs } = await supabase.from("workout_logs").select("id, workout_id, workout_name, started_at, finished_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
+  // logged_by arrives with 0071_coach_logged.sql; read without it until that's run.
+  const readLogs = (cols: string) => supabase.from("workout_logs").select(cols).eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
+  type LogRow = { id: string; workout_id: string | null; workout_name: string; started_at: string; finished_at: string | null; logged_by?: string | null };
+  const firstRead = await readLogs("id, workout_id, workout_name, started_at, finished_at, logged_by");
+  const logs = ((firstRead.error ? (await readLogs("id, workout_id, workout_name, started_at, finished_at")).data : firstRead.data) ?? []) as unknown as LogRow[];
   const today = todayIn(profile.time_zone);
   const week = weekOf(today);
   const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }, { data: ownClasses }] = await Promise.all([
@@ -152,7 +156,11 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       <h1>
         Train<span>{prog?.name ?? "your sessions"}</span>
       </h1>
-      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and {COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
+      {sp.done ? (
+        <p className="alert ok">
+          {mode === "view" ? `${sp.done} is saved to ${profile.full_name ? `${profile.full_name.split(" ")[0]}'s` : "their"} Recent workouts.` : `Nice work. ${sp.done} is saved and ${COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.`}
+        </p>
+      ) : null}
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
       {sp.saved ? <p className="alert ok">{sp.saved} is saved in My workouts.</p> : null}
       {sp.err ? <p className="alert error">{sp.err}</p> : null}
@@ -297,6 +305,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
                     <span className="muted small">
                       {" "}
                       · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
+                      {l.logged_by && l.logged_by !== user.id ? ` · logged with ${COACH_NAME}` : ""}
                     </span>
                   </span>
                   <span className="link small">{withVideos.has(l.id) ? "🎥 Videos ›" : "Edit ›"}</span>
