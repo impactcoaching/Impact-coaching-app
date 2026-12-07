@@ -697,6 +697,12 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .lfix-row b { font-size: 14px; font-weight: 600; }
 .lfix .ctl { text-align: center; }
 .rlog { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); }
+.older-logs { display: flex; flex-direction: column; gap: 6px; }
+.older-logs > summary { cursor: pointer; color: var(--pink-hi); font-weight: 600; padding: 4px 0; list-style: none; }
+.older-logs > summary::-webkit-details-marker { display: none; }
+.older-logs > summary::after { content: " ›"; }
+.older-logs[open] > summary::after { content: " ⌄"; }
+.older-logs[open] > summary { margin-bottom: 6px; }
 /* Changing a diary entry */
 .fedit { display: flex; flex-direction: column; gap: 8px; padding: 10px; margin: 4px 0; border: 1px solid var(--pink); border-radius: 12px; background: rgba(var(--pink-rgb), 0.06); font-size: 14px; }
 .fedit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }

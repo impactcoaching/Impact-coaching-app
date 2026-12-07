@@ -70,13 +70,15 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   ]);
   const posingTarget = (stage.settings?.posing_sessions as number | null) ?? null;
   const posingDone = (posing ?? []).length;
-  // Finished workouts from the last fortnight, so a client can fix a weight or reps they got wrong.
-  const fortnightAgo = Date.now() - 14 * 86400000;
-  const recent = (logs ?? []).filter((l) => l.finished_at && new Date(l.started_at).getTime() >= fortnightAgo).slice(0, 5);
+  // Every finished workout (up to their last 50), newest first. The first 5 show; the rest sit under "Older workouts"
+  // (a client couldn't find anything older than a fortnight before, 8 Dec NZ).
+  const finished = (logs ?? []).filter((l) => l.finished_at);
+  const recent = finished.slice(0, 5);
+  const older = finished.slice(5);
   // Which recent workouts have set videos (they open to a "Your videos" list with Compare).
   const withVideos = new Set<string>();
-  if (recent.length) {
-    const { data: v } = await supabase.from("set_logs").select("log_id").in("log_id", recent.map((l) => l.id)).not("video_path", "is", null);
+  if (finished.length) {
+    const { data: v } = await supabase.from("set_logs").select("log_id").in("log_id", finished.map((l) => l.id)).not("video_path", "is", null);
     (v ?? []).forEach((r) => withVideos.add(r.log_id as string));
   }
   const last = new Map<string, string>();
@@ -148,6 +150,22 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           </button>
         </form>
       </section>
+  );
+
+  const logItem = (l: LogRow) => (
+    <li key={l.id}>
+      <Link href={`/app/train/log/${l.id}`} className="rlog">
+        <span>
+          <b>{l.workout_name}</b>
+          <span className="muted small">
+            {" "}
+            · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
+            {l.logged_by && l.logged_by !== user.id ? ` · logged with ${COACH_NAME}` : ""}
+          </span>
+        </span>
+        <span className="link small">{withVideos.has(l.id) ? "🎥 Videos ›" : "Open ›"}</span>
+      </Link>
+    </li>
   );
 
   return (
@@ -294,25 +312,17 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
         <section className="card stack" style={{ gap: 8 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
             <h2 style={{ margin: 0 }}>Recent workouts</h2>
-            <span className="muted small">Tap one to check or fix it</span>
+            <span className="muted small">Tap one to see it or fix it</span>
           </div>
-          <ul className="clist">
-            {recent.map((l) => (
-              <li key={l.id}>
-                <Link href={`/app/train/log/${l.id}`} className="rlog">
-                  <span>
-                    <b>{l.workout_name}</b>
-                    <span className="muted small">
-                      {" "}
-                      · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
-                      {l.logged_by && l.logged_by !== user.id ? ` · logged with ${COACH_NAME}` : ""}
-                    </span>
-                  </span>
-                  <span className="link small">{withVideos.has(l.id) ? "🎥 Videos ›" : "Edit ›"}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ul className="clist">{recent.map(logItem)}</ul>
+          {older.length ? (
+            <details className="older-logs">
+              <summary className="small">
+                Older workouts <span className="muted">· {older.length}</span>
+              </summary>
+              <ul className="clist">{older.map(logItem)}</ul>
+            </details>
+          ) : null}
         </section>
       ) : null}
       <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={steps?.steps ?? null} />
