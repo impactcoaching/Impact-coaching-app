@@ -90,6 +90,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       id: p.id as string,
       name: ex.name,
       muscle: ex.muscle,
+      equipment: ex.equipment ?? [],
       has_demo: demoSource(ex, workoutxReady()) !== "none",
       cues: ex.cues,
       last: lastSets[ex.name] ?? {},
@@ -132,6 +133,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={profile.status !== "self_guided"}
         extra={own ? <AddExercise workoutId={w.id} library={library.filter((e) => e.muscle !== "Mobility").map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
         library={own ? undefined : library.filter((e) => e.muscle !== "Mobility")}
+        swapLibrary={library.filter((e) => e.muscle !== "Mobility" && e.muscle !== "Cardio")}
         blocks={exercises.length ? blocks : undefined}
         moveDemos={moveDemos}
         ownIntensifiers={own}

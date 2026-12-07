@@ -197,9 +197,7 @@ export async function addExerciseToWorkout(input: { workoutId: string; exerciseI
   const rows = (have ?? []) as unknown as Have[];
   const info = (await libraryInfo(supabase, [e.data])).get(e.data);
   if (!info) return { error: "That exercise couldn't be found." };
-  const now = workingSets(rows.map((r) => ({ name: r.exercise?.name ?? "", muscle: r.exercise?.muscle, work_sets: r.work_sets })));
-  const add = workingSets([{ ...info, work_sets: SETS.sets }]);
-  if (now + add > SETS.max) return { error: `That would take you past ${SETS.max} working sets. That's plenty for one session. Abs don't count, so you can still add those.` };
+  // No working-set cap mid-workout: it only applies when building a workout.
   const { error } = await supabase.from("workout_exercises").insert({
     workout_id: w.data,
     client_id: user.id,

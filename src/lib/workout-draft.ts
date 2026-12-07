@@ -26,6 +26,8 @@ export type Draft = {
   extra?: Record<string, number>;
   /** Exercises added this session. */
   added?: AddedExercise[];
+  /** Exercises swapped this session, by workout_exercise id. Same sets and reps, different exercise. */
+  swaps?: Record<string, AddedExercise & { equipment?: string[] }>;
   /** Warm-up, cool-down and mobility moves ticked off ("warmup:0"), and blocks skipped. */
   warm?: Record<string, boolean>;
   skipped?: string[];
@@ -126,4 +128,5 @@ export function useLatestDraft(userId: string): Draft | null {
 export const hasProgress = (d: Draft) =>
   !!d.note.trim() ||
   !!d.added?.length ||
+  !!Object.keys(d.swaps ?? {}).length ||
   Object.values(d.extra ?? {}).some((n) => n > 0) || Object.values(d.rows).some((r) => r.done || r.weight || r.reps || r.int || r.video || r.uploading || r.parts.some((p) => p.weight || p.reps));
