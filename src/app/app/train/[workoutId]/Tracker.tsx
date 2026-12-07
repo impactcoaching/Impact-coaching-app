@@ -15,7 +15,8 @@ import { InfoButton, MuscleChips } from "@/components/ExerciseGuide";
 import type { MuscleKey } from "@/lib/muscles";
 import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type AddedExercise, type DraftPart, type DraftRow } from "@/lib/workout-draft";
 import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
-import { SETS, isAbs, workingSets } from "@/lib/own-plans";
+import { SETS, isAbs } from "@/lib/own-plans";
+import { swapOptions } from "@/lib/exercise-swap";
 import { WarmBlock, type BlockKind } from "./WarmBlock";
 import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups";
 import { type Intensifier, effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
@@ -31,6 +32,10 @@ export type TrackerExercise = PlanExercise & {
   lastParts: Record<string, IntensifierPart[]>; // "work3" -> drops / mini-sets last time
   swappedFrom?: string | null; // holiday mode: the exercise this replaces
   muscle?: string | null;
+  /** Kit it needs, for picking swap alternatives. */
+  equipment?: string[];
+  /** Swapped by the client today (the plan keeps the original). */
+  clientSwap?: boolean;
   /** Muscles worked (0061_exercise_guides.sql). */
   main?: MuscleKey[];
   also?: MuscleKey[];
@@ -65,6 +70,7 @@ export function Tracker({
   videos = true,
   extra,
   library,
+  swapLibrary,
   action,
   blocks,
   moveDemos = {},
@@ -82,6 +88,8 @@ export function Tracker({
   exercises: TrackerExercise[];
   /** When given, the client can add exercises for this session only (Adam's programme doesn't change). */
   library?: TrackerLibExercise[];
+  /** The library to swap an exercise from (today only). */
+  swapLibrary?: TrackerLibExercise[];
   userId: string;
   holidayNote?: string | null;
   /** Videos to Adam. Off for self-guided clients, who don't get form feedback. */
@@ -106,6 +114,7 @@ export function Tracker({
   const fileFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
+  const [swapping, setSwapping] = useState<string | null>(null); // exercise row being swapped
   // Own workouts: the intensifier being set for one exercise, saved to the workout on Done.
   const [intEdit, setIntEdit] = useState<{ rowId: string; name: string; intensifier: Intensifier | null; on: "last" | "all" } | null>(null);
   const [intSaving, startInt] = useTransition();
@@ -124,27 +133,32 @@ export function Tracker({
   // Sets and exercises added today live in the draft on the phone, so they're there after leaving the page too.
   const extraSets = draft?.extra;
   const addedList = draft?.added;
+  const swapList = draft?.swaps;
   const exercises = useMemo<TrackerExercise[]>(() => {
     const more = (id: string) => extraSets?.[id] ?? 0;
     return [
-      ...plannedList.map((e) => ({ ...e, planned: e.work_sets, work_sets: e.work_sets + more(e.id) })),
+      ...plannedList.map((e) => {
+        const sw = swapList?.[e.id];
+        // A swap keeps Adam's sets, reps and notes; only the exercise changes.
+        const shown = sw
+          ? { ...e, exercise_id: sw.exercise_id, name: sw.name, muscle: sw.muscle, equipment: sw.equipment, has_demo: sw.has_demo, cues: sw.cues, last: sw.last ?? {}, lastParts: {}, main: undefined, also: undefined, swappedFrom: e.name, clientSwap: true }
+          : e;
+        return { ...shown, planned: e.work_sets, work_sets: e.work_sets + more(e.id) };
+      }),
       ...(addedList ?? []).map((a) => addedExercise(a, more(`add-${a.uid}`))),
     ];
-  }, [plannedList, extraSets, addedList]);
+  }, [plannedList, extraSets, addedList, swapList]);
   const labels = setLabels(exercises);
   const total = useMemo(() => exercises.reduce((a, e) => a + e.warmup_sets + e.work_sets, 0), [exercises]);
-  const working = workingSets(exercises);
   const change = (fn: Parameters<typeof updateDraft>[2]) => updateDraft(userId, { workoutId, name, startedAt: openedAt.current, total }, fn);
   useEffect(() => {
     // Keep the "x of y sets" on the in-progress bar right after a set is added or removed.
     if (draft && draft.total !== total) change((d) => d);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, total]);
-  const capText = `That would take you past ${SETS.max} working sets, which is plenty for one session. Abs don't count, so you can still add those.`;
-
+  // No working-set cap here: that's for building plans. On the day, clients can add what they like.
   function addSet(e: TrackerExercise) {
     setError(null);
-    if (!isAbs(e) && working + 1 > SETS.max) return setError(capText);
     change((d) => ({ ...d, extra: { ...d.extra, [e.id]: (d.extra?.[e.id] ?? 0) + 1 } }));
   }
   function removeSet(e: TrackerExercise) {
@@ -155,19 +169,15 @@ export function Tracker({
       return { ...d, rows: rows2, extra: { ...d.extra, [e.id]: (d.extra?.[e.id] ?? 0) - 1 } };
     });
   }
-  async function addExercise(ex: TrackerLibExercise) {
-    setError(null);
-    const abs = isAbs(ex);
-    if (!abs && working + SETS.sets > SETS.max) return setError(capText);
-    setAddBusy(true);
-    // Last time's numbers for it, if they've done it before.
+  /** Last time's numbers for an exercise, if they've done it before. */
+  async function lastFor(exName: string) {
     const last: Record<string, string> = {};
     try {
       const { data } = await createClient()
         .from("set_logs")
         .select("set_kind, set_number, weight_kg, reps, log_id")
         .eq("client_id", userId)
-        .eq("exercise_name", ex.name)
+        .eq("exercise_name", exName)
         .order("created_at", { ascending: false })
         .limit(40);
       const logId = data?.[0]?.log_id;
@@ -175,10 +185,33 @@ export function Tracker({
     } catch {
       // No signal: it still goes in, just without last time's numbers.
     }
+    return last;
+  }
+  async function addExercise(ex: TrackerLibExercise) {
+    setError(null);
+    setAddBusy(true);
+    const last = await lastFor(ex.name);
     const a: AddedExercise = { uid: crypto.randomUUID().slice(0, 8), exercise_id: ex.id, name: ex.name, muscle: ex.muscle, has_demo: ex.has_demo, cues: ex.cues, last };
     change((d) => ({ ...d, added: [...(d.added ?? []), a] }));
     setAddBusy(false);
     setAdding(false);
+  }
+  async function swapTo(e: TrackerExercise, ex: TrackerLibExercise) {
+    setError(null);
+    setAddBusy(true);
+    const last = await lastFor(ex.name);
+    const sw = { uid: e.id, exercise_id: ex.id, name: ex.name, muscle: ex.muscle, equipment: ex.equipment, has_demo: ex.has_demo, cues: ex.cues, last };
+    // Numbers typed for the old exercise don't belong to the new one.
+    change((d) => ({ ...d, rows: Object.fromEntries(Object.entries(d.rows).filter(([k]) => !k.startsWith(`${e.id}:`))), swaps: { ...d.swaps, [e.id]: sw } }));
+    setAddBusy(false);
+    setSwapping(null);
+  }
+  function undoSwap(e: TrackerExercise) {
+    change((d) => {
+      const swaps = { ...d.swaps };
+      delete swaps[e.id];
+      return { ...d, rows: Object.fromEntries(Object.entries(d.rows).filter(([k]) => !k.startsWith(`${e.id}:`))), swaps };
+    });
   }
   function removeExercise(e: TrackerExercise) {
     change((d) => {
@@ -343,7 +376,9 @@ export function Tracker({
       // Cleared first because a saved workout moves straight on to the next page. Put back if it didn't save.
       clearDraft(userId, workoutId);
       try {
-        const res = await finishWorkout({ workoutId, startedAt: kept?.startedAt ?? openedAt.current, note: note.trim() || null, sets, warm: warmDone() });
+        const swapNote = exercises.filter((e) => e.clientSwap && e.swappedFrom).map((e) => `Swapped ${e.swappedFrom} for ${e.name}.`).join(" ");
+        const fullNote = [note.trim(), swapNote].filter(Boolean).join("\n");
+        const res = await finishWorkout({ workoutId, startedAt: kept?.startedAt ?? openedAt.current, note: fullNote.slice(0, 2000) || null, sets, warm: warmDone() });
         if (res?.error) {
           if (kept) putDraft(userId, kept);
           setError(res.error);
@@ -427,7 +462,7 @@ export function Tracker({
                 {e.added ? <div className="muted small">Added today · just this session</div> : null}
                 {e.swappedFrom ? (
                   <div className="st-swapped">
-                    Holiday swap for <s>{e.swappedFrom}</s>
+                    {e.clientSwap ? "Swapped today for" : "Holiday swap for"} <s>{e.swappedFrom}</s>
                   </div>
                 ) : null}
                 <div className="ex-meta" data-tour="ex-meta">
@@ -511,8 +546,28 @@ export function Tracker({
                 <button type="button" className="mini" onClick={() => removeExercise(e)}>
                   Remove exercise
                 </button>
+              ) : swapLibrary ? (
+                <button type="button" className="mini" onClick={() => setSwapping(swapping === e.id ? null : e.id)} aria-expanded={swapping === e.id}>
+                  ⇄ Swap exercise
+                </button>
+              ) : null}
+              {e.clientSwap ? (
+                <button type="button" className="mini" onClick={() => undoSwap(e)}>
+                  Back to {e.swappedFrom}
+                </button>
               ) : null}
             </div>
+            {swapping === e.id && swapLibrary ? (
+              <SwapPicker
+                e={e}
+                library={swapLibrary}
+                inSession={new Set(exercises.map((x) => x.exercise_id))}
+                busy={addBusy}
+                logged={Object.entries(rows).some(([k, r]) => k.startsWith(`${e.id}:`) && (r.done || r.weight || r.reps))}
+                onPick={(ex) => swapTo(e, ex)}
+                onClose={() => setSwapping(null)}
+              />
+            ) : null}
             {videos && !e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
           </section>
         );
@@ -737,6 +792,41 @@ function SendVideo({ e, rows, row, onPick }: { e: TrackerExercise; rows: Record<
           🎥 Send {COACH_NAME} a video{ticked.length ? ` of set ${target}` : ""}
         </button>
       ) : null}
+    </div>
+  );
+}
+
+/** Swap one exercise for today: the two closest alternatives, or search, or make a new one. */
+function SwapPicker({ e, library, inSession, busy, logged, onPick, onClose }: { e: TrackerExercise; library: TrackerLibExercise[]; inSession: Set<string>; busy: boolean; logged: boolean; onPick: (ex: TrackerLibExercise) => void; onClose: () => void }) {
+  const original = library.find((x) => x.id === e.exercise_id);
+  const top = swapOptions({ id: e.exercise_id, name: e.name, muscle: e.muscle ?? original?.muscle ?? "", equipment: e.equipment ?? original?.equipment }, library, inSession);
+  const pick = (ex: { id: string; name: string; muscle: string; equipment: string[] }) => onPick(library.find((x) => x.id === ex.id) ?? { has_demo: false, cues: null, ...ex });
+  return (
+    <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--line, rgba(255,255,255,.1))", paddingTop: 10 }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <span className="eyebrow">Swap exercise</span>
+        <button type="button" className="linkbtn small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      {top.length ? (
+        <div className="stack" style={{ gap: 6 }}>
+          {top.map((x) => (
+            <div key={x.id} className="row" style={{ gap: 8, alignItems: "center" }}>
+              <button type="button" className="btn small" style={{ flex: 1, justifyContent: "space-between", textAlign: "left" }} disabled={busy} onClick={() => pick(x)}>
+                <span>{x.name}</span>
+                <span className="muted small">{x.muscle}</span>
+              </button>
+              <InfoButton exerciseId={x.id} name={x.name} small />
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <span className="muted small">Or search:</span>
+      <ExerciseSearch library={library} busy={busy} canCreate onPick={pick} />
+      <span className="muted small">
+        Same sets and reps, today only.{logged ? " Numbers logged for this one will clear." : ""}
+      </span>
     </div>
   );
 }
