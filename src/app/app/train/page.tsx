@@ -323,6 +323,9 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
               <ul className="clist">{older.map(logItem)}</ul>
             </details>
           ) : null}
+          <Link href="/app/history" className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+            See every day in History ›
+          </Link>
         </section>
       ) : null}
       <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={steps?.steps ?? null} />

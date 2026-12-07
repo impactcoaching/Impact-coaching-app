@@ -67,6 +67,9 @@ export default async function ClientLayout({ children }: { children: React.React
                   Payments
                 </Link>
               ) : null}
+              <Link href="/app/history" className="small" style={{ color: "var(--fg)" }}>
+                History
+              </Link>
               <Link href="/app/help" className="small" style={{ color: "var(--fg)", display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.help}</span>Help
               </Link>
