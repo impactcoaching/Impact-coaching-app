@@ -54,10 +54,15 @@ const COLS = [`${BASE}, logged_by, set_logs(${SETS}, intensifier_parts, added)`,
 export async function loadWorkoutLogs(
   supabase: Supa,
   clientId: string,
-  opts: { only?: string; limit?: number; from?: string; to?: string },
+  opts: { only?: string; limit?: number; from?: string; to?: string; byCoach?: boolean },
 ): Promise<LoggedWorkout[]> {
   for (const cols of COLS) {
     let q = supabase.from("workout_logs").select(cols).eq("client_id", clientId);
+    // Only sessions the coach logged with them in person (none before 0071_coach_logged.sql).
+    if (opts.byCoach) {
+      if (!cols.includes("logged_by")) return [];
+      q = q.not("logged_by", "is", null);
+    }
     if (opts.only) q = q.eq("id", opts.only);
     else {
       if (opts.from) q = q.gte("started_at", opts.from);

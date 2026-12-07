@@ -29,6 +29,9 @@ export default async function CoachDashboard() {
   const { count: wantCoaching } = await supabase.from("coaching_requests").select("id", { count: "exact", head: true }).eq("status", "open");
   // Vault folders (0065; none before that SQL).
   const { count: vaultFolders } = await supabase.from("vault_folders").select("id", { count: "exact", head: true });
+  // In-person sessions logged this calendar month (0071; none before that SQL).
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const { count: sessionsMonth } = await supabase.from("workout_logs").select("id", { count: "exact", head: true }).not("logged_by", "is", null).gte("started_at", monthStart);
   const signups = [...pending, ...trials.filter((c) => held.has(c.id))];
   const needWorkouts = trials.filter((c) => !(c.programmes as { is_live: boolean }[] | null)?.some((p) => p.is_live));
   const first = (profile.full_name ?? "").split(" ")[0] || "Coach";
@@ -121,6 +124,10 @@ export default async function CoachDashboard() {
         <Link href="/coach/support" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Support requests</span>
           <h2 className="num" style={{ fontSize: 44 }}>{support ?? 0}</h2>
+        </Link>
+        <Link href="/coach/sessions" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <span className="eyebrow">Sessions this month</span>
+          <h2 className="num" style={{ fontSize: 44 }}>{sessionsMonth ?? 0}</h2>
         </Link>
         <Link href="/coach/vault" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Vault folders</span>

@@ -32,7 +32,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   if (!c) notFound();
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
 
-  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, targets, { count: earlierLive }] = await Promise.all([
+  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, targets, { count: earlierLive }, inPerson] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     exercisesFor<Exercise>(supabase, "id, name, muscle, equipment, demo_url, cues", id, { byMuscle: true }).then((data) => ({ data })),
@@ -40,6 +40,8 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     templateChoices(supabase, "training"),
     copyTargets(supabase, me),
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
+    // Sessions logged in person with them (0071_coach_logged.sql).
+    loadWorkoutLogs(supabase, id, { byCoach: true, limit: 50 }),
   ]);
 
   const logs = recent ?? [];
@@ -71,7 +73,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     return { name: e?.name ?? "", muscle: e?.muscle ?? null, work_sets: p.work_sets as number, equipment: (e?.equipment as string[] | null) ?? [] };
   });
   const mobilityNames = (library ?? []).filter((e) => e.muscle === "Mobility").map((e) => e.name as string);
-  const extras = await workoutLogExtras(supabase, id, logs);
+  const extras = await workoutLogExtras(supabase, id, [...logs, ...inPerson.filter((s) => !logs.some((l) => l.id === s.id))]);
 
   // Training days (0056): the client's usual days and how the live programme sits on them. Hidden before the SQL is run.
   const [{ data: daysRow, error: daysErr }, { data: liveProg }, { data: who }] = await Promise.all([
@@ -209,6 +211,20 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       )}
 
       <ClientWarmSettings clientId={c.id} initial={warmSettings} first={first} />
+
+      {inPerson.length ? (
+        <details className="card fold" open={inPerson.some((l) => l.id === sp.log)}>
+          <summary>
+            <h2>Sessions with you</h2>
+            <span className="sum">{inPerson.length === 50 ? "last 50" : inPerson.length}</span>
+          </summary>
+          <div className="fold-body stack">
+            {inPerson.map((l) => (
+              <WorkoutLogCard key={l.id} log={l} clientId={c.id} first={first} tz={(who?.time_zone as string | null) ?? null} x={extras} highlight={l.id === sp.log} />
+            ))}
+          </div>
+        </details>
+      ) : null}
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between" }}>
