@@ -697,6 +697,17 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .lfix-row b { font-size: 14px; font-weight: 600; }
 .lfix .ctl { text-align: center; }
 .rlog { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); }
+/* Client History page */
+.hist-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.hist-stats > div { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 7px 2px; background: rgba(0, 0, 0, 0.25); min-width: 0; }
+.hist-stats b { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 22px; line-height: 1; overflow-wrap: anywhere; }
+.hist-stats span { font-size: 10.5px; color: var(--muted); }
+.hist-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.hist-row:first-child { border-top: 0; }
+.hist-row > span:last-child { color: var(--muted); font-size: 13px; text-align: right; }
+.hist-row .tick { color: var(--pink-hi); }
+.hist-sets { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); }
+.hist-sets b { color: var(--fg); font-weight: 600; }
 .older-logs { display: flex; flex-direction: column; gap: 6px; }
 .older-logs > summary { cursor: pointer; color: var(--pink-hi); font-weight: 600; padding: 4px 0; list-style: none; }
 .older-logs > summary::-webkit-details-marker { display: none; }
@@ -877,7 +888,7 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .sup-bubble.adam { background: var(--pink-soft); border: 1px solid rgba(var(--pink-rgb), 0.35); margin-right: 28px; }
 .sup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 960px) { .sup-grid { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
-.capp-top-right { display: flex; align-items: center; gap: 14px; }
+.capp-top-right { display: flex; align-items: center; gap: 12px; }
 
 /* Gym classes on Train: picker and type switch */
 .seg4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); }
