@@ -49,13 +49,18 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const { id } = await params;
   const { pay: payNote } = await searchParams;
   const { supabase, profile } = await requireCoach();
-  const { data: c } = await supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle();
-  if (!c) notFound();
-  const [{ data: intake }, { data: gyms }, { data: consents }] = await Promise.all([
+  // Speed: the client and everything about them in one go. The id is checked against a real client before anything shows.
+  const today = await coachToday(profile.time_zone);
+  const [{ data: c }, { data: intake }, { data: gyms }, { data: consents }, { tasks, ready: tasksReady }, fs] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle(),
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("gyms").select("*, custom_equipment(*)").eq("client_id", id).order("is_main", { ascending: false }),
     supabase.from("consents").select("kind, granted, created_at").eq("client_id", id).order("created_at", { ascending: false }),
+    loadOpenTasks(supabase, id),
+    // Feature switches (0075): everyone's, and this client's differences.
+    Promise.all([loadCoachFeatures(supabase), loadFeatures(supabase), loadClientFeatureMap(supabase, id)]).then(([r, everyone, mine]) => ({ ready: r.ready, everyone, mine })),
   ]);
+  if (!c) notFound();
   // Latest answer per consent kind
   const latest = new Map<string, { granted: boolean; created_at: string }>();
   for (const r of consents ?? []) if (!latest.has(r.kind)) latest.set(r.kind, r);
@@ -72,10 +77,6 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const ageN = intake ? age(intake.date_of_birth) : null;
   const main = (gyms ?? [])[0];
   const missing = (g: { equipment: string[] }) => (Object.keys(EQUIPMENT) as EquipmentKey[]).filter((k) => !g.equipment.includes(k));
-  const today = await coachToday(profile.time_zone);
-  const { tasks, ready: tasksReady } = await loadOpenTasks(supabase, c.id);
-  // Feature switches (0075): everyone's, and this client's differences.
-  const fs = await Promise.all([loadCoachFeatures(supabase), loadFeatures(supabase), loadClientFeatureMap(supabase, c.id)]).then(([r, everyone, mine]) => ({ ready: r.ready, everyone, mine }));
   const nextTask = tasks.find((t) => t.due_on);
   // Roadmap (0066): a phase that has started switches its plans over, then a one-line summary.
   if (live) await applyRoadmap(c.id, c.time_zone);

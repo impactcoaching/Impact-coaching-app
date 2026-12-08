@@ -18,7 +18,8 @@ export const loadClientFeatureMap = cache(async function loadClientFeatureMap(su
 
 /** What's on for this client (or, with no client, for everyone). */
 export async function loadFeatures(supabase: SupabaseClient, clientId?: string | null): Promise<Features> {
-  const everyone = await loadCoachFeatures(supabase);
+  // Both at once: one trip to the database instead of two.
+  const [everyone, client] = await Promise.all([loadCoachFeatures(supabase), clientId ? loadClientFeatureMap(supabase, clientId) : Promise.resolve({})]);
   if (!everyone.ready) return { ...ALL_ON };
-  return resolveFeatures(everyone.map, clientId ? await loadClientFeatureMap(supabase, clientId) : {});
+  return resolveFeatures(everyone.map, client);
 }

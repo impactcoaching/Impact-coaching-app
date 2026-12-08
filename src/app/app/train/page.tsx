@@ -20,10 +20,47 @@ import { COACH_NAME } from "@/lib/brand";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { supabase, user, profile, mode } = await requireClientView();
-  // Feature switches (0075).
-  const f = await loadFeatures(supabase, user.id);
   const sp = await searchParams;
-  if (await needsGpCheck(supabase, profile)) {
+  const today = todayIn(profile.time_zone);
+  const week = weekOf(today);
+  // logged_by arrives with 0071_coach_logged.sql; read without it until that's run.
+  const readLogs = (cols: string) => supabase.from("workout_logs").select(cols).eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
+  type LogRow = { id: string; workout_id: string | null; workout_name: string; started_at: string; finished_at: string | null; logged_by?: string | null };
+  // Speed: everything that doesn't depend on the programme is fetched in one go, rather than one after another.
+  const [
+    f,
+    gpCheck,
+    { data: prog },
+    { data: ownProg },
+    logs,
+    [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }, { data: ownClasses }],
+    { data: daysRow, error: daysErr },
+    usual,
+  ] = await Promise.all([
+    // Feature switches (0075).
+    loadFeatures(supabase, user.id),
+    needsGpCheck(supabase, profile),
+    supabase.from("programmes").select("id, name, notes, template_name").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    // Their own workouts, kept in a "My workouts" programme that's never the live one (0040_own_plans.sql, every plan from 0050).
+    supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle(),
+    readLogs("id, workout_id, workout_name, started_at, finished_at, logged_by").then(async (first) =>
+      ((first.error ? (await readLogs("id, workout_id, workout_name, started_at, finished_at")).data : first.data) ?? []) as unknown as LogRow[],
+    ),
+    Promise.all([
+      supabase.from("cardio_plans").select("*").eq("client_id", user.id).maybeSingle<CardioPlan>(),
+      supabase.from("cardio_sessions").select("*").eq("client_id", user.id).order("position"),
+      supabase.from("cardio_logs").select("*").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end).order("log_date"),
+      supabase.from("step_logs").select("steps").eq("client_id", user.id).eq("log_date", today).maybeSingle(),
+      stageBasics(supabase, user.id),
+      nextHoliday(supabase, user.id, today),
+      supabase.from("posing_logs").select("minutes").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end),
+      supabase.from("client_classes").select("id, name, class_type").eq("client_id", user.id).order("name"),
+    ]),
+    // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
+    supabase.from("client_intake").select("train_days").eq("client_id", user.id).maybeSingle(),
+    usualDays(supabase, user.id, profile.time_zone),
+  ]);
+  if (gpCheck) {
     return (
       <>
         <span className="eyebrow">Train</span>
@@ -45,32 +82,16 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const { data: prog } = await supabase.from("programmes").select("id, name, notes, template_name").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const { data: workouts } = prog
-    ? await supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position")
-    : { data: null };
-  // Their own workouts, kept in a "My workouts" programme that's never the live one (0040_own_plans.sql, every plan from 0050).
+  const finishedIds = logs.filter((l) => l.finished_at).map((l) => l.id);
+  const [{ data: workouts }, { data: videoRows }, daySessionsAll] = await Promise.all([
+    prog ? supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position") : Promise.resolve({ data: null }),
+    // Which recent workouts have set videos (they open to a "Your videos" list with Compare).
+    finishedIds.length ? supabase.from("set_logs").select("log_id").in("log_id", finishedIds).not("video_path", "is", null) : Promise.resolve({ data: null }),
+    prog && !daysErr ? loadDaySessions(supabase, prog.id) : Promise.resolve([]),
+  ]);
   const selfGuided = profile.status === "self_guided";
-  const { data: ownProg } = await supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle();
   type OwnW = { id: string; name: string; position: number; draft?: boolean; workout_exercises: { count: number }[] };
   const mine = ((ownProg?.workouts as OwnW[] | undefined) ?? []).filter((w) => !w.draft).sort((a, b) => a.position - b.position);
-  // logged_by arrives with 0071_coach_logged.sql; read without it until that's run.
-  const readLogs = (cols: string) => supabase.from("workout_logs").select(cols).eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
-  type LogRow = { id: string; workout_id: string | null; workout_name: string; started_at: string; finished_at: string | null; logged_by?: string | null };
-  const firstRead = await readLogs("id, workout_id, workout_name, started_at, finished_at, logged_by");
-  const logs = ((firstRead.error ? (await readLogs("id, workout_id, workout_name, started_at, finished_at")).data : firstRead.data) ?? []) as unknown as LogRow[];
-  const today = todayIn(profile.time_zone);
-  const week = weekOf(today);
-  const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }, { data: ownClasses }] = await Promise.all([
-    supabase.from("cardio_plans").select("*").eq("client_id", user.id).maybeSingle<CardioPlan>(),
-    supabase.from("cardio_sessions").select("*").eq("client_id", user.id).order("position"),
-    supabase.from("cardio_logs").select("*").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end).order("log_date"),
-    supabase.from("step_logs").select("steps").eq("client_id", user.id).eq("log_date", today).maybeSingle(),
-    stageBasics(supabase, user.id),
-    nextHoliday(supabase, user.id, today),
-    supabase.from("posing_logs").select("minutes").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end),
-    supabase.from("client_classes").select("id, name, class_type").eq("client_id", user.id).order("name"),
-  ]);
   const posingTarget = (stage.settings?.posing_sessions as number | null) ?? null;
   const posingDone = (posing ?? []).length;
   // Every finished workout (up to their last 50), newest first. The first 5 show; the rest sit under "Older workouts"
@@ -80,10 +101,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const older = finished.slice(5);
   // Which recent workouts have set videos (they open to a "Your videos" list with Compare).
   const withVideos = new Set<string>();
-  if (finished.length) {
-    const { data: v } = await supabase.from("set_logs").select("log_id").in("log_id", finished.map((l) => l.id)).not("video_path", "is", null);
-    (v ?? []).forEach((r) => withVideos.add(r.log_id as string));
-  }
+  (videoRows ?? []).forEach((r) => withVideos.add(r.log_id as string));
   const last = new Map<string, string>();
   (logs ?? []).forEach((l) => l.workout_id && !last.has(l.workout_id) && last.set(l.workout_id, l.started_at));
 
@@ -104,14 +122,13 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const todays = weekPlan[todayN - 1];
 
   // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
-  const { data: daysRow, error: daysErr } = prog ? await supabase.from("client_intake").select("train_days").eq("client_id", user.id).maybeSingle() : { data: null, error: null };
-  const daySessions = prog && !daysErr && list.length > 1 ? await loadDaySessions(supabase, prog.id) : [];
+  const daySessions = list.length > 1 ? daySessionsAll : [];
   const trainDays = daySessions.length ? (
     <ClientTrainDays
       initial={(daysRow?.train_days as number[] | null) ?? null}
       sessions={daySessions}
       canSwap={(profile.status === "trial" || profile.status === "self_guided") && canSwapUpperLower(prog?.template_name as string | null, daySessions)}
-      suggested={await usualDays(supabase, user.id, profile.time_zone)}
+      suggested={usual}
     />
   ) : null;
 

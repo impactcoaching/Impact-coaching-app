@@ -25,10 +25,14 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // getClaims checks the sign-in token locally (no trip to the auth server when the project uses signing keys)
-  // and refreshes it when needed. Pages still verify the user with getUser before showing any data.
-  const { data } = await supabase.auth.getClaims();
-  const user = data?.claims?.sub ? data.claims : null;
+  // Speed: getSession reads the sign-in cookie and only talks to the auth server when the token needs
+  // refreshing (about once an hour). getClaims went to the auth server on every page and every link prefetch
+  // (this project's tokens use a shared secret), and middleware runs near the person, so from New Zealand
+  // that was a trip to London before each page even started. This check only decides whether to send someone
+  // to sign in: every page still verifies the user with getUser (lib/auth.ts), and the database's row level
+  // security still checks every query.
+  const { data } = await supabase.auth.getSession();
+  const user = data.session ? true : null;
 
   const path = request.nextUrl.pathname;
   const isPublic = path === "/" || PUBLIC_PATHS.some((p) => path.startsWith(p));
