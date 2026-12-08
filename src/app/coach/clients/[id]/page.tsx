@@ -104,13 +104,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             </Link>
           ) : null}
           {c.status !== "signing_up" ? (
-            <form action={viewAsClient}>
+            <form action={viewAsClient} data-leaves-coach>
               <input type="hidden" name="id" value={c.id} />
               <button className="btn small">View as client</button>
             </form>
           ) : null}
           {["active", "trial", "paused", "self_guided"].includes(c.status) ? (
-            <form action={viewAsClient}>
+            <form action={viewAsClient} data-leaves-coach>
               <input type="hidden" name="id" value={c.id} />
               <input type="hidden" name="to" value="train" />
               <button className="btn small">Log a workout</button>
