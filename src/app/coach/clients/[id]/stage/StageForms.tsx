@@ -165,7 +165,7 @@ export function PoseReview({ id, clientId, first, poses, initial, note: initialN
       <input ref={ref} type="file" accept="video/*" hidden onChange={(e) => (void onFile(e.target.files?.[0]), (e.target.value = ""))} />
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         {video?.uploading ? <span className="btn">Uploading video…</span> : video?.path ? <span className="chip pink">Video added ✓</span> : null}
-        <VideoRecorder onDone={(f) => void onFile(f)} disabled={video?.uploading} />
+        <VideoRecorder id={`posing-${id}`} back="Back to posing" onDone={(f) => void onFile(f)} disabled={video?.uploading} />
         <button type="button" className="btn" onClick={() => ref.current?.click()} disabled={video?.uploading}>
           {video?.path ? "Change video" : "Upload a video"}
         </button>

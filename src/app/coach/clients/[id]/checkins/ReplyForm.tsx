@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { replyCheckin } from "@/app/actions/checkins";
 import { uploadFile } from "@/lib/upload";
 import { VideoRecorder } from "@/components/VideoRecorder";
@@ -12,6 +12,16 @@ export function ReplyForm({ checkinId, clientId, clientFirst }: { checkinId: str
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const ref = useRef<HTMLInputElement>(null);
+  // Keep what you've typed if you pop to their Nutrition or Training page mid-recording.
+  const draftKey = `reply-draft-${checkinId}`;
+  useEffect(() => {
+    const d = sessionStorage.getItem(draftKey);
+    if (d) setText(d);
+  }, [draftKey]);
+  useEffect(() => {
+    if (text) sessionStorage.setItem(draftKey, text);
+    else sessionStorage.removeItem(draftKey);
+  }, [text, draftKey]);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -29,6 +39,7 @@ export function ReplyForm({ checkinId, clientId, clientFirst }: { checkinId: str
     start(async () => {
       const r = await replyCheckin({ id: checkinId, reply: text.trim() || null, video_path: video?.path ?? null });
       if (r.error) setError(r.error);
+      else sessionStorage.removeItem(draftKey);
     });
   }
 
@@ -45,7 +56,7 @@ export function ReplyForm({ checkinId, clientId, clientFirst }: { checkinId: str
         ) : video?.path ? (
           <span className="chip pink">🎥 Video added ✓</span>
         ) : null}
-        <VideoRecorder onDone={(f) => void onFile(f)} disabled={video?.uploading} />
+        <VideoRecorder id={`checkin-${checkinId}`} onDone={(f) => void onFile(f)} disabled={video?.uploading} />
         <button className="btn" type="button" onClick={() => ref.current?.click()} disabled={video?.uploading}>
           {video?.path ? "Change video" : "Upload a video"}
         </button>
@@ -53,7 +64,7 @@ export function ReplyForm({ checkinId, clientId, clientFirst }: { checkinId: str
           {busy ? "Sending…" : `Send to ${clientFirst}`}
         </button>
       </div>
-      <span className="muted small">Record here and scroll through their check-in while you talk, up to 10 minutes. Or upload a video up to 200 MB. Bigger files take longer to upload on mobile data.</span>
+      <span className="muted small">Record here and talk them through it, up to 10 minutes. You can flick to their Nutrition, Training or Diary while it records. Or upload a video up to 200 MB. Bigger files take longer to upload on mobile data.</span>
       {error ? <p className="alert error small">{error}</p> : null}
     </div>
   );
