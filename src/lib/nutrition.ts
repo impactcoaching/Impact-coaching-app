@@ -23,6 +23,9 @@ export type Food = {
   allergens?: string[] | null;
   /** Grams cooked per gram raw or dry (SQL 0059), e.g. 2.5 for basmati rice, 0.7 for chicken breast. Empty = eaten as weighed. */
   cooked_ratio?: number | null;
+  /** A usual pack size (SQL 0072) for the shopping list, e.g. 500 and "500 g pot". */
+  pack_g?: number | null;
+  pack_name?: string | null;
 };
 
 export type FoodGroup = "protein" | "dairy" | "milk" | "cheese" | "shake" | "legume" | "carb" | "fruit" | "veg" | "fat" | "sauce" | "drink" | "other";

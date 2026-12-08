@@ -164,6 +164,10 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       recipes={recipes}
     />
       {profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
+      <Link href="/app/food/shopping" className="shop-link">
+        <span>Shopping list &amp; stock</span>
+        <span aria-hidden="true">›</span>
+      </Link>
     </>
   );
 }
