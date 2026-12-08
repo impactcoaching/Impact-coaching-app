@@ -55,7 +55,7 @@ export async function searchCatalogue(q: string, country: string | null): Promis
 }
 
 const foodInput = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(160),
   brand: z.string().trim().max(80).nullable(),
   kcal: z.number().min(0).max(950),
   protein_g: z.number().min(0).max(100),
@@ -80,7 +80,7 @@ export async function saveFood(input: z.input<typeof foodInput>): Promise<{ food
   const parsed = foodInput.safeParse(input);
   if (!parsed.success) return { error: "Check the numbers: they're per 100 g, so protein, carbs and fat can't be over 100." };
   const d = parsed.data;
-  if (d.protein_g + d.carbs_g + d.fat_g > 101) return { error: "Protein, carbs and fat add up to more than 100 g in 100 g. Check the label." };
+  if (d.protein_g + d.carbs_g + d.fat_g > 102) return { error: "Protein, carbs and fat add up to more than 100 g in 100 g. Check the label." };
   const coach = profile.role === "coach";
   const owner = coach ? null : user.id;
   if (d.barcode) {
