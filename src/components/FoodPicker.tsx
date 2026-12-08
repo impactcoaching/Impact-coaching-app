@@ -2,8 +2,8 @@
 
 import { createPortal } from "react-dom";
 
-import { useMemo, useState, useTransition } from "react";
-import { saveFood, searchSupermarket } from "@/app/actions/nutrition";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { saveFood, searchCatalogue, searchSupermarket } from "@/app/actions/nutrition";
 import { cookedText, energyText, forGrams, suggestSwaps, swapMacroWord, type Diet, type Food, type FoundFood } from "@/lib/nutrition";
 import { searchOff } from "@/lib/openfoodfacts";
 import { BarcodeScanner } from "./BarcodeScanner";
@@ -57,6 +57,23 @@ export function FoodPicker({
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const [match, setMatch] = useState<"macro" | "kcal">("macro");
+  // The food catalogue (NZ supermarket and NZ generic foods), searched on our server as you type.
+  const [cat, setCat] = useState<{ q: string; foods: FoundFood[] } | null>(null);
+
+  useEffect(() => {
+    const t = q.trim();
+    if (t.length < 2) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const foods = await searchCatalogue(t, country).catch(() => [] as FoundFood[]);
+      if (live) setCat({ q: t, foods });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [q, country]);
+
 
   const ideas = useMemo(
     () => (swapFrom ? suggestSwaps(swapFrom.food, swapFrom.grams, foods, { diet: swapFrom.diet, country, match, allergies: swapFrom.allergies }) : []),
@@ -71,6 +88,13 @@ export function FoodPicker({
     const words = t.split(/\s+/);
     return foods.filter((f) => words.every((w) => label(f).toLowerCase().includes(w))).slice(0, 40);
   }, [q, foods, recent]);
+
+  // Leave out catalogue foods already saved in the app (same barcode, or same name and brand).
+  const catFoods = useMemo(() => {
+    if (!cat || cat.q !== q.trim()) return [];
+    const have = new Set(results.map((f) => `${f.name}|${f.brand ?? ""}`.toLowerCase()));
+    return cat.foods.filter((c) => !have.has(`${c.name}|${c.brand ?? ""}`.toLowerCase()) && !(c.barcode && results.some((f) => sameCode(f.barcode, c.barcode!))));
+  }, [cat, q, results]);
 
   function choose(f: Picked, exact?: number) {
     setChosen(f);
@@ -104,6 +128,8 @@ export function FoodPicker({
     const mine = foods.find((f) => sameCode(f.barcode, code));
     if (mine) return choose(mine);
     start(async () => {
+      const inCat = (await searchCatalogue(code, null).catch(() => [] as FoundFood[]))[0];
+      if (inCat) return choose(inCat);
       const r = await lookUp(code);
       if (r.foods.length) return choose(r.foods[0]);
       if (r.error) return setMsg(`${r.error} You can scan again in a minute, or add it from the label.`);
@@ -137,7 +163,7 @@ export function FoodPicker({
         const { id: _id, owner_id: _o, ...rest } = chosen;
         void _id;
         void _o;
-        const r = await saveFood({ ...rest, source: "off" });
+        const r = await saveFood({ ...rest, source: chosen.source === "foodfiles" ? "foodfiles" : "off" });
         if (r.error || !r.food) return setMsg(r.error ?? "Couldn't save that food.");
         food = r.food;
         onSaved?.(food);
@@ -290,6 +316,18 @@ export function FoodPicker({
                   <span className="chip pink">Pick</span>
                 </button>
               ))}
+              {catFoods.length ? <span className="eyebrow">{country === "NZ" ? "NZ supermarket and everyday foods" : "Supermarket and everyday foods"}</span> : null}
+              {catFoods.map((f, i) => (
+                <button key={`cat-${f.source}-${f.barcode ?? f.name}-${i}`} className="pick" onClick={() => choose(f)}>
+                  <span>
+                    <b>{label(f)}</b>
+                    <small>
+                      {energyText(Number(f.kcal), kj)} per 100 g · P {f.protein_g} · C {f.carbs_g} · F {f.fat_g}
+                    </small>
+                  </span>
+                  <span className="chip pink">Pick</span>
+                </button>
+              ))}
               {found?.length ? <span className="eyebrow">From the supermarket database</span> : null}
               {found?.map((f, i) => (
                 <button key={`off-${f.barcode ?? i}`} className="pick" onClick={() => choose(f)}>
@@ -302,7 +340,7 @@ export function FoodPicker({
                   <span className="chip pink">Pick</span>
                 </button>
               ))}
-              {q.trim() && !results.length && !found ? <p className="muted small">Not in the app yet. Search the supermarket database below.</p> : null}
+              {q.trim() && !results.length && !catFoods.length && !found ? <p className="muted small">Not in the app yet. Search the supermarket database below.</p> : null}
             </div>
             {msg ? <p className="alert small">{msg}</p> : null}
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -313,12 +351,27 @@ export function FoodPicker({
                 + Add your own from a label
               </button>
             </div>
+            {catFoods.length || found?.length ? <FoodCredit foodfiles={catFoods.some((f) => f.source === "foodfiles")} /> : null}
           </>
         )}
       </aside>
       {scanning ? <BarcodeScanner onCode={scanned} onClose={() => setScanning(false)} onType={() => setScanning(false)} /> : null}
     </>,
     document.body,
+  );
+}
+
+/** Credit lines the data licences ask for (Open Food Facts: ODbL; NZ FOODfiles: Plant & Food Research and the Ministry of Health). */
+function FoodCredit({ foodfiles }: { foodfiles: boolean }) {
+  return (
+    <p className="muted small" style={{ margin: 0, fontSize: 11 }}>
+      Supermarket food data from{" "}
+      <a href="https://openfoodfacts.org" target="_blank" rel="noreferrer">
+        Open Food Facts
+      </a>{" "}
+      (Open Database Licence).
+      {foodfiles ? " Everyday NZ foods from NZ FOODfiles, © The New Zealand Institute for Plant & Food Research Limited and the Ministry of Health." : ""}
+    </p>
   );
 }
 

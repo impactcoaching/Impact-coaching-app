@@ -4,7 +4,9 @@ import type { FoundFood } from "./nutrition";
 // Their search allows about 10 searches a minute per server, so we only search
 // when someone presses the button, never on every key press.
 const HOST: Record<string, string> = { UK: "uk", NZ: "nz", AU: "au", US: "us", IE: "ie" };
-const FIELDS = "code,product_name,product_name_en,brands,nutriments,serving_quantity,serving_size";
+const FIELDS = "code,product_name,product_name_en,brands,nutriments,serving_quantity,serving_size,countries_tags";
+// Open Food Facts country tags, so products sold in the person's country come first.
+const TAG: Record<string, string> = { UK: "en:united-kingdom", NZ: "en:new-zealand", AU: "en:australia", US: "en:united-states", IE: "en:ireland" };
 const HEADERS = { "User-Agent": "ImpactCoachingApp/1.0 (web)", Accept: "application/json" };
 
 type OffProduct = {
@@ -15,6 +17,7 @@ type OffProduct = {
   serving_quantity?: number | string;
   serving_size?: string;
   nutriments?: Record<string, number | string | undefined>;
+  countries_tags?: string[];
 };
 
 const n = (v: unknown) => {
@@ -56,6 +59,13 @@ const DOWN = "The supermarket search isn't answering right now.";
 
 type Attempt = { foods: FoundFood[]; error?: string };
 const clean = (list: (OffProduct | undefined)[]) => list.map((p) => (p ? toFood(p) : null)).filter((x): x is FoundFood => !!x);
+/** Products sold in the person's country first, keeping the search order otherwise. */
+const homeFirst = (list: (OffProduct | undefined)[], country: string | null) => {
+  const tag = TAG[country ?? ""];
+  if (!tag) return list;
+  const home = (p?: OffProduct) => !!p?.countries_tags?.includes(tag);
+  return [...list.filter(home), ...list.filter((p) => !home(p))];
+};
 
 /**
  * Search Open Food Facts. Works from the browser (each phone gets its own rate limit)
@@ -108,7 +118,7 @@ export async function searchOff(q: string, country: string | null, server = fals
     }
     if (hits) {
       if (!hits.length) return { foods: [] };
-      const direct = clean(hits);
+      const direct = clean(homeFirst(hits, country));
       if (direct.length >= Math.min(5, hits.length)) return { foods: direct };
       const codes = hits.map((h) => h.code).filter((c): c is string => !!c).slice(0, 20);
       if (codes.length) {
@@ -117,7 +127,7 @@ export async function searchOff(q: string, country: string | null, server = fals
           const products = ((await res.json()) as { products?: OffProduct[] }).products ?? [];
           // Keep search order.
           const byCode = new Map(products.map((p) => [p.code, p]));
-          const foods = clean(codes.map((c) => byCode.get(c)));
+          const foods = clean(homeFirst(codes.map((c) => byCode.get(c)), country));
           if (foods.length) return { foods };
           notes.push("p0");
         } else notes.push(`p${res.status}`);
@@ -134,7 +144,7 @@ export async function searchOff(q: string, country: string | null, server = fals
       `https://${host}.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=${FIELDS}`,
       timeout(10000),
     );
-    if (res.ok) return { foods: clean(((await res.json()) as { products?: OffProduct[] }).products ?? []) };
+    if (res.ok) return { foods: clean(homeFirst(((await res.json()) as { products?: OffProduct[] }).products ?? [], country)) };
     if (res.status === 429) return { foods: [], error: BUSY };
     notes.push(`c${res.status}`);
   } catch (e) {

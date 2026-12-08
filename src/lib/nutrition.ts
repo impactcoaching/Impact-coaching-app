@@ -13,7 +13,7 @@ export type Food = {
   serving_g: number | null;
   serving_name: string | null;
   barcode: string | null;
-  source: "generic" | "coach" | "client" | "off";
+  source: "generic" | "coach" | "client" | "off" | "foodfiles";
   owner_id: string | null;
   /** Set on the app's own foods (SQL 0028) so Swap can suggest alternatives. */
   food_group?: FoodGroup | null;
