@@ -51,7 +51,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const { supabase, profile } = await requireCoach();
   // Speed: the client and everything about them in one go. The id is checked against a real client before anything shows.
   const today = await coachToday(profile.time_zone);
-  const [{ data: c }, { data: intake }, { data: gyms }, { data: consents }, { tasks, ready: tasksReady }, fs] = await Promise.all([
+  const [{ data: c }, { data: intake }, { data: gyms }, { data: consents }, { tasks, ready: tasksReady }, fs, authUser] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle(),
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("gyms").select("*, custom_equipment(*)").eq("client_id", id).order("is_main", { ascending: false }),
@@ -59,6 +59,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
     loadOpenTasks(supabase, id),
     // Feature switches (0075): everyone's, and this client's differences.
     Promise.all([loadCoachFeatures(supabase), loadFeatures(supabase), loadClientFeatureMap(supabase, id)]).then(([r, everyone, mine]) => ({ ready: r.ready, everyone, mine })),
+    // Their sign-in record: where they found us (Instagram bio link) and, for an invite, whether it's been used.
+    adminClient()?.auth.admin.getUserById(id).then((r) => r.data?.user ?? null, () => null) ?? Promise.resolve(null),
   ]);
   if (!c) notFound();
   // Latest answer per consent kind
@@ -67,7 +69,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   // A client Adam added who hasn't finished signing up can be sent a fresh link.
   let invite: { started: boolean } | null = null;
   if (c.status === "signing_up") {
-    const meta = (await adminClient()?.auth.admin.getUserById(c.id))?.data?.user?.app_metadata;
+    const meta = authUser?.app_metadata;
     if (meta?.added_by_coach) invite = { started: Boolean(meta.invite_used_at) };
   }
   const yes = intake ? SCREENING.filter((s) => (intake.screening as Record<string, boolean>)[s.key]) : [];
@@ -93,7 +95,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
       </Link>
       <div className="ov-top">
         <div className="stack" style={{ gap: 6, minWidth: 0 }}>
-          <span className="eyebrow">{intake ? compLine || label(GOALS, intake.goal) : "Still signing up"}</span>
+          <span className="eyebrow">
+            {intake ? compLine || label(GOALS, intake.goal) : "Still signing up"}
+            {authUser?.user_metadata?.source === "instagram" ? " · via Instagram" : ""}
+          </span>
           <h1>{c.full_name || "No name yet"}</h1>
         </div>
         <div className="ov-acts">
@@ -104,13 +109,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             </Link>
           ) : null}
           {c.status !== "signing_up" ? (
-            <form action={viewAsClient}>
+            <form action={viewAsClient} data-leaves-coach>
               <input type="hidden" name="id" value={c.id} />
               <button className="btn small">View as client</button>
             </form>
           ) : null}
           {["active", "trial", "paused", "self_guided"].includes(c.status) ? (
-            <form action={viewAsClient}>
+            <form action={viewAsClient} data-leaves-coach>
               <input type="hidden" name="id" value={c.id} />
               <input type="hidden" name="to" value="train" />
               <button className="btn small">Log a workout</button>

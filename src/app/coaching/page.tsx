@@ -3,18 +3,33 @@ import Link from "next/link";
 import { PlayNote } from "@/components/PlayNote";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
-import { PLANS, TRIAL_DAYS, TRIAL_INCLUDES, bookingUrl, tenPercentOff } from "@/lib/trial";
+import { PLANS, TRIAL_DAYS, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { BRAND_NAME, COACH_NAME, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
+import { RESULTS } from "@/lib/results";
+import { BRAND_NAME, COACH_NAME, CONTACT_EMAIL, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
+import { OptionPicker, type PickPlan } from "./OptionPicker";
 
 export const metadata: Metadata = {
   title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
-  description: `Training, nutrition and habits, planned by ${COACH_NAME} and adjusted every week. Try the app free for 14 days.`,
+  description: `Training, food and habits, with plans written by ${COACH_NAME}. Two quick questions to find the right option, then try it free.`,
 };
 
-export default function CoachingPage() {
+// The link-in-bio page. impactcoachingapp.com/ig lands here with ?from=ig, and that tag rides along to sign-up
+// so the coach can see which clients came from Instagram.
+export default async function CoachingPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
+  const { from } = await searchParams;
+  const tag = from === "ig" ? "&from=ig" : "";
   const book = bookingUrl();
+  const [lifestyle, prep] = PLANS;
+  const upfront = (m: number) => `Bank transfer, or £${tenPercentOff(m) * 3} for 3 months up front (£${tenPercentOff(m)} a month).`;
+
+  const plans: PickPlan[] = [
+    { key: "prep", name: prep.name, monthly: prep.monthly, line: "Show booked? Me in your corner all the way to stage.", pay: upfront(prep.monthly), ticks: prep.includes, note: `Overseas: ${prep.approx} a month.` },
+    { key: "lifestyle", name: lifestyle.name, monthly: lifestyle.monthly, line: "Your own plan, weekly check-ins and video replies from me.", pay: upfront(lifestyle.monthly), ticks: lifestyle.includes, note: `Overseas: ${lifestyle.approx} a month.` },
+    { key: "self", name: SELF_GUIDED.name, monthly: SELF_GUIDED.monthly, line: "My programmes and the full app, no one-to-one time.", pay: "Paid by card, cancel any time.", ticks: SELF_GUIDED.includes, note: SELF_GUIDED.excludes },
+  ];
+
   return (
     <main className="narrow">
       <div className="row" style={{ justifyContent: "space-between" }}>
@@ -27,87 +42,55 @@ export default function CoachingPage() {
         Coaching options and prices are on our website. Visit <b>{SITE_DOMAIN}/coaching</b> in your browser. Already a client? Sign in at the top.
       </PlayNote>
       <div className="no-play" style={{ display: "contents" }}>
-      <span className="eyebrow">Coaching with {COACH_NAME}</span>
+      <span className="eyebrow" style={{ marginTop: 16 }}>
+        Online coaching with {COACH_NAME}
+      </span>
       <h1>
-        Coaching built
-        <span>around you</span>
+        Plans written by {COACH_NAME}.<span>Experience passed on.</span>
       </h1>
       <p className="muted" style={{ margin: 0 }}>
-        Training, nutrition and habits, planned by me and adjusted every week. Try the app free for {TRIAL_DAYS} days first and see how it feels.
-      </p>
-      <Link href="/join?start=trial" className="btn primary block">
-        Try it free for {TRIAL_DAYS} days
-      </Link>
-      <p className="small muted" style={{ margin: "-8px 0 0", textAlign: "center" }}>
-        No payment details needed.
+        Training, food and habits for women and men, on stage or off. Two quick questions and I&apos;ll point you to the right option.
       </p>
 
-      <div className="card">
-        <h2>In your free trial</h2>
-        <ul className="ticks">
-          {TRIAL_INCLUDES.map((t) => (
-            <li key={t}>{t}</li>
+      {RESULTS.length ? (
+        <div className="results-strip">
+          {RESULTS.map((r) => (
+            <figure key={r.photo}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={r.photo} alt={`${r.name}'s progress`} loading="lazy" />
+              <figcaption className="small muted">
+                <b style={{ color: "var(--fg)" }}>{r.name}</b> {r.line}
+              </figcaption>
+            </figure>
           ))}
-        </ul>
-      </div>
-
-      <h2>Coaching options</h2>
-      {PLANS.map((p, i) => (
-        <div key={p.key} className={`card plan${i === 0 ? " plan-main" : ""}`}>
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-            <h3>{p.name}</h3>
-            <span>
-              <b className="num">£{p.monthly}</b>
-              <span className="muted small"> / month</span>
-            </span>
-          </div>
-          <span className="muted small">Or £{tenPercentOff(p.monthly) * 3} for 3 months up front (£{tenPercentOff(p.monthly)} a month). Overseas: {p.approx} a month.</span>
-          <ul className="ticks">
-            {p.includes.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
         </div>
-      ))}
+      ) : null}
 
-      <div className="card plan">
-        <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-          <h3>{SELF_GUIDED.name}</h3>
-          <span>
-            <b className="num">£{SELF_GUIDED.monthly}</b>
-            <span className="muted small"> / month</span>
-          </span>
-        </div>
-        <span className="muted small">Every plan is written by me, not a robot. You just get less of me. Paid by card, cancel any time.</span>
-        <ul className="ticks">
-          {SELF_GUIDED.includes.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-        <span className="muted small">{SELF_GUIDED.excludes}</span>
-        <Link href="/join?start=self" className="btn block">
-          Try {SELF_GUIDED.freeDays} days free
-        </Link>
+      <OptionPicker plans={plans} coach={COACH_NAME} trialDays={TRIAL_DAYS} selfDays={SELF_GUIDED.freeDays} from={tag} />
+
+      <div className="stack small muted" style={{ gap: 6 }}>
+        <span>
+          Prefer a chat first?{" "}
+          {book ? (
+            <a href={book} target="_blank" rel="noopener">
+              Book a free 15 minute call
+            </a>
+          ) : (
+            <a href={`mailto:${CONTACT_EMAIL}`}>Email me</a>
+          )}
+        </span>
+        <span>
+          Already coached by me on HubFit? <Link href="/start">Move across here</Link>
+        </span>
       </div>
 
       <div className="offer">
         <b>10%</b>
-        <span>Join when your trial ends and save 10% on your first month, or pay 3 months up front and save 10% every month. One discount per client.</span>
+        <span>Join coaching when your trial ends and save 10% on your first month, or pay 3 months up front and save 10% every month. One discount per client.</span>
       </div>
-
       <p className="small muted" style={{ margin: 0 }}>
-        Coaching is paid by bank transfer in pounds. Not sure which fits?{" "}
-        {book ? (
-          <a href={book} target="_blank" rel="noopener">
-            Book a free 15 minute call
-          </a>
-        ) : (
-          <Link href="/join?start=trial">Start a trial and message me</Link>
-        )}{" "}
-        and we&apos;ll work it out together.
-      </p>
-      <p className="small muted" style={{ margin: 0 }}>
-        Already sure? <Link href="/join?start=apply">Apply for coaching</Link>. If you don&apos;t join after a trial, your account and data are deleted 30 days after it ends. See the <Link href="/privacy">privacy policy</Link>.
+        Coaching is paid by bank transfer in pounds. If you don&apos;t join after a trial, your account and data are deleted 30 days after it ends. See the{" "}
+        <Link href="/privacy">privacy policy</Link>.
       </p>
       </div>
     </main>
