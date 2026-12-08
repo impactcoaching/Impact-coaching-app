@@ -28,7 +28,16 @@ export default async function ClientLayout({ children }: { children: React.React
   const name = profile.full_name || "this client";
   const selfGuided = profile.status === "self_guided";
   // Self-guided: they can add things only while their subscription is paid up (can_add() in the database says the same).
-  const sub = selfGuided ? (await supabase.from("subscriptions").select("status, past_due_since").eq("client_id", profile.id).maybeSingle()).data : null;
+  // Coaching packages paid in the app (0068). Nobody without a package set up is ever paused.
+  const coached = profile.role === "client" && ["active", "paused"].includes(profile.status);
+  // Everything the frame needs, fetched at once rather than one after another.
+  const [sub, pay, path, f] = await Promise.all([
+    selfGuided ? supabase.from("subscriptions").select("status, past_due_since").eq("client_id", profile.id).maybeSingle().then((r) => r.data) : Promise.resolve(null),
+    coached ? loadClientPayment(supabase, profile.id, todayIn(profile.time_zone)).then((r) => r.state) : Promise.resolve(null),
+    headers().then((h) => h.get("x-pathname") ?? ""),
+    // Feature switches (0075): a switched-off page goes back to Home, and its links are hidden.
+    loadFeatures(supabase, profile.id),
+  ]);
   const subNote = !selfGuided || subscriptionOk(sub)
     ? sub && (sub.status === "past_due" || sub.status === "unpaid")
       ? "Your last payment didn't go through. Update your card within 7 days to keep adding to your app."
@@ -36,13 +45,7 @@ export default async function ClientLayout({ children }: { children: React.React
     : !sub || sub.status === "none" || sub.status.startsWith("incomplete")
       ? "Add your card to start your free days and unlock your plan."
       : "Your subscription isn't active, so you can look back at everything but not add anything new.";
-  // Coaching packages paid in the app (0068). Nobody without a package set up is ever paused.
-  const coached = profile.role === "client" && ["active", "paused"].includes(profile.status);
-  const pay = coached ? (await loadClientPayment(supabase, profile.id, todayIn(profile.time_zone))).state : null;
   const blocked = pay?.state === "blocked" ? pay : null;
-  const path = (await headers()).get("x-pathname") ?? "";
-  // Feature switches (0075): a switched-off page goes back to Home, and its links are hidden.
-  const f = await loadFeatures(supabase, profile.id);
   const offKey = featureForPath(path);
   if (offKey && !f[offKey]) redirect("/app");
   if (/^\/app\/checkin(\/|$)/.test(path) && !f.checkins && !selfGuided) redirect("/app");

@@ -24,7 +24,7 @@ import { RecoveryCard } from "@/components/home/RecoveryCard";
 import { hasConsent } from "@/lib/checkins-server";
 import { nextHoliday, recoveryPlan, stageBasics } from "@/lib/stage-server";
 import { recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
-import { addDays } from "@/lib/nutrition";
+import { addDays, todayIn } from "@/lib/nutrition";
 import { nextCheckinOn, streak } from "@/lib/self-guided";
 import { StreakCard } from "@/components/home/StreakCard";
 import { UpgradeCard } from "@/components/home/UpgradeCard";
@@ -42,50 +42,61 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   if (profile.status === "trial") return <TrialHome supabase={supabase} profile={profile} welcome={sp.welcome} readOnly={readOnly} />;
   // Roadmap (0066): a phase that has started switches its plans over before Home loads them.
   if (profile.status !== "pending" && !readOnly) await applyRoadmap(user.id, profile.time_zone);
-  const h = await loadHome(supabase, profile);
-  // Feature switches (0075).
-  const f = await loadFeatures(supabase, user.id);
+  const today = todayIn(profile.time_zone);
+  const pending = profile.status === "pending";
+  const selfGuided = profile.status === "self_guided";
+  // Speed: everything Home needs is fetched in one go rather than one after another.
+  // Anything a feature switch hides is still dropped below; it just costs nothing extra to ask at the same time.
+  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap] = await Promise.all([
+    loadHome(supabase, profile),
+    // Feature switches (0075).
+    loadFeatures(supabase, user.id),
+    profile.status === "active" ? currentPeakWeek(supabase, user.id, today) : Promise.resolve(null),
+    // Self-guided waiting for Adam's OK after a health answer (0044). Before that SQL there's no table: no hold.
+    pending ? supabase.from("sg_holds").select("reason").eq("client_id", user.id).maybeSingle().then((r) => r.data as { reason: string } | null) : Promise.resolve(null),
+    selfGuided
+      ? Promise.all([
+          supabase.from("sg_plans").select("started_at, break_until").eq("client_id", user.id).maybeSingle(),
+          supabase.from("sg_reviews").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          supabase.from("checkins").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          // Streaks: weigh-ins and food days, last 4 weeks.
+          supabase.from("weight_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
+          supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
+        ]).then(([p, r, c, w, fl]) => {
+          const n = nextCheckinOn(p.data?.started_at ?? null, r.data?.created_at ?? null, c.data?.created_at ?? null, today);
+          return {
+            next: n.on,
+            week1: n.week1,
+            breakUntil: p.data?.break_until as string | null,
+            started: !!p.data?.started_at,
+            weigh: streak((w.data ?? []).map((x) => x.log_date as string), today),
+            food: streak((fl.data ?? []).map((x) => x.log_date as string), today),
+          };
+        })
+      : Promise.resolve(null),
+    // Holiday mode, recovery after a show, and My prep for competitors.
+    nextHoliday(supabase, user.id, today),
+    recoveryPlan(supabase, user.id),
+    stageBasics(supabase, user.id),
+    // Vault: shown in the quick links once something is shared with them (0065).
+    pending ? Promise.resolve(null) : loadClientVault(supabase, profile),
+    // Only shown when Adam has turned it on.
+    pending ? Promise.resolve(null) : loadRoadmap(supabase, user.id, today),
+  ]);
   // Cards whose feature is off aren't offered in Edit home either.
   const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps]] as const).filter(([, on]) => !on).map(([id]) => id);
-  const today = h.today;
-  const peak = profile.status === "active" && f.peak ? await currentPeakWeek(supabase, user.id, today) : null;
+  const peak = f.peak ? peakRaw : null;
   const until = peak ? daysUntil(peak.week.show_date, today) : null;
   const inPeak = until != null && until >= 0 && until <= 6;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
 
   const on = (id: Parameters<typeof cardOn>[1]) => cardOn(h.choices, id);
-  const pending = profile.status === "pending";
-  // Self-guided waiting for Adam's OK after a health answer (0044). Before that SQL there's no table: no hold.
-  const hold = pending ? ((await supabase.from("sg_holds").select("reason").eq("client_id", user.id).maybeSingle()).data as { reason: string } | null) : null;
-  const selfGuided = profile.status === "self_guided";
-  const sg = selfGuided
-    ? await Promise.all([
-        supabase.from("sg_plans").select("started_at, break_until").eq("client_id", user.id).maybeSingle(),
-        supabase.from("sg_reviews").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("checkins").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        // Streaks: weigh-ins and food days, last 4 weeks.
-        supabase.from("weight_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
-        supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
-      ]).then(([p, r, c, w, f]) => {
-        const n = nextCheckinOn(p.data?.started_at ?? null, r.data?.created_at ?? null, c.data?.created_at ?? null, today);
-        return {
-          next: n.on,
-          week1: n.week1,
-          breakUntil: p.data?.break_until as string | null,
-          started: !!p.data?.started_at,
-          weigh: streak((w.data ?? []).map((x) => x.log_date as string), today),
-          food: streak((f.data ?? []).map((x) => x.log_date as string), today),
-        };
-      })
-    : null;
-  // "Upgrade to coaching", only now and then (lib/upgrade.ts).
-  const nudge = selfGuided && sg?.started ? await upgradeNudge(supabase, user.id, today) : null;
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  // Holiday mode, recovery after a show, and My prep for competitors.
-  const [{ holiday, away }, recovery, stage] = await Promise.all([nextHoliday(supabase, user.id, today), recoveryPlan(supabase, user.id), stageBasics(supabase, user.id)]);
   const showBanner = !!holiday && (away || holiday.starts_on <= addDays(today, 7));
   const recWeek = recovery?.is_live ? recoveryWeek(recovery, today) : null;
-  const [recWeights, recCheck, cycleOk, prepRows] = await Promise.all([
+  const [nudge, recWeights, recCheck, cycleOk, prepRows] = await Promise.all([
+    // "Upgrade to coaching", only now and then (lib/upgrade.ts).
+    selfGuided && sg?.started ? upgradeNudge(supabase, user.id, today) : Promise.resolve(null),
     recovery && recWeek
       ? supabase.from("weight_logs").select("log_date, weight_kg").eq("client_id", user.id).gte("log_date", addDays(recovery.start_date, -7)).lte("log_date", today).order("log_date").then((r) => r.data ?? [])
       : Promise.resolve([]),
@@ -105,11 +116,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       })()
     : null;
   const showPrep = f.stage && !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
-  // Vault: shown in the quick links once something is shared with them (0065).
-  const vault = pending || !f.vault ? null : await loadClientVault(supabase, profile);
+  const vault = f.vault ? vaultRaw : null;
   const vaultNew = vault ? vault.items.filter((i) => isNew(i.created_at)).length : 0;
-  // Only shown when Adam has turned it on.
-  const roadmap = pending ? null : await loadRoadmap(supabase, user.id, today);
   const showRoadmap = f.roadmap && !!roadmap?.on && roadmap.spans.length > 0;
   const holidayFood = away ? holiday!.food : "track";
   const holidayRest = away && holiday!.train === "rest";

@@ -21,16 +21,28 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   const { supabase, user, profile, mode } = await requireClientView();
   // The coach logging this with the client in person: no set videos or changes to their own workouts.
   const byCoach = mode === "view";
-  if (await needsGpCheck(supabase, profile)) redirect("/app/train");
-  // Feature switches (0075).
-  const f = await loadFeatures(supabase, user.id);
-  // "*" so this still works before 0040_own_plans.sql adds workouts.draft.
-  const { data: w } = await supabase.from("workouts").select("*, programmes(*)").eq("id", workoutId).maybeSingle();
+  // Speed: everything that doesn't depend on another answer is fetched in one go.
+  const [gpCheck, f, { data: w }, lib, { data: plan }, { holiday, away }, { data: cs }] = await Promise.all([
+    needsGpCheck(supabase, profile),
+    // Feature switches (0075).
+    loadFeatures(supabase, user.id),
+    // "*" so this still works before 0040_own_plans.sql adds workouts.draft.
+    supabase.from("workouts").select("*, programmes(*)").eq("id", workoutId).maybeSingle(),
+    exercisesFor<unknown>(supabase, "id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male", user.id),
+    supabase
+      .from("workout_exercises")
+      .select("*, exercise:exercises!workout_exercises_exercise_id_fkey(id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues)")
+      .eq("workout_id", workoutId)
+      .order("position"),
+    nextHoliday(supabase, user.id, todayIn(profile.time_zone)),
+    // Warm-up, cool-down and extra mobility settings (0054_warmups.sql adds Adam's switches).
+    supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle(),
+  ]);
+  if (gpCheck) redirect("/app/train");
   if (!w) notFound();
   // The client's own workout (or an empty one started today): exercises they add are saved to it.
   // On Adam's workouts, sets and exercises they add are for this session only (kept on the phone until Finish).
   const own = !!(w.programmes as { client_made?: boolean } | null)?.client_made;
-  const lib = await exercisesFor<unknown>(supabase, "id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male", user.id);
   type LibRow = DemoFields & { id: string; name: string; muscle: string; equipment: string[] | null };
   const library: TrackerLibExercise[] = ((lib ?? []) as LibRow[]).map((e) => ({
     id: e.id,
@@ -40,15 +52,9 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
     cues: null, // left out to keep the page light; the demo still plays
     has_demo: demoSource(e, workoutxReady()) !== "none",
   }));
-  const { data: plan } = await supabase
-    .from("workout_exercises")
-    .select("*, exercise:exercises!workout_exercises_exercise_id_fkey(id, name, muscle, equipment, demo_url, demo_path, wx_female, wx_male, cues)")
-    .eq("workout_id", workoutId)
-    .order("position");
 
   // Holiday mode: swap anything needing kit they won't have for the closest exercise for the same muscle.
   type Lib = DemoFields & { id: string; name: string; muscle: string; equipment: string[]; cues: string | null };
-  const { holiday, away } = await nextHoliday(supabase, user.id, todayIn(profile.time_zone));
   const kit = away && holiday ? holidayKit(holiday.train) : null;
   const swaps = new Map<string, Lib>(); // workout_exercise id -> replacement
   if (kit) {
@@ -71,11 +77,15 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   type PrevRow = { exercise_name: string; set_kind: string; set_number: number; weight_kg: number | null; reps: number | null; log_id: string; intensifier_parts?: IntensifierPart[] | null };
   const readPrev = (cols: string) =>
     supabase.from("set_logs").select(cols).eq("client_id", user.id).in("exercise_name", names).order("created_at", { ascending: false }).limit(400);
-  let prev: PrevRow[] = [];
-  if (names.length) {
-    const first = await readPrev("exercise_name, set_kind, set_number, weight_kg, reps, created_at, log_id, intensifier_parts");
-    prev = ((first.error ? (await readPrev("exercise_name, set_kind, set_number, weight_kg, reps, created_at, log_id")).data : first.data) ?? []) as unknown as PrevRow[];
-  }
+  // Last time's numbers and the muscles worked (chips under each exercise; empty until 0061_exercise_guides.sql is run), at once.
+  const [prev, muscles] = await Promise.all([
+    names.length
+      ? readPrev("exercise_name, set_kind, set_number, weight_kg, reps, created_at, log_id, intensifier_parts").then(
+          async (first) => ((first.error ? (await readPrev("exercise_name, set_kind, set_number, weight_kg, reps, created_at, log_id")).data : first.data) ?? []) as unknown as PrevRow[],
+        )
+      : Promise.resolve([] as PrevRow[]),
+    loadMuscles(supabase, (plan ?? []).map((p) => (swaps.get(p.id as string)?.id ?? (p as { exercise_id: string }).exercise_id) as string)),
+  ]);
   const lastLog = new Map<string, string>();
   prev.forEach((s) => !lastLog.has(s.exercise_name) && lastLog.set(s.exercise_name, s.log_id));
   const lastSets: Record<string, Record<string, string>> = {};
@@ -104,11 +114,8 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       swappedFrom: swapped ? (p.exercise as Lib).name : null,
     };
   });
-  // Muscles worked, for the chips under each exercise (empty until 0061_exercise_guides.sql is run).
-  const muscles = await loadMuscles(supabase, exercises.map((e) => e.exercise_id));
   exercises.forEach((e) => Object.assign(e, muscles[e.exercise_id] ?? {}));
-  // Warm-up, cool-down and extra mobility, built from this session's muscles (0054_warmups.sql adds Adam's switches).
-  const { data: cs } = await supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle();
+  // Warm-up, cool-down and extra mobility, built from this session's muscles.
   const warmSettings = readWarmSettings(cs as Record<string, unknown> | null);
   const session = exercises.map((e) => {
     const p = (plan ?? []).find((x) => x.id === e.id);

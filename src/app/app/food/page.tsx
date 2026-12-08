@@ -27,14 +27,28 @@ type DayRow = Omit<DayType, "meals"> & {
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
-  // Feature switches (0075).
-  const f = await loadFeatures(supabase, user.id);
   const sp = await searchParams;
   const today = todayIn(profile.time_zone);
   const date = isDate(sp.d) ? sp.d : today;
   const kj = showsKj(profile.country);
 
-  const [{ data: plan }, { data: foods }, { data: logs }, { data: day }, { data: recentLogs }, { data: outs }, { data: intake }, { data: settings }] = await Promise.all([
+  // Speed: everything that doesn't depend on the plan is fetched in one go.
+  const [
+    { data: plan },
+    { data: foods },
+    { data: logs },
+    { data: day },
+    { data: recentLogs },
+    { data: outs },
+    { data: intake },
+    { data: settings },
+    { data: savedRows },
+    { data: yLogs },
+    { data: weekLogsAll },
+    f,
+    ownOn,
+    peak,
+  ] = await Promise.all([
     supabase.from("nutrition_plans").select("id, style, notes, created_at").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${user.id}`).order("name"),
     supabase.from("food_logs").select("*").eq("client_id", user.id).eq("log_date", date).order("created_at"),
@@ -43,42 +57,46 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
     supabase.from("eating_out").select("id, note, coach_reply, replied_at, created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(3),
     supabase.from("client_intake").select("*").eq("client_id", user.id).maybeSingle(),
     supabase.from("client_settings").select("supplements").eq("client_id", user.id).maybeSingle(),
-  ]);
-  // Saved meals (needs SQL 0036; empty until it's run) and yesterday's meals, for "Same as yesterday".
-  const [{ data: savedRows }, { data: yLogs }] = await Promise.all([
+    // Saved meals (needs SQL 0036; empty until it's run) and yesterday's meals, for "Same as yesterday".
     supabase.from("saved_meals").select("id, name, items").eq("client_id", user.id).order("created_at", { ascending: false }).limit(60),
     supabase.from("food_logs").select("meal, food_id, grams").eq("client_id", user.id).eq("log_date", addDays(date, -1)).not("food_id", "is", null).order("created_at").limit(200),
+    // Before there's a plan, how many of the last 7 days they've logged.
+    supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -6)).lte("log_date", today).limit(500),
+    // Feature switches (0075).
+    loadFeatures(supabase, user.id),
+    // Own days (0040/0053). If Adam has switched them off, theirs drop out of the diary's day picker too.
+    ownDaysOn(supabase, profile),
+    currentPeakWeek(supabase, user.id, today),
   ]);
   const saved: SavedMeal[] = (savedRows ?? []).map((r) => ({ id: r.id as string, name: r.name as string, items: (r.items as SavedMeal["items"]) ?? [] }));
   const yesterday: Record<string, SavedMeal["items"]> = {};
   for (const l of yLogs ?? []) if (l.food_id && l.grams) (yesterday[l.meal as string] ??= []).push({ food_id: l.food_id as string, grams: Number(l.grams) });
   // Before there's a plan, show how many of the last 7 days they've logged.
-  const { data: weekLogs } = plan
-    ? { data: null }
-    : await supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -6)).lte("log_date", today).limit(500);
+  const weekLogs = plan ? null : weekLogsAll;
   const loggedDays = [...new Set((weekLogs ?? []).map((r) => r.log_date as string))];
 
-  const { data: dayRows } = plan
-    ? await supabase
-        .from("day_types")
-        .select("*, plan_meals(id, name, notes, position, plan_meal_items(food_id, grams, position, food:foods(*)))")
-        .eq("plan_id", plan.id)
-        .order("position")
-    : { data: null };
-
-  // Recipe library (0067): which plan meals were made from a recipe, and the recipes they can see. Empty before the SQL.
-  const mealIds = ((dayRows ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id));
-  const [{ data: links }, { recipes }] = await Promise.all([
-    mealIds.length ? supabase.from("plan_meals").select("id, recipe_id, recipe_servings").in("id", mealIds).not("recipe_id", "is", null) : Promise.resolve({ data: null }),
+  // Recipe library (0067): the recipes they can see. Empty before the SQL.
+  const [{ data: dayRows }, { recipes }] = await Promise.all([
+    plan
+      ? supabase
+          .from("day_types")
+          .select("*, plan_meals(id, name, notes, position, plan_meal_items(food_id, grams, position, food:foods(*)))")
+          .eq("plan_id", plan.id)
+          .order("position")
+      : Promise.resolve({ data: null }),
     plan ? loadClientRecipes(supabase, profile) : Promise.resolve({ recipes: [] }),
+  ]);
+
+  // Which plan meals were made from a recipe, meal options 2 to 5 (0070), and the recipes' foods.
+  const mealIds = ((dayRows ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id));
+  const [{ data: links }, mealOptions, recipeFoodList] = await Promise.all([
+    mealIds.length ? supabase.from("plan_meals").select("id, recipe_id, recipe_servings").in("id", mealIds).not("recipe_id", "is", null) : Promise.resolve({ data: null }),
+    loadMealOptions(supabase, mealIds),
+    recipeFoods(supabase, recipes),
   ]);
   const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
 
   const planFoods = new Map<string, Food>();
-  // Meal options 2 to 5 (0070), and the foods in them.
-  const mealOptions = await loadMealOptions(supabase, ((dayRows ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id)));
-  // Own days (0040/0053). If Adam has switched them off, theirs drop out of the diary's day picker too.
-  const ownOn = await ownDaysOn(supabase, profile);
   const dayTypes: DayType[] = ((dayRows ?? []) as unknown as DayRow[]).filter((d) => ownOn || !(d as { client_made?: boolean }).client_made).map(({ plan_meals, ...d }) => ({
     ...d,
     meals: [...plan_meals]
@@ -107,7 +125,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   // Foods: the library plus any plan foods, and the most recent ones first.
   const all = new Map(((foods ?? []) as Food[]).map((f) => [f.id, f]));
   planFoods.forEach((f, id) => all.set(id, f));
-  for (const f of await recipeFoods(supabase, recipes)) if (!all.has(f.id)) all.set(f.id, f);
+  for (const f of recipeFoodList) if (!all.has(f.id)) all.set(f.id, f);
   const optionIds = [...new Set([...mealOptions.values()].flat().flatMap((o) => o.items.map((it) => it.food_id)))].filter((id) => !all.has(id));
   if (optionIds.length) {
     const { data: extra } = await supabase.from("foods").select("*").in("id", optionIds);
@@ -116,7 +134,6 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const recentIds = [...new Set((recentLogs ?? []).map((r) => r.food_id as string))].slice(0, 12);
   const recent = recentIds.map((id) => all.get(id)).filter((f): f is Food => !!f);
 
-  const peak = await currentPeakWeek(supabase, user.id, today);
   const peakDay = peak?.days.find((d) => peakDate(peak.week.show_date, d.day_offset) === date) ?? null;
 
   return (

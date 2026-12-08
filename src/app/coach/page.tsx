@@ -11,7 +11,25 @@ import { Icon } from "@/components/Icons";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
-  const [{ data: clients }, { count: toReply }, { total: unread }, , { count: support }] = await Promise.all([
+  // In-person sessions logged this calendar month (0071; none before that SQL).
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  // Coach's own date (from a cookie, no database trip).
+  const today = await coachToday(profile.time_zone);
+  // Everything at once, so the Dashboard waits for one round of queries rather than a dozen in a row.
+  const [
+    { data: clients },
+    { count: toReply },
+    { total: unread },
+    ,
+    { count: support },
+    f,
+    holdRows,
+    { count: wantCoaching },
+    { count: vaultFolders },
+    { count: sessionsMonth },
+    { tasks },
+    pay,
+  ] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id, profiles!checkins_client_id_fkey!inner(status)", { count: "exact", head: true }).is("replied_at", null).neq("profiles.status", "self_guided"),
     loadCoachInbox(supabase, user.id),
@@ -19,32 +37,31 @@ export default async function CoachDashboard() {
     clearOldSetVideos(supabase, 20).catch(() => 0),
     // Support requests waiting for a reply (0049; none before that SQL).
     supabase.from("support_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
+    loadFeatures(supabase),
+    // Self-guided sign-ups waiting for Adam's OK after a health answer (0044; none before that SQL).
+    supabase.from("sg_holds").select("client_id").then((r) => (r.data ?? []) as { client_id: string }[]),
+    // Self-guided clients asking to join coaching (0052; none before that SQL).
+    supabase.from("coaching_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
+    // Vault folders (0065; none before that SQL).
+    supabase.from("vault_folders").select("id", { count: "exact", head: true }),
+    supabase.from("workout_logs").select("id", { count: "exact", head: true }).not("logged_by", "is", null).gte("started_at", monthStart),
+    // Coach tasks (0064; none before that SQL).
+    loadOpenTasks(supabase),
+    // Coaching payments (0068; nothing before that SQL): failed or paused clients.
+    loadPaymentRows(supabase, today),
   ]);
-  const f = await loadFeatures(supabase);
   const list = clients ?? [];
   const pending = list.filter((c) => c.status === "pending");
   const active = list.filter((c) => c.status === "active");
   const trials = list.filter((c) => c.status === "trial");
   const selfGuided = list.filter((c) => c.status === "self_guided");
-  // Self-guided sign-ups waiting for Adam's OK after a health answer (0044; none before that SQL).
-  const held = new Set((((await supabase.from("sg_holds").select("client_id")).data ?? []) as { client_id: string }[]).map((h) => h.client_id));
-  // Self-guided clients asking to join coaching (0052; none before that SQL).
-  const { count: wantCoaching } = await supabase.from("coaching_requests").select("id", { count: "exact", head: true }).eq("status", "open");
-  // Vault folders (0065; none before that SQL).
-  const { count: vaultFolders } = await supabase.from("vault_folders").select("id", { count: "exact", head: true });
-  // In-person sessions logged this calendar month (0071; none before that SQL).
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-  const { count: sessionsMonth } = await supabase.from("workout_logs").select("id", { count: "exact", head: true }).not("logged_by", "is", null).gte("started_at", monthStart);
+  const held = new Set(holdRows.map((h) => h.client_id));
   const signups = [...pending, ...trials.filter((c) => held.has(c.id))];
   const needWorkouts = trials.filter((c) => !(c.programmes as { is_live: boolean }[] | null)?.some((p) => p.is_live));
   const first = (profile.full_name ?? "").split(" ")[0] || "Coach";
-  // Coach tasks (0064; none before that SQL): overdue and today's on the Dashboard.
-  const today = await coachToday(profile.time_zone);
-  const { tasks } = await loadOpenTasks(supabase);
+  // Overdue and today's tasks on the Dashboard.
   const dueNow = (f.tasks ? tasks : []).filter((t) => ["overdue", "today"].includes(bucketOf(t, today)));
   const late = dueNow.filter((t) => bucketOf(t, today) === "overdue").length;
-  // Coaching payments (0068; nothing before that SQL): failed or paused clients.
-  const pay = await loadPaymentRows(supabase, today);
   const payLook = pay.rows.filter((r) => r.state.state === "failing" || r.state.state === "blocked").length;
   const payIn = pay.rows.filter((r) => r.state.state !== "none").length;
   return (
