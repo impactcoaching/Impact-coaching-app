@@ -1301,3 +1301,10 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 /* Feature switches (0075) */
 .fs-status { position: sticky; top: 8px; z-index: 5; display: flex; justify-content: flex-end; min-height: 0; }
 .fs-status:empty { display: none; }
+
+/* Coaching page option picker: cards that are buttons */
+.pick-opt { text-align: left; font: inherit; cursor: pointer; width: 100%; }
+.pick-opt:hover { border-color: rgba(var(--pink-rgb), 0.6); }
+.results-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.results-strip figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.results-strip img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; }
