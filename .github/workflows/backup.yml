@@ -1,0 +1,68 @@
+# Weekly off-site backup of both apps (database + storage files), encrypted, to Cloudflare R2.
+# Runs Sunday 14:00 UTC (Monday about 3am in New Zealand). Run it any time from the Actions tab.
+# Setup and restore: docs/backups.md. Secrets are set in GitHub > Settings > Secrets and variables > Actions.
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: "0 14 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: main
+            key: MAIN
+          - app: trial
+            key: TRIAL
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check this app is set up
+        id: check
+        env:
+          DB_URL: ${{ secrets[format('{0}_DB_URL', matrix.key)] }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::notice::No ${{ matrix.app }} database secret yet, so skipping it."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install pg_dump 17 and rclone
+        if: steps.check.outputs.run == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 rclone
+          pg_dump --version
+          rclone version | head -1
+
+      - name: Back up ${{ matrix.app }}
+        if: steps.check.outputs.run == 'true'
+        env:
+          APP: ${{ matrix.app }}
+          DB_URL: ${{ secrets[format('{0}_DB_URL', matrix.key)] }}
+          STORAGE_KEY_ID: ${{ secrets[format('{0}_STORAGE_KEY_ID', matrix.key)] }}
+          STORAGE_SECRET: ${{ secrets[format('{0}_STORAGE_SECRET', matrix.key)] }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_KEY_ID: ${{ secrets.R2_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SECRET }}
+          R2_BUCKET: ${{ vars.R2_BUCKET || 'impact-backups' }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+        run: bash scripts/backup.sh
