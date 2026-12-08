@@ -70,6 +70,7 @@ export function PlanBuilder({
   const [recipeFor, setRecipeFor] = useState<{ mi: number; o: number } | null>(null); // meal index and option
   const [recipeServ, setRecipeServ] = useState(1);
   const [dirty, setDirty] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [saving, start] = useTransition();
 
@@ -103,9 +104,16 @@ export function PlanBuilder({
     setDirty(true);
   }
   function removeDay() {
+    setAskDelete(false);
     if (days.length <= 1) return;
+    // Saved logs stay safe: on save the day type row goes, its meals and options go with it,
+    // and any logged day that used it just loses the label (food logs are untouched).
     setDays((cur) => cur.filter((_, i) => i !== active));
-    setActive(0);
+    setActive(Math.max(0, active - 1));
+    setSel({});
+    setFill(null);
+    setPicker(null);
+    setRecipeFor(null);
     setDirty(true);
   }
   const setMeals = (meals: DayType["meals"]) => patch({ meals });
@@ -242,7 +250,7 @@ export function PlanBuilder({
 
       <div className="wtabs">
         {days.map((x, i) => (
-          <a key={i} href="#" aria-current={i === active ? "page" : undefined} onClick={(e) => (e.preventDefault(), setActive(i))}>
+          <a key={i} href="#" aria-current={i === active ? "page" : undefined} onClick={(e) => (e.preventDefault(), setActive(i), setAskDelete(false))}>
             {x.name ? dayTypeLabel(x) : "Untitled"}
           </a>
         ))}
@@ -256,6 +264,23 @@ export function PlanBuilder({
             </button>
           </>
         ) : null}
+        {days.length > 1 ? (
+          askDelete ? (
+            <span className="row" style={{ gap: 10, alignItems: "center" }}>
+              <span className="muted small">Delete {d.name || "this day"}?</span>
+              <button className="link" onClick={removeDay}>
+                Yes, delete
+              </button>
+              <button className="link" style={{ color: "var(--muted)" }} onClick={() => setAskDelete(false)}>
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <button className="link" style={{ color: "var(--muted)" }} onClick={() => setAskDelete(true)}>
+              Delete this day
+            </button>
+          )
+        ) : null}
       </div>
 
       <div className="bx">
@@ -264,11 +289,6 @@ export function PlanBuilder({
             <span>Day type name</span>
             <input className="ctl" value={d.name} onChange={(e) => patch({ name: e.target.value })} placeholder="e.g. Training day" />
           </label>
-          {days.length > 1 ? (
-            <button className="link small" style={{ color: "var(--muted)" }} onClick={removeDay}>
-              Remove this day type
-            </button>
-          ) : null}
         </div>
         <div>
           <span className="muted small">Used on</span>
