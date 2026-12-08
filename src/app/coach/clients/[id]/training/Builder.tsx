@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import type { BuilderBoxes } from "@/lib/features";
 import { createPortal } from "react-dom";
 import { quickAddExercise } from "@/app/actions/demos";
 import { saveWorkout } from "@/app/actions/training";
@@ -44,41 +45,11 @@ const pick = (e: PlanExercise): PlanExercise => ({
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
 /**
- * Only exercise, sets, reps and rest are required. Everything else is an
- * optional box the coach can switch off (remembered on this device). A box
- * that's off still shows on any exercise that already has something in it,
- * so nothing the client sees is ever hidden from the coach.
+ * Only exercise, sets, reps and rest are required. The other boxes follow the
+ * coach's feature switches (Settings, 0075). A box that's off still shows on any
+ * exercise that already has something in it, so nothing the client sees is hidden.
  */
-const OPTIONAL = [
-  { key: "warmup", label: "Warm-up sets" },
-  { key: "tempo", label: "Tempo" },
-  { key: "effort", label: "RIR / RPE" },
-  { key: "intensifier", label: "Intensifiers" },
-  { key: "film", label: "Film set" },
-  { key: "notes", label: "Notes" },
-] as const;
-type FieldKey = (typeof OPTIONAL)[number]["key"];
-type Fields = Record<FieldKey, boolean>;
-const ALL_ON: Fields = { warmup: true, tempo: true, effort: true, intensifier: true, film: true, notes: true };
-const FIELDS_KEY = "ic-builder-fields";
-function useFields(): [Fields, (f: Fields) => void] {
-  const [f, setF] = useState<Fields>(ALL_ON);
-  useEffect(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem(FIELDS_KEY) ?? "null");
-      if (v && typeof v === "object") setF({ ...ALL_ON, ...Object.fromEntries(Object.entries(v).filter(([, b]) => b === false)) });
-    } catch {}
-  }, []);
-  return [
-    f,
-    (next) => {
-      setF(next);
-      try {
-        localStorage.setItem(FIELDS_KEY, JSON.stringify(next));
-      } catch {}
-    },
-  ];
-}
+const ALL_BOXES: BuilderBoxes = { warmup: true, tempo: true, effort: true, intensifier: true, film: true, notes: true };
 
 export function Builder({
   workoutId,
@@ -89,7 +60,10 @@ export function Builder({
   gymKit,
   clientFirst,
   onSave,
+  boxes = ALL_BOXES,
 }: {
+  /** Which optional boxes to show (from Settings > Features). */
+  boxes?: BuilderBoxes;
   /** Saves the session. Defaults to the client's workout; templates pass their own. */
   onSave?: (name: string, exercises: PlanExercise[]) => Promise<{ error?: string }>;
   workoutId?: string;
@@ -102,7 +76,7 @@ export function Builder({
 }) {
   const [name, setName] = useState(workoutName);
   const [list, setList] = useState<PlanExercise[]>(() => initial.map(pick));
-  const [fields, setFields] = useFields();
+  const fields = boxes;
   const [panel, setPanel] = useState<number | null>(null);
   const [picker, setPicker] = useState(false);
   const [q, setQ] = useState("");
@@ -213,15 +187,6 @@ export function Builder({
         </p>
       ) : null}
       {msg?.error ? <p className="alert error">{msg.error}</p> : null}
-      <div className="chips" style={{ alignItems: "center" }}>
-        <span className="muted small">Optional boxes</span>
-        {OPTIONAL.map(({ key, label }) => (
-          <button key={key} type="button" className={`chip${fields[key] ? " pink" : ""}`} aria-pressed={fields[key]} onClick={() => setFields({ ...fields, [key]: !fields[key] })}>
-            {fields[key] ? "✓ " : ""}
-            {label}
-          </button>
-        ))}
-      </div>
 
       {list.length === 0 ? <p className="muted" style={{ margin: 0 }}>No exercises yet. Add the first one below.</p> : null}
 

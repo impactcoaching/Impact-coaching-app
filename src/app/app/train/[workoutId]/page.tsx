@@ -13,6 +13,7 @@ import { nextHoliday } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN, holidayKit, holidaySwap } from "@/lib/stage";
 import Link from "next/link";
 import { AddExercise } from "./AddExercise";
+import { loadFeatures } from "@/lib/features-server";
 import { RAMP_SETS, blockSetting, blocksFor, rampIndex, readWarmSettings } from "@/lib/warmups";
 
 export default async function WorkoutPage({ params }: { params: Promise<{ workoutId: string }> }) {
@@ -21,6 +22,8 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   // The coach logging this with the client in person: no set videos or changes to their own workouts.
   const byCoach = mode === "view";
   if (await needsGpCheck(supabase, profile)) redirect("/app/train");
+  // Feature switches (0075).
+  const f = await loadFeatures(supabase, user.id);
   // "*" so this still works before 0040_own_plans.sql adds workouts.draft.
   const { data: w } = await supabase.from("workouts").select("*, programmes(*)").eq("id", workoutId).maybeSingle();
   if (!w) notFound();
@@ -89,6 +92,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
     return {
       ...(p as unknown as PlanExercise),
       ...(swapped ? { exercise_id: ex.id } : {}),
+      ...(f.intensifiers ? {} : { intensifier: null }),
       id: p.id as string,
       name: ex.name,
       muscle: ex.muscle,
@@ -111,9 +115,9 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
     const ex = p ? shown(p) : null;
     return { name: e.name, muscle: e.muscle, work_sets: e.work_sets, warmup_sets: e.warmup_sets, reps_type: e.reps_type, equipment: ex?.equipment ?? [] };
   });
-  const blocks = blocksFor(session, warmSettings, blockSetting(w.warmup), blockSetting(w.cooldown), w.name);
+  const blocks = !f.warmups ? { warm: null, cool: null, mobility: null } : blocksFor(session, warmSettings, blockSetting(w.warmup), blockSetting(w.cooldown), w.name);
   // Two lighter build-up sets on the first lift, if Adam hasn't set any.
-  const ramp = warmSettings.ramp_sets ? rampIndex(session) : -1;
+  const ramp = f.warmups && warmSettings.ramp_sets ? rampIndex(session) : -1;
   if (ramp >= 0) exercises[ramp] = { ...exercises[ramp], warmup_sets: RAMP_SETS, rampHints: true };
   const moveDemos: Record<string, string> = {};
   library.forEach((e) => e.has_demo && (moveDemos[e.name.toLowerCase()] = e.id));
@@ -132,13 +136,13 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
           Add your first exercise below. Add more as you go, then tap Finish workout at the end.
         </p>
       ) : null}
-      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={!byCoach && profile.status !== "self_guided"}
+      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={f.videos && !byCoach && profile.status !== "self_guided"}
         extra={own && !byCoach ? <AddExercise workoutId={w.id} library={library.filter((e) => e.muscle !== "Mobility").map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
         library={own ? undefined : library.filter((e) => e.muscle !== "Mobility")}
-        swapLibrary={library.filter((e) => e.muscle !== "Mobility" && e.muscle !== "Cardio")}
+        swapLibrary={f.swap ? library.filter((e) => e.muscle !== "Mobility" && e.muscle !== "Cardio") : undefined}
         blocks={exercises.length ? blocks : undefined}
         moveDemos={moveDemos}
-        ownIntensifiers={own && !byCoach}
+        ownIntensifiers={own && !byCoach && f.intensifiers && f.clientint}
         action={<PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Download this workout" title="Save this workout" />}
       />
       {own && !w.draft && !byCoach ? (

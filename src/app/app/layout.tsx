@@ -17,6 +17,8 @@ import { PaymentBlocked } from "@/components/PaymentBlocked";
 import { loadClientPayment } from "@/lib/payments-server";
 import { allowedWhenBlocked, longDay } from "@/lib/payments";
 import { todayIn } from "@/lib/nutrition";
+import { loadFeatures } from "@/lib/features-server";
+import { featureForPath } from "@/lib/features";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const { supabase, profile, mode } = await requireClientView();
@@ -39,6 +41,12 @@ export default async function ClientLayout({ children }: { children: React.React
   const pay = coached ? (await loadClientPayment(supabase, profile.id, todayIn(profile.time_zone))).state : null;
   const blocked = pay?.state === "blocked" ? pay : null;
   const path = (await headers()).get("x-pathname") ?? "";
+  // Feature switches (0075): a switched-off page goes back to Home, and its links are hidden.
+  const f = await loadFeatures(supabase, profile.id);
+  const offKey = featureForPath(path);
+  if (offKey && !f[offKey]) redirect("/app");
+  if (/^\/app\/checkin(\/|$)/.test(path) && !f.checkins && !selfGuided) redirect("/app");
+  if (/^\/app\/train\/mine(\/|$)/.test(path) && !f.own && !selfGuided) redirect("/app/train");
   const onHome = path === "/app" || !path;
   // Viewing as a client, a workout can be logged with them in person. Everything else stays read only.
   const logging = mode === "view" && /^\/app\/train\/[0-9a-f-]{36}$/i.test(path);
@@ -67,9 +75,11 @@ export default async function ClientLayout({ children }: { children: React.React
                   Payments
                 </Link>
               ) : null}
-              <Link href="/app/history" className="small" style={{ color: "var(--fg)" }}>
-                History
-              </Link>
+              {f.history ? (
+                <Link href="/app/history" className="small" style={{ color: "var(--fg)" }}>
+                  History
+                </Link>
+              ) : null}
               <Link href="/app/help" className="small" style={{ color: "var(--fg)", display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.help}</span>Help
               </Link>
@@ -126,12 +136,12 @@ export default async function ClientLayout({ children }: { children: React.React
           <NavLink href="/app" exact>{Icon.home}Home</NavLink>
           <NavLink href="/app/train">{Icon.train}Train</NavLink>
           <NavLink href="/app/food">{Icon.food}Nutrition</NavLink>
-          <NavLink href="/app/checkin">{Icon.checkin}Check-in</NavLink>
+          {f.checkins || selfGuided ? <NavLink href="/app/checkin">{Icon.checkin}Check-in</NavLink> : null}
           {selfGuided ? (
             <NavLink href="/app/subscribe">{Icon.me}Account</NavLink>
-          ) : (
+          ) : f.messages ? (
             <NavLink href="/app/messages">{Icon.chat}Messages</NavLink>
-          )}
+          ) : null}
         </nav>
         </div>
       )}

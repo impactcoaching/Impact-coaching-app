@@ -5,6 +5,7 @@ import { NavLink } from "@/components/NavLink";
 import { requireCoach } from "@/lib/auth";
 import { signOut } from "@/app/actions/auth";
 import { startMyTraining } from "@/app/actions/modes";
+import { loadFeatures } from "@/lib/features-server";
 
 function ModeSwitch() {
   return (
@@ -29,17 +30,27 @@ const NAV = [
   { href: "/coach/support", label: "Support", icon: Icon.help },
   { href: "/coach/library", label: "Library", icon: Icon.library },
   { href: "/coach/vault", label: "Vault", icon: Icon.vault },
+  { href: "/coach/settings", label: "Settings", icon: Icon.settings },
 ];
+// Coach pages that a feature switch can hide (0075).
+// Check-ins and Messages stay: a client can have them switched on even when everyone else is off.
+const SWITCHED: Record<string, "tasks" | "vault" | "sessions"> = {
+  "/coach/tasks": "tasks",
+  "/coach/vault": "vault",
+  "/coach/sessions": "sessions",
+};
 
 export default async function CoachLayout({ children }: { children: React.ReactNode }) {
-  const { profile } = await requireCoach();
+  const { supabase, profile } = await requireCoach();
+  const f = await loadFeatures(supabase);
+  const nav = NAV.filter((n) => !SWITCHED[n.href] || f[SWITCHED[n.href]]);
   return (
     <div className="coach">
       <aside className="side">
         <Brand sub="COACH" href="/coach" />
         <ModeSwitch />
         <nav aria-label="Coach menu">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <NavLink key={n.href} href={n.href} exact={n.exact}>
               {n.icon}
               {n.label}
@@ -68,8 +79,8 @@ export default async function CoachLayout({ children }: { children: React.ReactN
       </div>
       <div className="tabbar coach-tabbar">
         <nav aria-label="Coach menu">
-          {/* Five fit on a phone; Self-guided, Tasks, Sessions, Payments, Support and Vault are on the Dashboard there. */}
-          {NAV.filter((n) => !["/coach/self-guided", "/coach/tasks", "/coach/sessions", "/coach/payments", "/coach/support", "/coach/vault"].includes(n.href)).map((n) => (
+          {/* Five fit on a phone; Self-guided, Tasks, Sessions, Payments, Support, Vault and Settings are on the Dashboard there. */}
+          {nav.filter((n) => !["/coach/self-guided", "/coach/tasks", "/coach/sessions", "/coach/payments", "/coach/support", "/coach/vault", "/coach/settings"].includes(n.href)).map((n) => (
             <NavLink key={n.href} href={n.href} exact={n.exact}>
               {n.icon}
               {n.label}

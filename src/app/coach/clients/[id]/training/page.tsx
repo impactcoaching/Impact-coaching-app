@@ -6,6 +6,8 @@ import { ClientTabs } from "@/components/ClientTabs";
 import { addWorkout, createProgramme, deleteWorkout, duplicateWorkout, setProgrammeLive } from "@/app/actions/training";
 import type { Exercise, PlanExercise } from "@/lib/training";
 import { Builder } from "./Builder";
+import { boxesFrom } from "@/lib/features";
+import { loadFeatures } from "@/lib/features-server";
 import { ProgrammeEdit } from "./ProgrammeEdit";
 import { WorkoutDays } from "./WorkoutDays";
 import { CoachTrainDays } from "./CoachTrainDays";
@@ -196,6 +198,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                 gymName={gym?.name ?? null}
                 gymKit={gym?.equipment ?? null}
                 clientFirst={first}
+                boxes={boxesFrom(await loadFeatures(supabase, id))}
               />
               {(workouts ?? []).length > 1 ? (
                 <form action={deleteWorkout}>

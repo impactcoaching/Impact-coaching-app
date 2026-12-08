@@ -12,6 +12,8 @@ import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
 import { PaymentFold } from "./PaymentFold";
+import { ClientFeatureSwitches } from "@/components/FeatureSwitches";
+import { loadClientFeatureMap, loadCoachFeatures, loadFeatures } from "@/lib/features-server";
 import { addTask } from "@/app/actions/tasks";
 import { coachToday, loadOpenTasks } from "@/lib/tasks";
 import { dueLabel } from "@/lib/tasks-shared";
@@ -72,6 +74,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const missing = (g: { equipment: string[] }) => (Object.keys(EQUIPMENT) as EquipmentKey[]).filter((k) => !g.equipment.includes(k));
   const today = await coachToday(profile.time_zone);
   const { tasks, ready: tasksReady } = await loadOpenTasks(supabase, c.id);
+  // Feature switches (0075): everyone's, and this client's differences.
+  const fs = await Promise.all([loadCoachFeatures(supabase), loadFeatures(supabase), loadClientFeatureMap(supabase, c.id)]).then(([r, everyone, mine]) => ({ ready: r.ready, everyone, mine }));
   const nextTask = tasks.find((t) => t.due_on);
   // Roadmap (0066): a phase that has started switches its plans over, then a one-line summary.
   if (live) await applyRoadmap(c.id, c.time_zone);
@@ -121,6 +125,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         <Fold id="ov-tasks" title="Your tasks" open={tasks.length > 0} sum={tasks.length ? `${tasks.length} open${nextTask ? (nextTask.due_on! < today ? " · overdue" : ` · next ${/^(Today|Tomorrow)$/.test(dueLabel(nextTask.due_on, today)) ? dueLabel(nextTask.due_on, today).toLowerCase() : dueLabel(nextTask.due_on, today)}`) : ""}` : "none"}>
           <TaskList tasks={tasks} today={today} back={`/coach/clients/${c.id}`} showClient={false} />
           <TaskForm action={addTask} back={`/coach/clients/${c.id}`} today={today} clientId={c.id} />
+        </Fold>
+      ) : null}
+      {fs.ready && c.status !== "signing_up" ? (
+        <Fold id="ov-features" title="Features" sum={Object.keys(fs.mine).length ? `${Object.keys(fs.mine).length} different from everyone` : "Same as everyone"}>
+          <ClientFeatureSwitches clientId={c.id} everyone={fs.everyone} initial={fs.mine} />
         </Fold>
       ) : null}
       {c.status === "active" || c.status === "paused" ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}

@@ -1294,3 +1294,6 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .shop-link { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 11px 14px; border: 1px dashed rgba(255, 255, 255, .18); border-radius: 14px;
   color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
 .shop-link span:last-child { color: var(--pink-hi); }
+/* Feature switches (0075) */
+.fs-status { position: sticky; top: 8px; z-index: 5; display: flex; justify-content: flex-end; min-height: 0; }
+.fs-status:empty { display: none; }

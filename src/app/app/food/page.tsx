@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ownDaysOn } from "@/lib/own-days";
 import { loadMealOptions } from "@/lib/meal-options-server";
 import { requireClientView } from "@/lib/auth";
+import { loadFeatures } from "@/lib/features-server";
 import { currentPeakWeek } from "@/lib/peak-server";
 import { aiEnabled } from "@/lib/ai";
 import { peakDate, peakLabel } from "@/lib/peak";
@@ -26,6 +27,8 @@ type DayRow = Omit<DayType, "meals"> & {
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { supabase, user, profile } = await requireClientView();
+  // Feature switches (0075).
+  const f = await loadFeatures(supabase, user.id);
   const sp = await searchParams;
   const today = todayIn(profile.time_zone);
   const date = isDate(sp.d) ? sp.d : today;
@@ -118,7 +121,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      {peakDay ? (
+      {peakDay && f.peak ? (
         <Link href="/app/peak" className="alert ok" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <b>Peak week: {peakLabel(peakDay.day_offset).toLowerCase()}.</b> Follow {COACH_NAME}&apos;s peak week plan for today&apos;s carbs, water and sodium. See the plan →
         </Link>
@@ -153,7 +156,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       foods={[...all.values()]}
       recent={recent}
       outs={outs ?? []}
-      aiOn={aiEnabled() && profile.status !== "trial" && profile.status !== "self_guided"}
+      aiOn={f.eatout && aiEnabled() && profile.status !== "trial" && profile.status !== "self_guided"}
       trial={profile.status === "trial"}
       loggedDays={loggedDays}
       saved={saved}
@@ -162,12 +165,15 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}
       recipes={recipes}
+      showWater={f.water}
     />
-      {profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
-      <Link href="/app/food/shopping" className="shop-link">
-        <span>Shopping list &amp; stock</span>
-        <span aria-hidden="true">›</span>
-      </Link>
+      {f.supps && profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
+      {f.shopping ? (
+        <Link href="/app/food/shopping" className="shop-link">
+          <span>Shopping list &amp; stock</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      ) : null}
     </>
   );
 }
