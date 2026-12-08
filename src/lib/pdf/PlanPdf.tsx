@@ -197,6 +197,9 @@ function Title({ st, eyebrow, line1, line2, lede }: { st: S; eyebrow: string; li
 
 function ExerciseTable({ st, w, logBoxes }: { st: S; w: PdfWorkout; logBoxes?: boolean }) {
   const s = st.s;
+  // Tempo and effort are optional: only print a column if this session uses it.
+  const showTempo = w.exercises.some((e) => e.tempo);
+  const showEffort = w.exercises.some((e) => e.effort);
   return (
     <View>
       <View style={s.tHead} fixed={false}>
@@ -204,8 +207,8 @@ function ExerciseTable({ st, w, logBoxes }: { st: S; w: PdfWorkout; logBoxes?: b
         <Text style={[s.th, s.cName]}>Exercise</Text>
         <Text style={[s.th, s.cSets]}>Sets</Text>
         <Text style={[s.th, s.cReps]}>Reps</Text>
-        <Text style={[s.th, s.cTempo]}>Tempo</Text>
-        <Text style={[s.th, s.cEffort]}>Effort</Text>
+        {showTempo ? <Text style={[s.th, s.cTempo]}>Tempo</Text> : null}
+        {showEffort ? <Text style={[s.th, s.cEffort]}>Effort</Text> : null}
         <Text style={[s.th, s.cRest]}>Rest</Text>
         <Text style={[s.th, s.cInt]}>Intensifier</Text>
       </View>
@@ -222,8 +225,8 @@ function ExerciseTable({ st, w, logBoxes }: { st: S; w: PdfWorkout; logBoxes?: b
             {e.warmups ? <Text style={s.cellSub}>+{e.warmups} warm-up</Text> : null}
           </View>
           <Text style={[s.cell, s.cReps]}>{e.reps}</Text>
-          <Text style={[s.cell, s.cTempo]}>{e.tempo ?? "–"}</Text>
-          <Text style={[s.cell, s.cEffort]}>{e.effort ?? "–"}</Text>
+          {showTempo ? <Text style={[s.cell, s.cTempo]}>{e.tempo ?? "–"}</Text> : null}
+          {showEffort ? <Text style={[s.cell, s.cEffort]}>{e.effort ?? "–"}</Text> : null}
           <Text style={[s.cell, s.cRest]}>{e.rest}</Text>
           <View style={s.cInt}>
             {e.intensifier ? (
@@ -283,17 +286,25 @@ function ProgrammePages({ st, d, p, standalone }: { st: S; d: PdfData; p: PdfPro
       {p.workouts.map((w, i) => (
         <WorkoutSection key={i} st={st} w={w} />
       ))}
-      <HowTo st={st} />
+      <HowTo st={st} workouts={p.workouts} />
     </Page>
   );
 }
 
-function HowTo({ st }: { st: S }) {
+function HowTo({ st, workouts }: { st: S; workouts: PdfWorkout[] }) {
+  const all = workouts.flatMap((w) => w.exercises);
+  const tempo = all.some((e) => e.tempo);
+  const rir = all.some((e) => e.effort?.includes("RIR"));
+  const parts = [
+    tempo ? "Tempo is lowering, pause, lifting, pause, in seconds, so 3-1-1-0 means three seconds down." : "",
+    rir ? "RIR is reps in reserve: how many more good reps you could have done." : "",
+    "Linked letters (B1, B2) are done back to back as a superset. Intensifiers go on the set shown, once your normal reps are done.",
+  ].filter(Boolean);
   return (
     <View style={[st.s.section, { backgroundColor: st.c.panel, borderRadius: 6, padding: 10 }]} wrap={false}>
       <Text style={[st.s.h3, { marginBottom: 4 }]}>How to read this</Text>
       <Text style={st.s.note}>
-        Tempo is lowering, pause, lifting, pause, in seconds, so 3-1-1-0 means three seconds down. RIR is reps in reserve: how many more good reps you could have done. Linked letters (B1, B2) are done back to back as a superset. Intensifiers go on the set shown, once your normal reps are done.
+        {parts.join(" ")}
       </Text>
     </View>
   );
@@ -506,7 +517,7 @@ export function PlanPdf({ data: d }: { data: PdfData }) {
           <Footer st={st} d={d} />
           <Title st={st} eyebrow={d.programme?.name ?? "Workout"} line1={d.workout.name} lede={`${d.workout.days === "Any day" ? "Any day you like" : d.workout.days}. Write your weights and reps in the boxes as you go, then pop them in the app afterwards.`} />
           <WorkoutSection st={st} w={d.workout} logBoxes />
-          <HowTo st={st} />
+          <HowTo st={st} workouts={[d.workout]} />
         </Page>
       ) : null}
       {d.kind === "programme" && d.programme ? <ProgrammePages st={st} d={d} p={d.programme} standalone /> : null}
