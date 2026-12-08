@@ -8,6 +8,7 @@ import { baseTargets, moveOwnDays, syncOwnDays } from "@/lib/own-days-server";
 import { forGrams, type Food, type FoundFood } from "@/lib/nutrition";
 import { searchOff } from "@/lib/openfoodfacts";
 import { dayTypeInput } from "@/lib/schemas";
+import { insertMealOptions } from "@/lib/meal-options-server";
 
 const uuid = z.string().uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -22,8 +23,39 @@ export async function searchSupermarket(q: string, country: string | null): Prom
   return searchOff(query, country, true);
 }
 
+/**
+ * Search the food catalogue (NZ supermarket products and NZ generic foods, SQL 0073).
+ * Fast and on our own database, so it can run as people type. Returns nothing (not an error)
+ * if the catalogue hasn't been set up yet.
+ */
+export async function searchCatalogue(q: string, country: string | null): Promise<FoundFood[]> {
+  const { supabase } = await requireProfile();
+  const query = q.trim().slice(0, 80);
+  if (query.length < 2) return [];
+  const { data, error } = await supabase.rpc("search_food_catalogue", { q: query, country, lim: 30 });
+  if (error || !data) return [];
+  return (data as (Omit<FoundFood, "id" | "owner_id" | "source"> & { source: "off" | "foodfiles" })[]).map((c) => ({
+    id: null,
+    owner_id: null,
+    name: c.name,
+    brand: c.brand,
+    kcal: Number(c.kcal),
+    protein_g: Number(c.protein_g),
+    carbs_g: Number(c.carbs_g),
+    fat_g: Number(c.fat_g),
+    fibre_g: c.fibre_g == null ? null : Number(c.fibre_g),
+    sodium_mg: c.sodium_mg == null ? null : Number(c.sodium_mg),
+    serving_g: c.serving_g == null ? null : Number(c.serving_g),
+    serving_name: c.serving_name,
+    barcode: c.barcode,
+    cooked_ratio: c.cooked_ratio == null ? null : Number(c.cooked_ratio),
+    countries: c.countries,
+    source: c.source,
+  }));
+}
+
 const foodInput = z.object({
-  name: z.string().trim().min(1).max(120),
+  name: z.string().trim().min(1).max(160),
   brand: z.string().trim().max(80).nullable(),
   kcal: z.number().min(0).max(950),
   protein_g: z.number().min(0).max(100),
@@ -34,7 +66,8 @@ const foodInput = z.object({
   serving_g: z.number().min(0).max(2000).nullable(),
   serving_name: z.string().trim().max(40).nullable(),
   barcode: z.string().max(20).nullable(),
-  source: z.enum(["coach", "client", "off"]),
+  cooked_ratio: z.number().gt(0).lt(10).nullable().optional(),
+  source: z.enum(["coach", "client", "off", "foodfiles"]),
 });
 
 /**
@@ -47,7 +80,7 @@ export async function saveFood(input: z.input<typeof foodInput>): Promise<{ food
   const parsed = foodInput.safeParse(input);
   if (!parsed.success) return { error: "Check the numbers: they're per 100 g, so protein, carbs and fat can't be over 100." };
   const d = parsed.data;
-  if (d.protein_g + d.carbs_g + d.fat_g > 101) return { error: "Protein, carbs and fat add up to more than 100 g in 100 g. Check the label." };
+  if (d.protein_g + d.carbs_g + d.fat_g > 102) return { error: "Protein, carbs and fat add up to more than 100 g in 100 g. Check the label." };
   const coach = profile.role === "coach";
   const owner = coach ? null : user.id;
   if (d.barcode) {
@@ -56,9 +89,16 @@ export async function saveFood(input: z.input<typeof foodInput>): Promise<{ food
     const { data: existing } = await q.limit(1).maybeSingle<Food>();
     if (existing) return { food: existing };
   }
+  if (d.source === "foodfiles") {
+    // FOODfiles foods have no barcode: reuse a copy that's already saved.
+    let q = supabase.from("foods").select("*").eq("source", "foodfiles").eq("name", d.name);
+    q = owner ? q.or(`owner_id.is.null,owner_id.eq.${owner}`) : q.is("owner_id", null);
+    const { data: existing } = await q.limit(1).maybeSingle<Food>();
+    if (existing) return { food: existing };
+  }
   const { data, error } = await supabase
     .from("foods")
-    .insert({ ...d, source: d.source === "off" ? "off" : coach ? "coach" : "client", owner_id: owner })
+    .insert({ ...d, source: d.source === "off" || d.source === "foodfiles" ? d.source : coach ? "coach" : "client", owner_id: owner })
     .select("*")
     .single<Food>();
   if (error || !data) return { error: "Couldn't save that food. Please try again." };
@@ -112,6 +152,7 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
   // Keep day types that still exist (so a client's past days keep their day type), add new ones, remove the rest.
   // The client's own days (client_made) are theirs: never touched here, only kept in step with Adam's targets below.
   const before = await baseTargets(supabase, planId);
+  let optionsError: string | null = null;
   const { data: existing } = await supabase.from("day_types").select("id").eq("plan_id", planId).eq("client_made", false);
   const keep = new Set(dayTypes.map((d) => d.id).filter(Boolean));
   const gone = (existing ?? []).map((d) => d.id as string).filter((id) => !keep.has(id));
@@ -146,11 +187,12 @@ export async function saveNutritionPlan(input: z.input<typeof planInput>): Promi
           .insert(m.items.map((it, ii) => ({ meal_id: meal.id, client_id: clientId, food_id: it.food_id, grams: it.grams, position: ii })));
         if (itemErr) return { error: "Couldn't save the meals. Please try again." };
       }
+      if (m.options?.length && !optionsError) optionsError = (await insertMealOptions(supabase, meal.id as string, clientId, m.options)).error ?? null;
     }
   }
   await syncOwnDays(supabase, planId, clientId, before);
   revalidatePath(`/coach/clients/${clientId}/nutrition`);
-  return {};
+  return optionsError ? { error: optionsError } : {};
 }
 
 /** Adam's per-client switch for My own days (0053). Self-guided clients always have them. */

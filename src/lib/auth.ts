@@ -1,7 +1,8 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { needsSecondStep, verifyPath } from "@/lib/mfa";
 
 export type Profile = {
   id: string;
@@ -22,6 +23,9 @@ export const requireProfile = cache(async function requireProfile() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  // Two-step sign-in is on but no code entered on this device yet: ask for it before anything else.
+  // (The database's is_coach() needs it too, from 0076.)
+  if (await needsSecondStep(supabase, user)) redirect(verifyPath((await headers()).get("x-pathname")));
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single<Profile>();
   // Signed in but no profile row (e.g. the account was made before the database was set up).
   // Send them to a page that explains, rather than looping back to sign-in.

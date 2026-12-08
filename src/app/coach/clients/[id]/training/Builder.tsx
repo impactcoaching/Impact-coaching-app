@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import type { BuilderBoxes } from "@/lib/features";
 import { createPortal } from "react-dom";
 import { quickAddExercise } from "@/app/actions/demos";
 import { saveWorkout } from "@/app/actions/training";
@@ -43,6 +44,13 @@ const pick = (e: PlanExercise): PlanExercise => ({
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
+/**
+ * Only exercise, sets, reps and rest are required. The other boxes follow the
+ * coach's feature switches (Settings, 0075). A box that's off still shows on any
+ * exercise that already has something in it, so nothing the client sees is hidden.
+ */
+const ALL_BOXES: BuilderBoxes = { warmup: true, tempo: true, effort: true, intensifier: true, film: true, notes: true };
+
 export function Builder({
   workoutId,
   workoutName,
@@ -52,7 +60,10 @@ export function Builder({
   gymKit,
   clientFirst,
   onSave,
+  boxes = ALL_BOXES,
 }: {
+  /** Which optional boxes to show (from Settings > Features). */
+  boxes?: BuilderBoxes;
   /** Saves the session. Defaults to the client's workout; templates pass their own. */
   onSave?: (name: string, exercises: PlanExercise[]) => Promise<{ error?: string }>;
   workoutId?: string;
@@ -65,6 +76,7 @@ export function Builder({
 }) {
   const [name, setName] = useState(workoutName);
   const [list, setList] = useState<PlanExercise[]>(() => initial.map(pick));
+  const fields = boxes;
   const [panel, setPanel] = useState<number | null>(null);
   const [picker, setPicker] = useState(false);
   const [q, setQ] = useState("");
@@ -103,7 +115,11 @@ export function Builder({
     setDirty(true);
   }
   function add(id: string) {
-    setList((cur) => [...cur, blankPlanExercise(id)]);
+    const b = blankPlanExercise(id);
+    if (!fields.tempo) b.tempo = null;
+    if (!fields.effort) b.effort_value = null;
+    if (!fields.warmup) b.warmup_sets = 0;
+    setList((cur) => [...cur, b]);
     setPicker(false);
     setQ("");
     setNewEx(null);
@@ -178,6 +194,14 @@ export function Builder({
         const ex = byId.get(e.exercise_id);
         const miss = missing(ex);
         const linkedNext = i + 1 < list.length && list[i + 1].linked_to_previous;
+        const show = {
+          warmup: fields.warmup || e.warmup_sets > 0,
+          tempo: fields.tempo || !!e.tempo,
+          effort: fields.effort || !!e.effort_value,
+          intensifier: fields.intensifier || !!e.intensifier,
+          film: fields.film || e.film_set != null,
+          notes: fields.notes || !!e.notes,
+        };
         return (
           <div key={i} className={`bx${e.linked_to_previous && i > 0 ? " linked" : ""}`}>
             <div className="bx-head">
@@ -205,10 +229,12 @@ export function Builder({
             ) : null}
 
             <div className="bx-grid">
-              <label>
-                Warm-up sets
-                <NumField className="ctl num" min={0} max={10} fallback={0} value={e.warmup_sets} onValue={(n) => update(i, { warmup_sets: n ?? 0 })} />
-              </label>
+              {show.warmup ? (
+                <label>
+                  Warm-up sets
+                  <NumField className="ctl num" min={0} max={10} fallback={0} value={e.warmup_sets} onValue={(n) => update(i, { warmup_sets: n ?? 0 })} />
+                </label>
+              ) : null}
               <label>
                 Working sets
                 <NumField className="ctl num" min={1} max={20} fallback={1} value={e.work_sets} onValue={(n) => update(i, { work_sets: Math.min(20, Math.max(1, n ?? 1)) })} />
@@ -234,38 +260,46 @@ export function Builder({
                   <NumField className="ctl num" min={1} value={e.reps_max} onValue={(n) => update(i, { reps_max: n })} />
                 </label>
               ) : null}
-              <label>
-                Tempo
-                <input className="ctl num" placeholder="3-1-1-0" value={e.tempo ?? ""} onChange={(v) => update(i, { tempo: v.target.value || null })} />
-              </label>
-              <label>
-                Effort
-                <select className="ctl" value={e.effort_type} onChange={(v) => update(i, { effort_type: v.target.value as PlanExercise["effort_type"] })}>
-                  <option>RIR</option>
-                  <option>RPE</option>
-                  <option value="%1RM">% of 1RM</option>
-                  <option>Weight</option>
-                </select>
-              </label>
-              <label>
-                {e.effort_type === "Weight" ? "kg" : "Value"}
-                <input className="ctl num" placeholder={e.effort_type === "RIR" ? "1–2" : ""} value={e.effort_value ?? ""} onChange={(v) => update(i, { effort_value: v.target.value || null })} />
-              </label>
+              {show.tempo ? (
+                <label>
+                  Tempo
+                  <input className="ctl num" placeholder="3-1-1-0" value={e.tempo ?? ""} onChange={(v) => update(i, { tempo: v.target.value || null })} />
+                </label>
+              ) : null}
+              {show.effort ? (
+                <>
+                <label>
+                  Effort
+                  <select className="ctl" value={e.effort_type} onChange={(v) => update(i, { effort_type: v.target.value as PlanExercise["effort_type"] })}>
+                    <option>RIR</option>
+                    <option>RPE</option>
+                    <option value="%1RM">% of 1RM</option>
+                    <option>Weight</option>
+                  </select>
+                </label>
+                <label>
+                  {e.effort_type === "Weight" ? "kg" : "Value"}
+                  <input className="ctl num" placeholder={e.effort_type === "RIR" ? "1–2" : ""} value={e.effort_value ?? ""} onChange={(v) => update(i, { effort_value: v.target.value || null })} />
+                </label>
+                </>
+              ) : null}
               <label>
                 Rest (seconds)
                 <NumField className="ctl num" min={0} max={900} fallback={0} value={e.rest_seconds} onValue={(n) => update(i, { rest_seconds: n ?? 0 })} />
               </label>
-              <label>
-                Film set
-                <select className="ctl" value={e.film_set ?? ""} onChange={(v) => update(i, { film_set: num(v.target.value) })}>
-                  <option value="">No video</option>
-                  {Array.from({ length: e.work_sets }, (_, n) => (
-                    <option key={n} value={n + 1}>
-                      Set {n + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {show.film ? (
+                <label>
+                  Film set
+                  <select className="ctl" value={e.film_set ?? ""} onChange={(v) => update(i, { film_set: num(v.target.value) })}>
+                    <option value="">No video</option>
+                    {Array.from({ length: e.work_sets }, (_, n) => (
+                      <option key={n} value={n + 1}>
+                        Set {n + 1}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
             </div>
 
             {/* The intensifier sits beside the set, opening a side panel. */}
@@ -278,17 +312,21 @@ export function Builder({
                 {e.tempo ? ` · tempo ${e.tempo}` : ""}
                 {e.rest_seconds ? ` · ${e.rest_seconds} s rest` : ""}
               </div>
-              <button className={`inttab${e.intensifier ? " on" : ""}`} onClick={() => setPanel(i)}>
-                {e.intensifier ? `⚡ ${INTENSIFIERS[e.intensifier.type].label}` : "+ Intensifier"}
-              </button>
+              {show.intensifier ? (
+                <button className={`inttab${e.intensifier ? " on" : ""}`} onClick={() => setPanel(i)}>
+                  {e.intensifier ? `⚡ ${INTENSIFIERS[e.intensifier.type].label}` : "+ Intensifier"}
+                </button>
+              ) : null}
             </div>
 
-            <label className="field">
-              <span>
-                Notes for {clientFirst} <span className="hint">(optional)</span>
-              </span>
-              <input className="ctl" value={e.notes ?? ""} placeholder="e.g. Feet mid-platform, full depth you can control" onChange={(v) => update(i, { notes: v.target.value || null })} />
-            </label>
+            {show.notes ? (
+              <label className="field">
+                <span>
+                  Notes for {clientFirst} <span className="hint">(optional)</span>
+                </span>
+                <input className="ctl" value={e.notes ?? ""} placeholder="e.g. Feet mid-platform, full depth you can control" onChange={(v) => update(i, { notes: v.target.value || null })} />
+              </label>
+            ) : null}
             {i > 0 ? (
               <label className="check small">
                 <input type="checkbox" checked={e.linked_to_previous} onChange={(v) => update(i, { linked_to_previous: v.target.checked })} />

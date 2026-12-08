@@ -7,6 +7,7 @@ import { isoWeekday, todayIn } from "@/lib/nutrition";
 import { dateIn, daysText, workoutDays } from "@/lib/training";
 import { WEEKDAYS, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import { CardioCard } from "./CardioCard";
+import { loadFeatures } from "@/lib/features-server";
 import { ClassesCard, type OwnClass } from "./ClassesCard";
 import { PdfDownload } from "@/components/PdfDownload";
 import { nextHoliday, stageBasics } from "@/lib/stage-server";
@@ -18,9 +19,48 @@ import { canSwapUpperLower } from "@/lib/training-days";
 import { COACH_NAME } from "@/lib/brand";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
-  const { supabase, user, profile } = await requireClientView();
+  const { supabase, user, profile, mode } = await requireClientView();
   const sp = await searchParams;
-  if (await needsGpCheck(supabase, profile)) {
+  const today = todayIn(profile.time_zone);
+  const week = weekOf(today);
+  // logged_by arrives with 0071_coach_logged.sql; read without it until that's run.
+  const readLogs = (cols: string) => supabase.from("workout_logs").select(cols).eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
+  type LogRow = { id: string; workout_id: string | null; workout_name: string; started_at: string; finished_at: string | null; logged_by?: string | null };
+  // Speed: everything that doesn't depend on the programme is fetched in one go, rather than one after another.
+  const [
+    f,
+    gpCheck,
+    { data: prog },
+    { data: ownProg },
+    logs,
+    [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }, { data: ownClasses }],
+    { data: daysRow, error: daysErr },
+    usual,
+  ] = await Promise.all([
+    // Feature switches (0075).
+    loadFeatures(supabase, user.id),
+    needsGpCheck(supabase, profile),
+    supabase.from("programmes").select("id, name, notes, template_name").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    // Their own workouts, kept in a "My workouts" programme that's never the live one (0040_own_plans.sql, every plan from 0050).
+    supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle(),
+    readLogs("id, workout_id, workout_name, started_at, finished_at, logged_by").then(async (first) =>
+      ((first.error ? (await readLogs("id, workout_id, workout_name, started_at, finished_at")).data : first.data) ?? []) as unknown as LogRow[],
+    ),
+    Promise.all([
+      supabase.from("cardio_plans").select("*").eq("client_id", user.id).maybeSingle<CardioPlan>(),
+      supabase.from("cardio_sessions").select("*").eq("client_id", user.id).order("position"),
+      supabase.from("cardio_logs").select("*").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end).order("log_date"),
+      supabase.from("step_logs").select("steps").eq("client_id", user.id).eq("log_date", today).maybeSingle(),
+      stageBasics(supabase, user.id),
+      nextHoliday(supabase, user.id, today),
+      supabase.from("posing_logs").select("minutes").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end),
+      supabase.from("client_classes").select("id, name, class_type").eq("client_id", user.id).order("name"),
+    ]),
+    // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
+    supabase.from("client_intake").select("train_days").eq("client_id", user.id).maybeSingle(),
+    usualDays(supabase, user.id, profile.time_zone),
+  ]);
+  if (gpCheck) {
     return (
       <>
         <span className="eyebrow">Train</span>
@@ -42,39 +82,26 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </>
     );
   }
-  const { data: prog } = await supabase.from("programmes").select("id, name, notes, template_name").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const { data: workouts } = prog
-    ? await supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position")
-    : { data: null };
-  // Their own workouts, kept in a "My workouts" programme that's never the live one (0040_own_plans.sql, every plan from 0050).
+  const finishedIds = logs.filter((l) => l.finished_at).map((l) => l.id);
+  const [{ data: workouts }, { data: videoRows }, daySessionsAll] = await Promise.all([
+    prog ? supabase.from("workouts").select("*, workout_exercises(count)").eq("programme_id", prog.id).order("position") : Promise.resolve({ data: null }),
+    // Which recent workouts have set videos (they open to a "Your videos" list with Compare).
+    finishedIds.length ? supabase.from("set_logs").select("log_id").in("log_id", finishedIds).not("video_path", "is", null) : Promise.resolve({ data: null }),
+    prog && !daysErr ? loadDaySessions(supabase, prog.id) : Promise.resolve([]),
+  ]);
   const selfGuided = profile.status === "self_guided";
-  const { data: ownProg } = await supabase.from("programmes").select("id, workouts(*, workout_exercises(count))").eq("client_id", user.id).eq("client_made", true).limit(1).maybeSingle();
   type OwnW = { id: string; name: string; position: number; draft?: boolean; workout_exercises: { count: number }[] };
   const mine = ((ownProg?.workouts as OwnW[] | undefined) ?? []).filter((w) => !w.draft).sort((a, b) => a.position - b.position);
-  const { data: logs } = await supabase.from("workout_logs").select("id, workout_id, workout_name, started_at, finished_at").eq("client_id", user.id).order("started_at", { ascending: false }).limit(50);
-  const today = todayIn(profile.time_zone);
-  const week = weekOf(today);
-  const [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }, { data: ownClasses }] = await Promise.all([
-    supabase.from("cardio_plans").select("*").eq("client_id", user.id).maybeSingle<CardioPlan>(),
-    supabase.from("cardio_sessions").select("*").eq("client_id", user.id).order("position"),
-    supabase.from("cardio_logs").select("*").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end).order("log_date"),
-    supabase.from("step_logs").select("steps").eq("client_id", user.id).eq("log_date", today).maybeSingle(),
-    stageBasics(supabase, user.id),
-    nextHoliday(supabase, user.id, today),
-    supabase.from("posing_logs").select("minutes").eq("client_id", user.id).gte("log_date", week.start).lte("log_date", week.end),
-    supabase.from("client_classes").select("id, name, class_type").eq("client_id", user.id).order("name"),
-  ]);
   const posingTarget = (stage.settings?.posing_sessions as number | null) ?? null;
   const posingDone = (posing ?? []).length;
-  // Finished workouts from the last fortnight, so a client can fix a weight or reps they got wrong.
-  const fortnightAgo = Date.now() - 14 * 86400000;
-  const recent = (logs ?? []).filter((l) => l.finished_at && new Date(l.started_at).getTime() >= fortnightAgo).slice(0, 5);
+  // Every finished workout (up to their last 50), newest first. The first 5 show; the rest sit under "Older workouts"
+  // (a client couldn't find anything older than a fortnight before, 8 Dec NZ).
+  const finished = (logs ?? []).filter((l) => l.finished_at);
+  const recent = finished.slice(0, 5);
+  const older = finished.slice(5);
   // Which recent workouts have set videos (they open to a "Your videos" list with Compare).
   const withVideos = new Set<string>();
-  if (recent.length) {
-    const { data: v } = await supabase.from("set_logs").select("log_id").in("log_id", recent.map((l) => l.id)).not("video_path", "is", null);
-    (v ?? []).forEach((r) => withVideos.add(r.log_id as string));
-  }
+  (videoRows ?? []).forEach((r) => withVideos.add(r.log_id as string));
   const last = new Map<string, string>();
   (logs ?? []).forEach((l) => l.workout_id && !last.has(l.workout_id) && last.set(l.workout_id, l.started_at));
 
@@ -95,14 +122,13 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   const todays = weekPlan[todayN - 1];
 
   // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
-  const { data: daysRow, error: daysErr } = prog ? await supabase.from("client_intake").select("train_days").eq("client_id", user.id).maybeSingle() : { data: null, error: null };
-  const daySessions = prog && !daysErr && list.length > 1 ? await loadDaySessions(supabase, prog.id) : [];
+  const daySessions = list.length > 1 ? daySessionsAll : [];
   const trainDays = daySessions.length ? (
     <ClientTrainDays
       initial={(daysRow?.train_days as number[] | null) ?? null}
       sessions={daySessions}
       canSwap={(profile.status === "trial" || profile.status === "self_guided") && canSwapUpperLower(prog?.template_name as string | null, daySessions)}
-      suggested={await usualDays(supabase, user.id, profile.time_zone)}
+      suggested={usual}
     />
   ) : null;
 
@@ -146,13 +172,33 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       </section>
   );
 
+  const logItem = (l: LogRow) => (
+    <li key={l.id}>
+      <Link href={`/app/train/log/${l.id}`} className="rlog">
+        <span>
+          <b>{l.workout_name}</b>
+          <span className="muted small">
+            {" "}
+            · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
+            {l.logged_by && l.logged_by !== user.id ? ` · logged with ${COACH_NAME}` : ""}
+          </span>
+        </span>
+        <span className="link small">{withVideos.has(l.id) ? "🎥 Videos ›" : "Open ›"}</span>
+      </Link>
+    </li>
+  );
+
   return (
     <>
       <span className="eyebrow">Train</span>
       <h1>
         Train<span>{prog?.name ?? "your sessions"}</span>
       </h1>
-      {sp.done ? <p className="alert ok">Nice work. {sp.done} is saved and {COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.</p> : null}
+      {sp.done ? (
+        <p className="alert ok">
+          {mode === "view" ? `${sp.done} is saved to ${profile.full_name ? `${profile.full_name.split(" ")[0]}'s` : "their"} Recent workouts.` : `Nice work. ${sp.done} is saved and ${COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.`}
+        </p>
+      ) : null}
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}
       {sp.saved ? <p className="alert ok">{sp.saved} is saved in My workouts.</p> : null}
       {sp.err ? <p className="alert error">{sp.err}</p> : null}
@@ -170,7 +216,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           </small>
         </Link>
       ) : null}
-      {stage.competes && profile.status !== "trial" && profile.status !== "self_guided" ? (
+      {f.stage && stage.competes && profile.status !== "trial" && profile.status !== "self_guided" ? (
         <Link href="/app/posing" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
             <span className="eyebrow">Posing</span>
@@ -281,33 +327,31 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           })}
         </div>
       )}
-      {!selfGuided && ["active", "trial", "paused"].includes(profile.status) ? myWorkouts : null}
+      {!selfGuided && f.own && ["active", "trial", "paused"].includes(profile.status) ? myWorkouts : null}
       {recent.length ? (
         <section className="card stack" style={{ gap: 8 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
             <h2 style={{ margin: 0 }}>Recent workouts</h2>
-            <span className="muted small">Tap one to check or fix it</span>
+            <span className="muted small">Tap one to see it or fix it</span>
           </div>
-          <ul className="clist">
-            {recent.map((l) => (
-              <li key={l.id}>
-                <Link href={`/app/train/log/${l.id}`} className="rlog">
-                  <span>
-                    <b>{l.workout_name}</b>
-                    <span className="muted small">
-                      {" "}
-                      · {new Date(l.started_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: profile.time_zone || "Europe/London" })}
-                    </span>
-                  </span>
-                  <span className="link small">{withVideos.has(l.id) ? "🎥 Videos ›" : "Edit ›"}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ul className="clist">{recent.map(logItem)}</ul>
+          {older.length ? (
+            <details className="older-logs">
+              <summary className="small">
+                Older workouts <span className="muted">· {older.length}</span>
+              </summary>
+              <ul className="clist">{older.map(logItem)}</ul>
+            </details>
+          ) : null}
+          {f.history ? (
+            <Link href="/app/history" className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+              See every day in History ›
+            </Link>
+          ) : null}
         </section>
       ) : null}
-      <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={steps?.steps ?? null} />
-      <ClassesCard today={today} logs={((cLogs ?? []) as CardioLog[]).filter((l) => l.class_type)} own={(ownClasses ?? []) as OwnClass[]} />
+      {f.cardio ? <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={f.steps ? (steps?.steps ?? null) : null} /> : null}
+      {f.classes ? <ClassesCard today={today} logs={((cLogs ?? []) as CardioLog[]).filter((l) => l.class_type)} own={(ownClasses ?? []) as OwnClass[]} /> : null}
     </>
   );
 }

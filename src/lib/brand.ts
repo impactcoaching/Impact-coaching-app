@@ -51,6 +51,8 @@ export const CURRENCY = (["gbp", "nzd", "aud", "usd", "eur", "cad"] as const).fi
 export const CONTACT_EMAIL = pick(process.env.NEXT_PUBLIC_CONTACT_EMAIL, "hello@impactcoachingapp.com");
 /** The app's web address without https://, for wording such as "Share example.com/join". */
 export const SITE_DOMAIN = pick(process.env.NEXT_PUBLIC_SITE_URL?.replace(/^https?:\/\//, "").replace(/\/+$/, ""), "impactcoachingapp.com");
+/** Optional full logo image (path in public/, e.g. /icons-er/logo.png), shown on the welcome, sign-in and join screens. */
+export const LOGO = process.env.NEXT_PUBLIC_LOGO?.trim() || null;
 /** Folder in public/ holding icon-192.png, icon-512.png, maskable-512.png and apple-icon.png. */
 export const ICON_DIR = pick(process.env.NEXT_PUBLIC_ICON_DIR, IS_IMPACT ? "/icons" : "/icons-plain").replace(/\/+$/, "");
 

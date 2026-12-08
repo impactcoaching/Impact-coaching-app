@@ -24,7 +24,7 @@ import { RecoveryCard } from "@/components/home/RecoveryCard";
 import { hasConsent } from "@/lib/checkins-server";
 import { nextHoliday, recoveryPlan, stageBasics } from "@/lib/stage-server";
 import { recoveryWeek, recoveryWeekStart, showDateFor, weeksOut } from "@/lib/stage";
-import { addDays } from "@/lib/nutrition";
+import { addDays, todayIn } from "@/lib/nutrition";
 import { nextCheckinOn, streak } from "@/lib/self-guided";
 import { StreakCard } from "@/components/home/StreakCard";
 import { UpgradeCard } from "@/components/home/UpgradeCard";
@@ -34,6 +34,7 @@ import { loadClientVault } from "@/lib/vault-server";
 import { isNew } from "@/lib/vault";
 import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
 import { RoadmapCard } from "@/components/home/RoadmapCard";
+import { loadFeatures } from "@/lib/features-server";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -41,46 +42,61 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   if (profile.status === "trial") return <TrialHome supabase={supabase} profile={profile} welcome={sp.welcome} readOnly={readOnly} />;
   // Roadmap (0066): a phase that has started switches its plans over before Home loads them.
   if (profile.status !== "pending" && !readOnly) await applyRoadmap(user.id, profile.time_zone);
-  const h = await loadHome(supabase, profile);
-  const today = h.today;
-  const peak = profile.status === "active" ? await currentPeakWeek(supabase, user.id, today) : null;
+  const today = todayIn(profile.time_zone);
+  const pending = profile.status === "pending";
+  const selfGuided = profile.status === "self_guided";
+  // Speed: everything Home needs is fetched in one go rather than one after another.
+  // Anything a feature switch hides is still dropped below; it just costs nothing extra to ask at the same time.
+  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap] = await Promise.all([
+    loadHome(supabase, profile),
+    // Feature switches (0075).
+    loadFeatures(supabase, user.id),
+    profile.status === "active" ? currentPeakWeek(supabase, user.id, today) : Promise.resolve(null),
+    // Self-guided waiting for Adam's OK after a health answer (0044). Before that SQL there's no table: no hold.
+    pending ? supabase.from("sg_holds").select("reason").eq("client_id", user.id).maybeSingle().then((r) => r.data as { reason: string } | null) : Promise.resolve(null),
+    selfGuided
+      ? Promise.all([
+          supabase.from("sg_plans").select("started_at, break_until").eq("client_id", user.id).maybeSingle(),
+          supabase.from("sg_reviews").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          supabase.from("checkins").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          // Streaks: weigh-ins and food days, last 4 weeks.
+          supabase.from("weight_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
+          supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
+        ]).then(([p, r, c, w, fl]) => {
+          const n = nextCheckinOn(p.data?.started_at ?? null, r.data?.created_at ?? null, c.data?.created_at ?? null, today);
+          return {
+            next: n.on,
+            week1: n.week1,
+            breakUntil: p.data?.break_until as string | null,
+            started: !!p.data?.started_at,
+            weigh: streak((w.data ?? []).map((x) => x.log_date as string), today),
+            food: streak((fl.data ?? []).map((x) => x.log_date as string), today),
+          };
+        })
+      : Promise.resolve(null),
+    // Holiday mode, recovery after a show, and My prep for competitors.
+    nextHoliday(supabase, user.id, today),
+    recoveryPlan(supabase, user.id),
+    stageBasics(supabase, user.id),
+    // Vault: shown in the quick links once something is shared with them (0065).
+    pending ? Promise.resolve(null) : loadClientVault(supabase, profile),
+    // Only shown when Adam has turned it on.
+    pending ? Promise.resolve(null) : loadRoadmap(supabase, user.id, today),
+  ]);
+  // Cards whose feature is off aren't offered in Edit home either.
+  const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps]] as const).filter(([, on]) => !on).map(([id]) => id);
+  const peak = f.peak ? peakRaw : null;
   const until = peak ? daysUntil(peak.week.show_date, today) : null;
   const inPeak = until != null && until >= 0 && until <= 6;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
 
   const on = (id: Parameters<typeof cardOn>[1]) => cardOn(h.choices, id);
-  const pending = profile.status === "pending";
-  // Self-guided waiting for Adam's OK after a health answer (0044). Before that SQL there's no table: no hold.
-  const hold = pending ? ((await supabase.from("sg_holds").select("reason").eq("client_id", user.id).maybeSingle()).data as { reason: string } | null) : null;
-  const selfGuided = profile.status === "self_guided";
-  const sg = selfGuided
-    ? await Promise.all([
-        supabase.from("sg_plans").select("started_at, break_until").eq("client_id", user.id).maybeSingle(),
-        supabase.from("sg_reviews").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("checkins").select("created_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        // Streaks: weigh-ins and food days, last 4 weeks.
-        supabase.from("weight_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
-        supabase.from("food_logs").select("log_date").eq("client_id", user.id).gte("log_date", addDays(today, -27)).lte("log_date", today),
-      ]).then(([p, r, c, w, f]) => {
-        const n = nextCheckinOn(p.data?.started_at ?? null, r.data?.created_at ?? null, c.data?.created_at ?? null, today);
-        return {
-          next: n.on,
-          week1: n.week1,
-          breakUntil: p.data?.break_until as string | null,
-          started: !!p.data?.started_at,
-          weigh: streak((w.data ?? []).map((x) => x.log_date as string), today),
-          food: streak((f.data ?? []).map((x) => x.log_date as string), today),
-        };
-      })
-    : null;
-  // "Upgrade to coaching", only now and then (lib/upgrade.ts).
-  const nudge = selfGuided && sg?.started ? await upgradeNudge(supabase, user.id, today) : null;
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  // Holiday mode, recovery after a show, and My prep for competitors.
-  const [{ holiday, away }, recovery, stage] = await Promise.all([nextHoliday(supabase, user.id, today), recoveryPlan(supabase, user.id), stageBasics(supabase, user.id)]);
   const showBanner = !!holiday && (away || holiday.starts_on <= addDays(today, 7));
   const recWeek = recovery?.is_live ? recoveryWeek(recovery, today) : null;
-  const [recWeights, recCheck, cycleOk, prepRows] = await Promise.all([
+  const [nudge, recWeights, recCheck, cycleOk, prepRows] = await Promise.all([
+    // "Upgrade to coaching", only now and then (lib/upgrade.ts).
+    selfGuided && sg?.started ? upgradeNudge(supabase, user.id, today) : Promise.resolve(null),
     recovery && recWeek
       ? supabase.from("weight_logs").select("log_date, weight_kg").eq("client_id", user.id).gte("log_date", addDays(recovery.start_date, -7)).lte("log_date", today).order("log_date").then((r) => r.data ?? [])
       : Promise.resolve([]),
@@ -99,13 +115,10 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         return { done: prepRows.length - open.length, total: prepRows.length, next: n ? { title: n.title as string, late: n.weeks_out != null && out != null && n.weeks_out >= out } : null };
       })()
     : null;
-  const showPrep = !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
-  // Vault: shown in the quick links once something is shared with them (0065).
-  const vault = pending ? null : await loadClientVault(supabase, profile);
+  const showPrep = f.stage && !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
+  const vault = f.vault ? vaultRaw : null;
   const vaultNew = vault ? vault.items.filter((i) => isNew(i.created_at)).length : 0;
-  // Only shown when Adam has turned it on.
-  const roadmap = pending ? null : await loadRoadmap(supabase, user.id, today);
-  const showRoadmap = !!roadmap?.on && roadmap.spans.length > 0;
+  const showRoadmap = f.roadmap && !!roadmap?.on && roadmap.spans.length > 0;
   const holidayFood = away ? holiday!.food : "track";
   const holidayRest = away && holiday!.train === "rest";
   // Supplements to tick today. Training/rest day ones only show on those days, when the programme has set days.
@@ -132,7 +145,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         <span className="eyebrow">Home</span>
         <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
           {!pending ? <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="Download my plan" title="Save my plan" /> : null}
-          <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} />
+          <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} hidden={offCards} />
         </div>
       </div>
       <h1>
@@ -219,20 +232,22 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       ) : null}
       {!pending ? <TrainDaysAskCard supabase={supabase} clientId={user.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} /> : null}
       {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
-      {on("tiles") ? (
-        h.steps.target ? (
+      {on("tiles") ? (() => {
+        const check = sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : f.checkins ? <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} /> : null;
+        // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
+        const steps = f.steps && h.steps.target ? <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} /> : null;
+        return steps && check ? (
           <div className="home-tiles">
-            <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} />
-            {sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />}
+            {steps}
+            {check}
           </div>
         ) : (
-          // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
-          sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
-        )
-      ) : null}
-      {on("water") ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
-      {on("habits") ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
-      {on("supps") ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
+          steps ?? check
+        );
+      })() : null}
+      {on("water") && f.water ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
+      {on("habits") && f.habits ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
+      {on("supps") && f.supps ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
       {on("week") ? <WeekCard days={h.week} todayIndex={h.todayIndex} /> : null}
 
       {sg?.breakUntil && sg.breakUntil > today ? (
@@ -241,14 +256,16 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
-      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} selfGuided={selfGuided} />
+      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} selfGuided={selfGuided} hidden={offCards} />
 
       {!pending ? (
         <div className="qlinks">
-          <Link href="/app/progress">
-            {Icon.camera}
-            Progress photos
-          </Link>
+          {f.photos ? (
+            <Link href="/app/progress">
+              {Icon.camera}
+              Progress photos
+            </Link>
+          ) : null}
           {vault?.folders.length ? (
             <Link href="/app/vault">
               {Icon.vault}

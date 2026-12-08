@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
+import { hasTwoStep, verifyPath } from "@/lib/mfa";
 import { COACH_NAME, HE, IS_IMPACT } from "@/lib/brand";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -24,6 +25,8 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
     await supabase.auth.signOut();
     return { error: `You're signed in, but your account isn't fully set up yet. Please message ${COACH_NAME} so ${HE} can sort it out.` };
   }
+  // Two-step sign-in: a new sign-in always needs the code from the authenticator app.
+  if (hasTwoStep(data.user)) redirect(verifyPath(homeFor(profile)));
   redirect(homeFor(profile));
 }
 

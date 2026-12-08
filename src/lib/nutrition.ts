@@ -13,7 +13,7 @@ export type Food = {
   serving_g: number | null;
   serving_name: string | null;
   barcode: string | null;
-  source: "generic" | "coach" | "client" | "off";
+  source: "generic" | "coach" | "client" | "off" | "foodfiles";
   owner_id: string | null;
   /** Set on the app's own foods (SQL 0028) so Swap can suggest alternatives. */
   food_group?: FoodGroup | null;
@@ -23,6 +23,9 @@ export type Food = {
   allergens?: string[] | null;
   /** Grams cooked per gram raw or dry (SQL 0059), e.g. 2.5 for basmati rice, 0.7 for chicken breast. Empty = eaten as weighed. */
   cooked_ratio?: number | null;
+  /** A usual pack size (SQL 0072) for the shopping list, e.g. 500 and "500 g pot". */
+  pack_g?: number | null;
+  pack_name?: string | null;
 };
 
 export type FoodGroup = "protein" | "dairy" | "milk" | "cheese" | "shake" | "legume" | "carb" | "fruit" | "veg" | "fat" | "sauce" | "drink" | "other";
@@ -53,8 +56,10 @@ export type DayType = {
   meals: PlanMeal[];
 };
 
+/** Options 2 to 5 of a meal (SQL 0070). Option 1 is the meal itself. */
+export type MealOption = { name: string; notes: string | null; items: PlanItem[]; recipe_id?: string | null; recipe_servings?: number | null };
 /** recipe_id / recipe_servings: the meal was made from a recipe in the library (SQL 0067). */
-export type PlanMeal = { id?: string; name: string; notes: string | null; items: PlanItem[]; recipe_id?: string | null; recipe_servings?: number | null };
+export type PlanMeal = { id?: string; name: string; notes: string | null; items: PlanItem[]; recipe_id?: string | null; recipe_servings?: number | null; options?: MealOption[] };
 export type PlanItem = { food_id: string; grams: number };
 
 export type Totals = { kcal: number; protein_g: number; carbs_g: number; fat_g: number; fibre_g: number; sodium_mg: number };

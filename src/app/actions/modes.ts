@@ -15,14 +15,15 @@ export async function startMyTraining() {
   redirect("/app");
 }
 
-/** Coach: see the app exactly as one client sees it, read only. */
+/** Coach: see the app exactly as one client sees it, read only (apart from logging a workout with them). */
 export async function viewAsClient(form: FormData) {
   await requireCoach();
   const id = String(form.get("id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/coach/clients");
   const jar = await cookies();
   jar.set(VIEW_COOKIE, id, { ...opts, maxAge: 60 * 60 * 4 });
-  redirect("/app");
+  // "Log a workout": straight to their Train page, to start a session with them.
+  redirect(form.get("to") === "train" ? "/app/train" : "/app");
 }
 
 /** Coach: back to the coach app. Leaves "my training" switched off too. */

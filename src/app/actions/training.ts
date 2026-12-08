@@ -4,7 +4,8 @@ import { inFolder } from "@/lib/paths";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireCoach, requireProfile } from "@/lib/auth";
+import { requireClientView, requireCoach, requireProfile } from "@/lib/auth";
+import { adminClient } from "@/lib/supabase/admin";
 import { planExercise } from "@/lib/schemas";
 
 const uuid = z.string().uuid();
@@ -194,21 +195,35 @@ const finishSchema = z.object({
 });
 
 export async function finishWorkout(input: z.input<typeof finishSchema>): Promise<{ error?: string }> {
-  const { supabase, user } = await requireProfile();
+  const view = await requireClientView();
+  const { user } = view;
+  // The coach logging a session with a client in person ("View as client", on a workout).
+  // The rows are the client's, so they're written with the server key, only after checking it's the coach
+  // and the workout is that client's. Clients still save through their own sign-in, with row level security.
+  const byCoach = view.mode === "view" && view.viewer.role === "coach";
+  const supabase = byCoach ? adminClient() : view.supabase;
+  if (!supabase) return { error: "Logging for a client needs the SUPABASE_SERVICE_ROLE_KEY setting in Vercel." };
   const parsed = finishSchema.safeParse(input);
   if (!parsed.success) return { error: "Something in this workout couldn't be saved. Check the numbers and try again." };
   const { workoutId, startedAt, note, sets, warm } = parsed.data;
   // "*" so this works before 0040_own_plans.sql adds workouts.draft.
   const { data: w } = await supabase.from("workouts").select("*").eq("id", workoutId).single();
   if (!w) return { error: "This session isn't in your programme any more." };
+  if (byCoach && w.client_id !== user.id) return { error: "This session isn't in their programme." };
+  if (byCoach && sets.some((s) => s.video_path)) return { error: "Videos can't be added when logging for a client." };
   // Videos must be in the client's own folder.
   if (sets.some((s) => s.video_path && !inFolder(s.video_path, user.id))) return { error: "That video couldn't be attached." };
   if (sets.filter((s) => s.video_path).length > 6) return { error: "You can send up to 6 videos in one workout." };
   const base = { client_id: user.id, workout_id: workoutId, workout_name: w.name, started_at: startedAt, finished_at: new Date().toISOString(), client_note: note };
   const insertLog = (row: Record<string, unknown>) => supabase.from("workout_logs").insert(row).select("id").single();
-  let { data: log, error } = await insertLog(warm ? { ...base, warm_done: warm } : base);
+  const noColumn = (e: { code?: string } | null) => e?.code === "PGRST204" || e?.code === "42703";
+  // Logged by the coach: say so, and it's already seen (he was there).
+  const coachBits = byCoach ? { logged_by: view.viewer.id, coach_seen_at: new Date().toISOString() } : {};
+  let { data: log, error } = await insertLog({ ...base, ...coachBits, ...(warm ? { warm_done: warm } : {}) });
+  // Before 0071_coach_logged.sql is run there's no logged_by column, so save without it.
+  if (byCoach && noColumn(error)) ({ data: log, error } = await insertLog({ ...base, coach_seen_at: coachBits.coach_seen_at, ...(warm ? { warm_done: warm } : {}) }));
   // Before 0054_warmups.sql is run there's no warm_done column, so save without it.
-  if (warm && (error?.code === "PGRST204" || error?.code === "42703")) ({ data: log, error } = await insertLog(base));
+  if (warm && noColumn(error)) ({ data: log, error } = await insertLog(byCoach ? { ...base, coach_seen_at: coachBits.coach_seen_at } : base));
   if (error?.code === "42501") return { error: "Your free trial has finished, so new workouts can't be saved. See coaching options on your home screen." };
   if (error || !log) return { error: "Couldn't save your workout. Please try again." };
   if (sets.length) {

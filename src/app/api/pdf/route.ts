@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { needsSecondStep } from "@/lib/mfa";
 import { needsGpCheck } from "@/lib/trial-server";
 import type { Profile } from "@/lib/auth";
 import { PlanPdf, registerPdfFonts } from "@/lib/pdf/PlanPdf";
@@ -46,6 +47,7 @@ export async function GET(req: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return fail(401, "Please sign in first.");
+  if (await needsSecondStep(supabase, user)) return fail(401, "Please enter the code from your authenticator app first.");
   const { data: me } = await supabase.from("profiles").select("*").eq("id", user.id).single<Profile>();
   if (!me) return fail(401, "Please sign in first.");
 

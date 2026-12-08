@@ -12,6 +12,8 @@ import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
 import { PaymentFold } from "./PaymentFold";
+import { ClientFeatureSwitches } from "@/components/FeatureSwitches";
+import { loadClientFeatureMap, loadCoachFeatures, loadFeatures } from "@/lib/features-server";
 import { addTask } from "@/app/actions/tasks";
 import { coachToday, loadOpenTasks } from "@/lib/tasks";
 import { dueLabel } from "@/lib/tasks-shared";
@@ -47,13 +49,18 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const { id } = await params;
   const { pay: payNote } = await searchParams;
   const { supabase, profile } = await requireCoach();
-  const { data: c } = await supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle();
-  if (!c) notFound();
-  const [{ data: intake }, { data: gyms }, { data: consents }] = await Promise.all([
+  // Speed: the client and everything about them in one go. The id is checked against a real client before anything shows.
+  const today = await coachToday(profile.time_zone);
+  const [{ data: c }, { data: intake }, { data: gyms }, { data: consents }, { tasks, ready: tasksReady }, fs] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle(),
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("gyms").select("*, custom_equipment(*)").eq("client_id", id).order("is_main", { ascending: false }),
     supabase.from("consents").select("kind, granted, created_at").eq("client_id", id).order("created_at", { ascending: false }),
+    loadOpenTasks(supabase, id),
+    // Feature switches (0075): everyone's, and this client's differences.
+    Promise.all([loadCoachFeatures(supabase), loadFeatures(supabase), loadClientFeatureMap(supabase, id)]).then(([r, everyone, mine]) => ({ ready: r.ready, everyone, mine })),
   ]);
+  if (!c) notFound();
   // Latest answer per consent kind
   const latest = new Map<string, { granted: boolean; created_at: string }>();
   for (const r of consents ?? []) if (!latest.has(r.kind)) latest.set(r.kind, r);
@@ -70,8 +77,6 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const ageN = intake ? age(intake.date_of_birth) : null;
   const main = (gyms ?? [])[0];
   const missing = (g: { equipment: string[] }) => (Object.keys(EQUIPMENT) as EquipmentKey[]).filter((k) => !g.equipment.includes(k));
-  const today = await coachToday(profile.time_zone);
-  const { tasks, ready: tasksReady } = await loadOpenTasks(supabase, c.id);
   const nextTask = tasks.find((t) => t.due_on);
   // Roadmap (0066): a phase that has started switches its plans over, then a one-line summary.
   if (live) await applyRoadmap(c.id, c.time_zone);
@@ -104,6 +109,13 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               <button className="btn small">View as client</button>
             </form>
           ) : null}
+          {["active", "trial", "paused", "self_guided"].includes(c.status) ? (
+            <form action={viewAsClient}>
+              <input type="hidden" name="id" value={c.id} />
+              <input type="hidden" name="to" value="train" />
+              <button className="btn small">Log a workout</button>
+            </form>
+          ) : null}
           <StatusControl key={c.status} id={c.id} status={c.status} />
         </div>
       </div>
@@ -114,6 +126,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         <Fold id="ov-tasks" title="Your tasks" open={tasks.length > 0} sum={tasks.length ? `${tasks.length} open${nextTask ? (nextTask.due_on! < today ? " · overdue" : ` · next ${/^(Today|Tomorrow)$/.test(dueLabel(nextTask.due_on, today)) ? dueLabel(nextTask.due_on, today).toLowerCase() : dueLabel(nextTask.due_on, today)}`) : ""}` : "none"}>
           <TaskList tasks={tasks} today={today} back={`/coach/clients/${c.id}`} showClient={false} />
           <TaskForm action={addTask} back={`/coach/clients/${c.id}`} today={today} clientId={c.id} />
+        </Fold>
+      ) : null}
+      {fs.ready && c.status !== "signing_up" ? (
+        <Fold id="ov-features" title="Features" sum={Object.keys(fs.mine).length ? `${Object.keys(fs.mine).length} different from everyone` : "Same as everyone"}>
+          <ClientFeatureSwitches clientId={c.id} everyone={fs.everyone} initial={fs.mine} />
         </Fold>
       ) : null}
       {c.status === "active" || c.status === "paused" ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}

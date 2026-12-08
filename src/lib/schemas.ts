@@ -59,6 +59,19 @@ export const dayTypeInput = z.object({
         name: z.string().trim().min(1).max(40),
         notes: z.string().max(500).nullable(),
         items: z.array(z.object({ food_id: uuid, grams: z.number().min(1).max(5000) })).max(30),
+        /** Options 2 to 5 (SQL 0070). */
+        options: z
+          .array(
+            z.object({
+              name: z.string().trim().min(1).max(60),
+              notes: z.string().max(500).nullable(),
+              items: z.array(z.object({ food_id: uuid, grams: z.number().min(1).max(5000) })).min(1).max(30),
+              recipe_id: uuid.nullable().optional(),
+              recipe_servings: z.number().min(0.25).max(24).nullable().optional(),
+            }),
+          )
+          .max(4)
+          .optional(),
         /** Made from a recipe (SQL 0067). */
         recipe_id: uuid.nullable().optional(),
         recipe_servings: z.number().min(0.25).max(24).nullable().optional(),

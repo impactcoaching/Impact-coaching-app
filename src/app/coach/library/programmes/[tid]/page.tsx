@@ -11,6 +11,8 @@ import type { Exercise, PlanExercise } from "@/lib/training";
 import { TemplateMeta } from "../../TemplateMeta";
 import { CopyToClient } from "../../CopyToClient";
 import { TemplateSession } from "./TemplateSession";
+import { boxesFrom } from "@/lib/features";
+import { loadFeatures } from "@/lib/features-server";
 import { CardioEditor } from "@/app/coach/clients/[id]/cardio/CardioEditor";
 
 export default async function ProgrammeTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ w?: string; saved?: string; dup?: string }> }) {
@@ -119,6 +121,7 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
             weekdays={current.weekdays}
             exercises={current.exercises as PlanExercise[]}
             library={(library ?? []) as Exercise[]}
+            boxes={boxesFrom(await loadFeatures(supabase))}
           />
           {workouts.length > 1 ? (
             <form action={deleteTemplateSession}>

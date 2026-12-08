@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PlayNote } from "@/components/PlayNote";
 import { Brand } from "@/components/Brand";
+import { BrandLogo } from "@/components/BrandLogo";
 import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
 import { TRIAL_DAYS } from "@/lib/trial";
@@ -16,6 +17,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
     return (
       <main className="narrow">
         <Brand sub="COACHING" />
+        <BrandLogo />
         <span className="eyebrow">Welcome</span>
         <h1>
           How would you
@@ -57,6 +59,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   return (
     <main className="narrow">
       <Brand sub="COACHING" />
+      <BrandLogo />
       {IS_IMPACT ? (
         <Link href="/join" className="small">
           ← Back

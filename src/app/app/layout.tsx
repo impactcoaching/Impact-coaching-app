@@ -18,6 +18,8 @@ import { PaymentBlocked } from "@/components/PaymentBlocked";
 import { loadClientPayment } from "@/lib/payments-server";
 import { allowedWhenBlocked, longDay } from "@/lib/payments";
 import { todayIn } from "@/lib/nutrition";
+import { loadFeatures } from "@/lib/features-server";
+import { featureForPath } from "@/lib/features";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const { supabase, profile, mode } = await requireClientView();
@@ -27,7 +29,16 @@ export default async function ClientLayout({ children }: { children: React.React
   const name = profile.full_name || "this client";
   const selfGuided = profile.status === "self_guided";
   // Self-guided: they can add things only while their subscription is paid up (can_add() in the database says the same).
-  const sub = selfGuided ? (await supabase.from("subscriptions").select("status, past_due_since").eq("client_id", profile.id).maybeSingle()).data : null;
+  // Coaching packages paid in the app (0068). Nobody without a package set up is ever paused.
+  const coached = profile.role === "client" && ["active", "paused"].includes(profile.status);
+  // Everything the frame needs, fetched at once rather than one after another.
+  const [sub, pay, path, f] = await Promise.all([
+    selfGuided ? supabase.from("subscriptions").select("status, past_due_since").eq("client_id", profile.id).maybeSingle().then((r) => r.data) : Promise.resolve(null),
+    coached ? loadClientPayment(supabase, profile.id, todayIn(profile.time_zone)).then((r) => r.state) : Promise.resolve(null),
+    headers().then((h) => h.get("x-pathname") ?? ""),
+    // Feature switches (0075): a switched-off page goes back to Home, and its links are hidden.
+    loadFeatures(supabase, profile.id),
+  ]);
   const subNote = !selfGuided || subscriptionOk(sub)
     ? sub && (sub.status === "past_due" || sub.status === "unpaid")
       ? "Your last payment didn't go through. Update your card within 7 days to keep adding to your app."
@@ -35,12 +46,14 @@ export default async function ClientLayout({ children }: { children: React.React
     : !sub || sub.status === "none" || sub.status.startsWith("incomplete")
       ? "Add your card to start your free days and unlock your plan."
       : "Your subscription isn't active, so you can look back at everything but not add anything new.";
-  // Coaching packages paid in the app (0068). Nobody without a package set up is ever paused.
-  const coached = profile.role === "client" && ["active", "paused"].includes(profile.status);
-  const pay = coached ? (await loadClientPayment(supabase, profile.id, todayIn(profile.time_zone))).state : null;
   const blocked = pay?.state === "blocked" ? pay : null;
-  const path = (await headers()).get("x-pathname") ?? "";
+  const offKey = featureForPath(path);
+  if (offKey && !f[offKey]) redirect("/app");
+  if (/^\/app\/checkin(\/|$)/.test(path) && !f.checkins && !selfGuided) redirect("/app");
+  if (/^\/app\/train\/mine(\/|$)/.test(path) && !f.own && !selfGuided) redirect("/app/train");
   const onHome = path === "/app" || !path;
+  // Viewing as a client, a workout can be logged with them in person. Everything else stays read only.
+  const logging = mode === "view" && /^\/app\/train\/[0-9a-f-]{36}$/i.test(path);
   // Paused for payment: Home (which says why and how to pay), paying, and Help only.
   if (blocked && mode === "client" && path && !allowedWhenBlocked(path)) redirect("/app");
   const payNote =
@@ -66,6 +79,11 @@ export default async function ClientLayout({ children }: { children: React.React
                   Payments
                 </Link>
               ) : null}
+              {f.history ? (
+                <Link href="/app/history" className="small" style={{ color: "var(--fg)" }}>
+                  History
+                </Link>
+              ) : null}
               <Link href="/app/help" className="small" style={{ color: "var(--fg)", display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.help}</span>Help
               </Link>
@@ -80,9 +98,13 @@ export default async function ClientLayout({ children }: { children: React.React
             </form>
           )}
         </div>
-        {mode === "view" ? (
+        {logging ? (
           <div className="modebar view">
-            <b>Viewing as {name}.</b> This is exactly what they see. Read only, so nothing you tap changes their app.
+            <b>Logging for {name}.</b> Finish workout saves it to their Recent workouts.
+          </div>
+        ) : mode === "view" ? (
+          <div className="modebar view">
+            <b>Viewing as {name}.</b> Read only. To log a workout with them, tap Start on a session in Train.
           </div>
         ) : mode === "me" ? (
           <div className="modebar">
@@ -108,7 +130,7 @@ export default async function ClientLayout({ children }: { children: React.React
             {payNote} <b>Sort it here ›</b>
           </Link>
         ) : null}
-        {mode === "view" ? (
+        {mode === "view" && !logging ? (
           <fieldset disabled className="readonly">
             {blocked && onHome ? <PaymentBlocked state={blocked} first={first || "there"} readOnly /> : children}
           </fieldset>
@@ -118,19 +140,19 @@ export default async function ClientLayout({ children }: { children: React.React
           children
         )}
       </div>
-      {mode !== "view" ? <WorkoutInProgress userId={profile.id} /> : null}
+      <WorkoutInProgress userId={profile.id} />
       {blocked && mode === "client" ? null : (
         <div className="tabbar">
         <nav aria-label="Main">
           <NavLink href="/app" exact>{Icon.home}Home</NavLink>
           <NavLink href="/app/train">{Icon.train}Train</NavLink>
           <NavLink href="/app/food">{Icon.food}Nutrition</NavLink>
-          <NavLink href="/app/checkin">{Icon.checkin}Check-in</NavLink>
+          {f.checkins || selfGuided ? <NavLink href="/app/checkin">{Icon.checkin}Check-in</NavLink> : null}
           {selfGuided ? (
             <NavLink href="/app/subscribe">{Icon.me}Account</NavLink>
-          ) : (
+          ) : f.messages ? (
             <NavLink href="/app/messages">{Icon.chat}Messages</NavLink>
-          )}
+          ) : null}
         </nav>
         </div>
       )}

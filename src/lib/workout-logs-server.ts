@@ -25,6 +25,8 @@ export type LoggedWorkout = {
   finished_at: string | null;
   client_note: string | null;
   coach_seen_at: string | null;
+  /** Who logged it, when not the client (0071_coach_logged.sql). */
+  logged_by?: string | null;
   set_logs: LoggedSet[];
 };
 
@@ -42,7 +44,8 @@ export type WorkoutLogExtras = {
 const BASE = "id, workout_name, started_at, finished_at, client_note, coach_seen_at";
 const SETS = "exercise_name, workout_exercise_id, set_kind, set_number, weight_kg, reps, intensifier_done, video_path";
 // Drops and mini-sets come with 0024_intensifier_logs.sql, "added" with 0050_client_extras.sql. Read without them until they're run.
-const COLS = [`${BASE}, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, set_logs(${SETS}, intensifier_parts)`, `${BASE}, set_logs(${SETS})`];
+// logged_by comes with 0071_coach_logged.sql.
+const COLS = [`${BASE}, logged_by, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, set_logs(${SETS}, intensifier_parts)`, `${BASE}, set_logs(${SETS})`];
 
 /**
  * A client's workout logs for the coach: the latest few, or one by id, or those started in a time window.
@@ -51,10 +54,15 @@ const COLS = [`${BASE}, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, 
 export async function loadWorkoutLogs(
   supabase: Supa,
   clientId: string,
-  opts: { only?: string; limit?: number; from?: string; to?: string },
+  opts: { only?: string; limit?: number; from?: string; to?: string; byCoach?: boolean },
 ): Promise<LoggedWorkout[]> {
   for (const cols of COLS) {
     let q = supabase.from("workout_logs").select(cols).eq("client_id", clientId);
+    // Only sessions the coach logged with them in person (none before 0071_coach_logged.sql).
+    if (opts.byCoach) {
+      if (!cols.includes("logged_by")) return [];
+      q = q.not("logged_by", "is", null);
+    }
     if (opts.only) q = q.eq("id", opts.only);
     else {
       if (opts.from) q = q.gte("started_at", opts.from);
