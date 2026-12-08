@@ -8,6 +8,7 @@ import { TaskList } from "@/components/tasks/TaskList";
 import { loadPaymentRows } from "@/lib/payments-server";
 import { loadFeatures } from "@/lib/features-server";
 import { Icon } from "@/components/Icons";
+import { hasTwoStep } from "@/lib/mfa";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
@@ -71,6 +72,11 @@ export default async function CoachDashboard() {
         Morning {first}
         <span>here&apos;s today</span>
       </h1>
+      {!hasTwoStep(user) ? (
+        <p className="alert" style={{ margin: 0 }}>
+          Protect your clients&apos; data: <Link href="/coach/settings#two-step">turn on two-step sign-in</Link>.
+        </p>
+      ) : null}
       {dueNow.length ? (
         <div className="card">
           <div className="row" style={{ justifyContent: "space-between" }}>
