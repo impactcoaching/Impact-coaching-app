@@ -6,6 +6,8 @@ import { coachToday, loadOpenTasks } from "@/lib/tasks";
 import { bucketOf } from "@/lib/tasks-shared";
 import { TaskList } from "@/components/tasks/TaskList";
 import { loadPaymentRows } from "@/lib/payments-server";
+import { loadFeatures } from "@/lib/features-server";
+import { Icon } from "@/components/Icons";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
@@ -18,6 +20,7 @@ export default async function CoachDashboard() {
     // Support requests waiting for a reply (0049; none before that SQL).
     supabase.from("support_requests").select("id", { count: "exact", head: true }).eq("status", "open"),
   ]);
+  const f = await loadFeatures(supabase);
   const list = clients ?? [];
   const pending = list.filter((c) => c.status === "pending");
   const active = list.filter((c) => c.status === "active");
@@ -38,7 +41,7 @@ export default async function CoachDashboard() {
   // Coach tasks (0064; none before that SQL): overdue and today's on the Dashboard.
   const today = await coachToday(profile.time_zone);
   const { tasks } = await loadOpenTasks(supabase);
-  const dueNow = tasks.filter((t) => ["overdue", "today"].includes(bucketOf(t, today)));
+  const dueNow = (f.tasks ? tasks : []).filter((t) => ["overdue", "today"].includes(bucketOf(t, today)));
   const late = dueNow.filter((t) => bucketOf(t, today) === "overdue").length;
   // Coaching payments (0068; nothing before that SQL): failed or paused clients.
   const pay = await loadPaymentRows(supabase, today);
@@ -97,6 +100,7 @@ export default async function CoachDashboard() {
           <span className="eyebrow">Unread messages</span>
           <h2 className="num" style={{ fontSize: 44 }}>{unread ?? 0}</h2>
         </Link>
+        {f.tasks ? (
         <Link href="/coach/tasks" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Tasks</span>
           <h2 className="num" style={{ fontSize: 44 }}>{tasks.length}</h2>
@@ -110,6 +114,7 @@ export default async function CoachDashboard() {
             </span>
           ) : null}
         </Link>
+        ) : null}
         {pay.ready ? (
           <Link href="/coach/payments" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
             <span className="eyebrow">Payments</span>
@@ -125,14 +130,18 @@ export default async function CoachDashboard() {
           <span className="eyebrow">Support requests</span>
           <h2 className="num" style={{ fontSize: 44 }}>{support ?? 0}</h2>
         </Link>
-        <Link href="/coach/sessions" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
-          <span className="eyebrow">Sessions this month</span>
-          <h2 className="num" style={{ fontSize: 44 }}>{sessionsMonth ?? 0}</h2>
-        </Link>
-        <Link href="/coach/vault" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
-          <span className="eyebrow">Vault folders</span>
-          <h2 className="num" style={{ fontSize: 44 }}>{vaultFolders ?? 0}</h2>
-        </Link>
+        {f.sessions ? (
+          <Link href="/coach/sessions" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+            <span className="eyebrow">Sessions this month</span>
+            <h2 className="num" style={{ fontSize: 44 }}>{sessionsMonth ?? 0}</h2>
+          </Link>
+        ) : null}
+        {f.vault ? (
+          <Link href="/coach/vault" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+            <span className="eyebrow">Vault folders</span>
+            <h2 className="num" style={{ fontSize: 44 }}>{vaultFolders ?? 0}</h2>
+          </Link>
+        ) : null}
       </div>
       {needWorkouts.length ? (
         <div className="card">
@@ -156,6 +165,13 @@ export default async function CoachDashboard() {
           ))}
         </div>
       ) : null}
+      <Link href="/coach/settings" className="shop-link">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.settings}</span>
+          Settings · turn features on and off
+        </span>
+        <span>›</span>
+      </Link>
     </>
   );
 }

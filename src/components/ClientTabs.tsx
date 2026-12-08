@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { loadFeatures } from "@/lib/features-server";
+import type { FeatureKey } from "@/lib/features";
 
 const TABS = [
   { key: "overview", label: "Overview", href: (id: string) => `/coach/clients/${id}` },
@@ -14,12 +17,17 @@ const TABS = [
   { key: "checkins", label: "Check-ins", href: (id: string) => `/coach/clients/${id}/checkins` },
   { key: "messages", label: "Messages", href: (id: string) => `/coach/messages/${id}` },
 ];
+// Tabs a feature switch hides for this client (0075).
+const SWITCH: Record<string, FeatureKey> = { roadmap: "roadmap", cardio: "cardio", habits: "habits", supplements: "supps", peak: "peak", stage: "stage", checkins: "checkins", messages: "messages" };
 
 /** self: the coach's own training, which has no overview or messages. */
-export function ClientTabs({ id, active, self }: { id: string; active: string; self?: boolean }) {
+export async function ClientTabs({ id, active, self }: { id: string; active: string; self?: boolean }) {
+  const f = await loadFeatures(await createClient(), id);
+  // The tab you're on always shows, so a switched-off page never strands you.
+  const on = (key: string) => key === active || !SWITCH[key] || f[SWITCH[key]];
   return (
     <nav className="ptabs" aria-label="Client sections">
-      {TABS.filter((t) => !self || (t.key !== "overview" && t.key !== "messages")).map((t) => (
+      {TABS.filter((t) => (!self || (t.key !== "overview" && t.key !== "messages")) && on(t.key)).map((t) => (
         <Link key={t.key} href={t.href(id)} aria-current={active === t.key ? "page" : undefined}>
           {t.label}
         </Link>

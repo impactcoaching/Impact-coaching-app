@@ -89,9 +89,12 @@ export function Diary({
   saved = [],
   yesterday = {},
   recipes = [],
+  showWater = true,
 }: {
   /** Recipes this client can see (SQL 0067): shown on plan meals made from one, and offered by Swap meal. */
   recipes?: Recipe[];
+  /** Water switched on in the coach's feature switches (0075). */
+  showWater?: boolean;
   userId: string;
   date: string;
   today: string;
@@ -367,6 +370,7 @@ export function Diary({
         {t?.notes ? <p className="muted small" style={{ margin: 0 }}>{t.notes}</p> : null}
       </div>
 
+      {showWater ? (
       <div className="card" data-tour="water">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <h2 style={{ margin: 0 }}>Water</h2>
@@ -395,6 +399,7 @@ export function Diary({
           </button>
         </div>
       </div>
+      ) : null}
 
       {style === "portions" && t ? (
         <div className="card" data-tour="portions">

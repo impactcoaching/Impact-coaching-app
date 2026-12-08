@@ -34,6 +34,7 @@ import { loadClientVault } from "@/lib/vault-server";
 import { isNew } from "@/lib/vault";
 import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
 import { RoadmapCard } from "@/components/home/RoadmapCard";
+import { loadFeatures } from "@/lib/features-server";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -42,8 +43,12 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   // Roadmap (0066): a phase that has started switches its plans over before Home loads them.
   if (profile.status !== "pending" && !readOnly) await applyRoadmap(user.id, profile.time_zone);
   const h = await loadHome(supabase, profile);
+  // Feature switches (0075).
+  const f = await loadFeatures(supabase, user.id);
+  // Cards whose feature is off aren't offered in Edit home either.
+  const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps]] as const).filter(([, on]) => !on).map(([id]) => id);
   const today = h.today;
-  const peak = profile.status === "active" ? await currentPeakWeek(supabase, user.id, today) : null;
+  const peak = profile.status === "active" && f.peak ? await currentPeakWeek(supabase, user.id, today) : null;
   const until = peak ? daysUntil(peak.week.show_date, today) : null;
   const inPeak = until != null && until >= 0 && until <= 6;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
@@ -99,13 +104,13 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         return { done: prepRows.length - open.length, total: prepRows.length, next: n ? { title: n.title as string, late: n.weeks_out != null && out != null && n.weeks_out >= out } : null };
       })()
     : null;
-  const showPrep = !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
+  const showPrep = f.stage && !!prep && (showDate == null || daysUntil(showDate, today) >= 0);
   // Vault: shown in the quick links once something is shared with them (0065).
-  const vault = pending ? null : await loadClientVault(supabase, profile);
+  const vault = pending || !f.vault ? null : await loadClientVault(supabase, profile);
   const vaultNew = vault ? vault.items.filter((i) => isNew(i.created_at)).length : 0;
   // Only shown when Adam has turned it on.
   const roadmap = pending ? null : await loadRoadmap(supabase, user.id, today);
-  const showRoadmap = !!roadmap?.on && roadmap.spans.length > 0;
+  const showRoadmap = f.roadmap && !!roadmap?.on && roadmap.spans.length > 0;
   const holidayFood = away ? holiday!.food : "track";
   const holidayRest = away && holiday!.train === "rest";
   // Supplements to tick today. Training/rest day ones only show on those days, when the programme has set days.
@@ -132,7 +137,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         <span className="eyebrow">Home</span>
         <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
           {!pending ? <PdfDownload href={`/api/pdf?client=${user.id}&kind=full`} label="Download my plan" title="Save my plan" /> : null}
-          <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} />
+          <EditHome choices={h.choices} variant="pill" readOnly={readOnly} selfGuided={selfGuided} hidden={offCards} />
         </div>
       </div>
       <h1>
@@ -219,20 +224,22 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       ) : null}
       {!pending ? <TrainDaysAskCard supabase={supabase} clientId={user.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} /> : null}
       {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
-      {on("tiles") ? (
-        h.steps.target ? (
+      {on("tiles") ? (() => {
+        const check = sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : f.checkins ? <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} /> : null;
+        // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
+        const steps = f.steps && h.steps.target ? <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} /> : null;
+        return steps && check ? (
           <div className="home-tiles">
-            <StepsTile date={today} steps={h.steps.today} target={h.steps.target} readOnly={readOnly} />
-            {sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />}
+            {steps}
+            {check}
           </div>
         ) : (
-          // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
-          sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} />
-        )
-      ) : null}
-      {on("water") ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
-      {on("habits") ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
-      {on("supps") ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
+          steps ?? check
+        );
+      })() : null}
+      {on("water") && f.water ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
+      {on("habits") && f.habits ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
+      {on("supps") && f.supps ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
       {on("week") ? <WeekCard days={h.week} todayIndex={h.todayIndex} /> : null}
 
       {sg?.breakUntil && sg.breakUntil > today ? (
@@ -241,14 +248,16 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
-      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} selfGuided={selfGuided} />
+      <EditHome choices={h.choices} variant="wide" readOnly={readOnly} selfGuided={selfGuided} hidden={offCards} />
 
       {!pending ? (
         <div className="qlinks">
-          <Link href="/app/progress">
-            {Icon.camera}
-            Progress photos
-          </Link>
+          {f.photos ? (
+            <Link href="/app/progress">
+              {Icon.camera}
+              Progress photos
+            </Link>
+          ) : null}
           {vault?.folders.length ? (
             <Link href="/app/vault">
               {Icon.vault}

@@ -7,6 +7,7 @@ import { isoWeekday, todayIn } from "@/lib/nutrition";
 import { dateIn, daysText, workoutDays } from "@/lib/training";
 import { WEEKDAYS, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import { CardioCard } from "./CardioCard";
+import { loadFeatures } from "@/lib/features-server";
 import { ClassesCard, type OwnClass } from "./ClassesCard";
 import { PdfDownload } from "@/components/PdfDownload";
 import { nextHoliday, stageBasics } from "@/lib/stage-server";
@@ -19,6 +20,8 @@ import { COACH_NAME } from "@/lib/brand";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { supabase, user, profile, mode } = await requireClientView();
+  // Feature switches (0075).
+  const f = await loadFeatures(supabase, user.id);
   const sp = await searchParams;
   if (await needsGpCheck(supabase, profile)) {
     return (
@@ -196,7 +199,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           </small>
         </Link>
       ) : null}
-      {stage.competes && profile.status !== "trial" && profile.status !== "self_guided" ? (
+      {f.stage && stage.competes && profile.status !== "trial" && profile.status !== "self_guided" ? (
         <Link href="/app/posing" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
             <span className="eyebrow">Posing</span>
@@ -307,7 +310,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           })}
         </div>
       )}
-      {!selfGuided && ["active", "trial", "paused"].includes(profile.status) ? myWorkouts : null}
+      {!selfGuided && f.own && ["active", "trial", "paused"].includes(profile.status) ? myWorkouts : null}
       {recent.length ? (
         <section className="card stack" style={{ gap: 8 }}>
           <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
@@ -323,13 +326,15 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
               <ul className="clist">{older.map(logItem)}</ul>
             </details>
           ) : null}
-          <Link href="/app/history" className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
-            See every day in History ›
-          </Link>
+          {f.history ? (
+            <Link href="/app/history" className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+              See every day in History ›
+            </Link>
+          ) : null}
         </section>
       ) : null}
-      <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={steps?.steps ?? null} />
-      <ClassesCard today={today} logs={((cLogs ?? []) as CardioLog[]).filter((l) => l.class_type)} own={(ownClasses ?? []) as OwnClass[]} />
+      {f.cardio ? <CardioCard today={today} plan={cPlan ?? null} sessions={(cSessions ?? []) as CardioSession[]} logs={(cLogs ?? []) as CardioLog[]} stepsToday={f.steps ? (steps?.steps ?? null) : null} /> : null}
+      {f.classes ? <ClassesCard today={today} logs={((cLogs ?? []) as CardioLog[]).filter((l) => l.class_type)} own={(ownClasses ?? []) as OwnClass[]} /> : null}
     </>
   );
 }
