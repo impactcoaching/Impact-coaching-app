@@ -7,8 +7,10 @@ import { TRIAL_DAYS } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { COACH_NAME, HIM, IS_IMPACT } from "@/lib/brand";
 
-export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
-  const { start } = await searchParams;
+export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string; from?: string }> }) {
+  const { start, from } = await searchParams;
+  // Came from the Instagram bio link (/ig): keep the tag through to the account, so the coach can see it.
+  const tag = from === "ig" ? "&from=ig" : "";
   // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
   const choice = !IS_IMPACT ? "apply" : start === "trial" || start === "apply" || start === "self" ? start : null;
 
@@ -22,17 +24,17 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           How would you
           <span>like to start?</span>
         </h1>
-        <Link href="/join?start=trial" className="card door door-main">
+        <Link href={`/join?start=trial${tag}`} className="card door door-main">
           <h2>Try it free for {TRIAL_DAYS} days</h2>
           <span className="muted">Start straight away with food logging, workouts written for you by {COACH_NAME}, and a check-in reply from {HIM}.</span>
           <span className="door-go">Start my free trial ›</span>
         </Link>
-        <Link href="/join?start=apply" className="card door">
+        <Link href={`/join?start=apply${tag}`} className="card door">
           <h2>Apply for coaching</h2>
           <span className="muted">Ready to go? {COACH_NAME} reads your answers and builds your plan, usually within 2 working days.</span>
           <span className="door-go">Apply ›</span>
         </Link>
-        <Link href="/join?start=self" className="card door">
+        <Link href={`/join?start=self${tag}`} className="card door">
           <h2>Self-guided, £{SELF_GUIDED.monthly} a month</h2>
           <span className="muted">My programming and the full app, with calories, steps and cardio that adjust from your check-ins. No one-to-one time with me. {SELF_GUIDED.freeDays} days free.</span>
           <span className="door-go">Go self-guided ›</span>
@@ -40,7 +42,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         <div className="card small">
           <b>All three start with the same 7 quick steps</b>
           <span className="muted">
-            About you, your goals, your gym, a few health questions to keep you safe, and your consent. <Link href="/coaching">See what&apos;s included and the prices</Link>.
+            About you, your goals, your gym, a few health questions to keep you safe, and your consent. <Link href={tag ? "/coaching?from=ig" : "/coaching"}>See what&apos;s included and the prices</Link>.
           </span>
         </div>
         <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
@@ -57,7 +59,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
       <Brand sub="COACHING" />
       <BrandLogo />
       {IS_IMPACT ? (
-        <Link href="/join" className="small">
+        <Link href={tag ? "/join?from=ig" : "/join"} className="small">
           ← Back
         </Link>
       ) : null}
@@ -76,7 +78,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         <AuthForm
           action={join}
           submit="Create my account"
-          hidden={{ start: choice }}
+          hidden={from === "ig" ? { start: choice, from: "ig" } : { start: choice }}
           fields={[
             { name: "full_name", label: "Your name", autoComplete: "name" },
             { name: "email", label: "Email", type: "email", autoComplete: "email" },
