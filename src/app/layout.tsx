@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Inter } from "next/font/google";
 import "./globals.css";
+import { ViewportFix } from "@/components/ViewportFix";
 import { ACCENT, ACCENT_HI, ACCENT_RGB, BRAND_NAME, BRAND_SHORT, COACH_NAME, ICON_DIR, mix } from "@/lib/brand";
 
 const display = Barlow_Condensed({
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       ) : null}
       <body>
         <div className="stage" aria-hidden="true" />
+        <ViewportFix />
         {children}
       </body>
     </html>
