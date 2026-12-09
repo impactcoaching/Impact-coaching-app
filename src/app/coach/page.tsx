@@ -9,7 +9,9 @@ import { loadPaymentRows } from "@/lib/payments-server";
 import { loadBusinessLimits, loadFeatures } from "@/lib/features-server";
 import { Icon } from "@/components/Icons";
 import { hasTwoStep } from "@/lib/mfa";
-import { loadCoachBilling } from "@/lib/coach-billing-server";
+import { businessAddress, loadCoachBilling } from "@/lib/coach-billing-server";
+import { cleanVideoUrl, setupSteps, type SetupStep } from "@/lib/onboarding";
+import { SetupChecklist } from "@/components/SetupChecklist";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
@@ -68,6 +70,29 @@ export default async function CoachDashboard() {
     supabase.rpc("is_platform_admin"),
   ]);
   const billed = !!billing && !billing.is_owner;
+  // New coaches: the "Get set up" list (0082) until they've done it all or hidden it.
+  let setup: { steps: SetupStep[]; joinLink: string | null } | null = null;
+  if (billed && profile.coach_id) {
+    const [{ data: biz }, { data: video }, address] = await Promise.all([
+      supabase
+        .from("coaches")
+        .select("setup, accent, logo_url, icon_dir")
+        .eq("id", profile.coach_id)
+        .maybeSingle<{ setup: Record<string, string> | null; accent: string | null; logo_url: string | null; icon_dir: string | null }>(),
+      supabase.from("platform_settings").select("value").eq("key", "welcome_video").maybeSingle<{ value: string | null }>(),
+      businessAddress(profile.coach_id),
+    ]);
+    const ticks = biz?.setup ?? {};
+    const steps = setupSteps({
+      twoStep: hasTwoStep(user),
+      branded: !!(biz?.accent || biz?.logo_url || biz?.icon_dir),
+      hasClient: (clients ?? []).length > 0,
+      videoUrl: cleanVideoUrl(video?.value),
+      ticks,
+    });
+    // Before 0082 is run there's no setup column: show nothing rather than a list that can't save.
+    if (biz && "setup" in biz && !ticks.hidden && steps.some((x) => !x.done)) setup = { steps, joinLink: address ? `${address}/join` : null };
+  }
   const list = clients ?? [];
   const pending = list.filter((c) => c.status === "pending");
   const active = list.filter((c) => c.status === "active");
@@ -89,7 +114,8 @@ export default async function CoachDashboard() {
         Morning {first}
         <span>here&apos;s today</span>
       </h1>
-      {!hasTwoStep(user) ? (
+      {setup ? <SetupChecklist steps={setup.steps} joinLink={setup.joinLink} /> : null}
+      {!hasTwoStep(user) && !setup ? (
         <p className="alert" style={{ margin: 0 }}>
           Protect your clients&apos; data: <Link href="/coach/settings#two-step">turn on two-step sign-in</Link>.
         </p>
