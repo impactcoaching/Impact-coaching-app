@@ -159,8 +159,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "iPhone: open {SITE} in Safari, tap the Share button, then Add to Home Screen.",
       "Android: open {SITE} in Chrome, tap the three dots, then Add to Home screen.",
     ],
-    tips: ["It then opens full screen, like any other app."],
-    covers: ["src/app/manifest.ts"],
+    tips: [
+      "It then opens full screen, like any other app.",
+      "On a new account, the Get set up step on your Dashboard ticks itself the first time you open the app from the icon.",
+    ],
+    link: { href: "/coach/install", label: "Open the step-by-step guide" },
+    covers: ["src/app/manifest.ts", "src/app/coach/install/page.tsx", "src/app/coach/install/InstallGuide.tsx", "src/lib/installed.ts"],
     checked: "2026-12-09",
   },
   {

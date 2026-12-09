@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { hideSetup, tickSetup } from "@/app/actions/onboarding";
+import { isInstalled } from "@/lib/installed";
 import { MANUAL_KEYS, type ManualKey, type SetupStep } from "@/lib/onboarding";
 
 const isManual = (k: string): k is ManualKey => (MANUAL_KEYS as readonly string[]).includes(k);
@@ -37,6 +38,13 @@ export function SetupChecklist({ steps, joinLink }: { steps: SetupStep[]; joinLi
   const [copied, setCopied] = useState(false);
   const [gone, setGone] = useState(false);
   const left = list.filter((s) => !s.done).length;
+  const homeDone = steps.find((s) => s.key === "homescreen")?.done ?? true;
+
+  // Opened from the home screen icon: that step is done, no need to tick it by hand.
+  useEffect(() => {
+    if (!homeDone && isInstalled()) void tickSetup("homescreen", true);
+  }, [homeDone]);
+
   if (gone) return null;
 
   const tick = (key: ManualKey, done: boolean) =>
