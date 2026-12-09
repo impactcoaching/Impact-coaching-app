@@ -1,0 +1,20 @@
+name: Help articles check
+
+# Flags coach help articles (src/lib/coach-help.ts) whose screens changed after they were last checked,
+# and fails if an article points at a file that no longer exists.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --no-warnings scripts/help-check.mjs

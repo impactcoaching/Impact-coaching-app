@@ -8,3 +8,4 @@
 - Peak week, water and sodium are coach-set only. AI features must never suggest water or sodium changes.
 - Every new table needs row level security: client sees own rows, coach (public.is_coach()) sees all.
 - Run `npm run typecheck` and `npm run build` before pushing.
+- Coach help articles live in src/lib/coach-help.ts (shown at /coach/help), written for any coach: no coach or business names. Each lists the files it describes (covers) and a checked date. If your change touches a covered file, or adds or changes something a coach does, update or add the article in the same PR and set checked to today. Run `npm run help:check` before pushing. Client help articles are in src/lib/help.ts; keep those true too.
