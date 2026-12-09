@@ -107,7 +107,7 @@ export default async function CoachesPage({ searchParams }: { searchParams: Prom
               <small> a month</small>
             </div>
             <div className="muted">{O.approx[0].toUpperCase() + O.approx.slice(1)}</div>
-            {coachYearlyReady() ? <div className="muted small no-play">or NZ${O.yearlyNzd.toLocaleString("en-NZ")} a year, two months free</div> : null}
+            {coachYearlyReady() ? <div className="muted small no-play">or NZ${O.yearlyNzd.toLocaleString("en-NZ")} paid today for 12 months, 2 months free</div> : null}
           </div>
           <ul>
             <li>First month free, with your own clients</li>

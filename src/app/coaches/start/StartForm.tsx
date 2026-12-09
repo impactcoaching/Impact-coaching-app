@@ -76,7 +76,7 @@ export function StartForm({ platform, price, yearly }: { platform: string; price
       </label>
       {yearly ? (
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6, justifyItems: "start" }}>
-          <legend>How you&apos;d like to pay after the free month</legend>
+          <legend>How you&apos;d like to pay</legend>
           <div className="seg" role="radiogroup">
             <label className={plan === "month" ? "on" : ""} style={{ cursor: "pointer", padding: "8px 12px", borderRadius: 9 }}>
               <input type="radio" name="plan" value="month" checked={plan === "month"} onChange={() => setPlan("month")} style={{ position: "absolute", opacity: 0 }} />
@@ -84,10 +84,10 @@ export function StartForm({ platform, price, yearly }: { platform: string; price
             </label>
             <label className={plan === "year" ? "on" : ""} style={{ cursor: "pointer", padding: "8px 12px", borderRadius: 9 }}>
               <input type="radio" name="plan" value="year" checked={plan === "year"} onChange={() => setPlan("year")} style={{ position: "absolute", opacity: 0 }} />
-              NZ${yearly.toLocaleString("en-NZ")} a year
+              NZ${yearly.toLocaleString("en-NZ")} a year, paid today
             </label>
           </div>
-          <span className="hint small">{plan === "year" ? "Two months free compared with monthly." : "Cancel any time."}</span>
+          <span className="hint small">{plan === "year" ? `NZ$${yearly.toLocaleString("en-NZ")} is taken from your card today and covers 12 months, so you get 2 months free.` : "First month free: nothing is charged for a month, and you can cancel before then and pay nothing."}</span>
         </fieldset>
       ) : (
         <input type="hidden" name="plan" value="month" />
@@ -99,7 +99,7 @@ export function StartForm({ platform, price, yearly }: { platform: string; price
           <Link href="/coaches/agreement" target="_blank">
             Coach Agreement and Data Processing Agreement
           </Link>
-          . First month free, then {plan === "year" && yearly ? `NZ$${yearly.toLocaleString("en-NZ")} a year` : `NZ$${price} a month`}. Cancel any time.
+          . {plan === "year" && yearly ? `NZ$${yearly.toLocaleString("en-NZ")} paid today for 12 months, renewing yearly. Cancel any time before it renews.` : `First month free, then NZ$${price} a month. Cancel any time.`}
         </span>
       </label>
       {state?.error ? (
@@ -111,7 +111,7 @@ export function StartForm({ platform, price, yearly }: { platform: string; price
         {pending ? "One moment…" : "Create my account"}
       </button>
       <p className="muted small" style={{ margin: 0, textAlign: "center" }}>
-        Next you&apos;ll add a card on Stripe&apos;s secure page. Nothing is charged for a month.
+        {plan === "year" && yearly ? `Next you'll pay NZ$${yearly.toLocaleString("en-NZ")} on Stripe's secure page.` : "Next you'll add a card on Stripe's secure page. Nothing is charged for a month."}
       </p>
     </form>
   );

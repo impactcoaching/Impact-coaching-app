@@ -106,8 +106,8 @@ async function goToCheckout(coachId: string, email: string | null, success: stri
       allow_promotion_codes: true,
       subscription_data: {
         metadata: { kind: "coach", coach_id: coachId },
-        // The free month, once per business.
-        ...(billing.trial_used ? {} : { trial_period_days: COACH_PLAN.trialDays }),
+        // The free month, once per business, on the monthly plan only. Yearly is paid in full today.
+        ...(billing.trial_used || plan === "year" ? {} : { trial_period_days: COACH_PLAN.trialDays }),
       },
       metadata: { kind: "coach", coach_id: coachId },
       success_url: `${origin}${success}`,

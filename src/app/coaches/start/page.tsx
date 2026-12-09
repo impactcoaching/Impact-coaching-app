@@ -29,7 +29,7 @@ export default async function CoachStart() {
         Your own app<span>in five minutes</span>
       </h1>
       <p className="muted" style={{ margin: 0 }}>
-        Your name, colours and logo, at your own web address. NZ${COACH_PLAN.monthlyNzd} a month after the free month{coachYearlyReady() ? `, or NZ$${COACH_PLAN.yearlyNzd.toLocaleString("en-NZ")} a year` : ""}. Cancel any time.
+        Your name, colours and logo, at your own web address. First month free, then NZ${COACH_PLAN.monthlyNzd} a month{coachYearlyReady() ? `, or NZ$${COACH_PLAN.yearlyNzd.toLocaleString("en-NZ")} a year paid upfront` : ""}. Cancel any time.
       </p>
       <StartForm platform={PLATFORM_DOMAIN} price={COACH_PLAN.monthlyNzd} yearly={coachYearlyReady() ? COACH_PLAN.yearlyNzd : null} />
     </main>
