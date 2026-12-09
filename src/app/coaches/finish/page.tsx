@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { requireProfileAnyAccess } from "@/lib/auth";
 import { finishCoachSignup } from "@/app/actions/coach-signup";
-import { loadCoachBilling } from "@/lib/coach-billing-server";
-import { COACH_PLAN } from "@/lib/coach-billing";
+import { coachYearlyReady, loadCoachBilling } from "@/lib/coach-billing-server";
+import { COACH_PLAN, asInterval, priceLine } from "@/lib/coach-billing";
 import { PLATFORM_DOMAIN } from "@/lib/brand";
 
 const ERRORS: Record<string, string> = {
@@ -24,6 +24,9 @@ export default async function CoachFinish({ searchParams }: { searchParams: Prom
   } else if (m.signup !== "coach") redirect("/app");
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
   const err = ERRORS[sp.error ?? ""];
+  const yearly = coachYearlyReady();
+  const plan = yearly ? asInterval(m.plan) : "month";
+  const other = plan === "year" ? "month" : "year";
   return (
     <main className="narrow no-play">
       <Brand sub="FOR COACHES" href="/coaches" />
@@ -40,13 +43,20 @@ export default async function CoachFinish({ searchParams }: { searchParams: Prom
         </span>
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Free for {COACH_PLAN.trialDays} days, then NZ${COACH_PLAN.monthlyNzd} a month. Cancel any time before then and you pay nothing. Your card goes on Stripe&apos;s secure page,
+        Free for {COACH_PLAN.trialDays} days, then {priceLine(plan)}. Cancel any time before then and you pay nothing. Your card goes on Stripe&apos;s secure page,
         never in the app.
       </p>
       {sp.cancelled ? <p className="alert">No card added yet. Your account is saved, so carry on whenever you&apos;re ready.</p> : null}
       {err ? <p className="alert error">{err}</p> : null}
-      <form action={finishCoachSignup}>
-        <button className="btn primary block">Add card and start</button>
+      <form action={finishCoachSignup} className="stack" style={{ gap: 8 }}>
+        <button className="btn primary block" name="plan" value={plan}>
+          Add card and start
+        </button>
+        {yearly ? (
+          <button className="link small" name="plan" value={other} style={{ alignSelf: "center" }}>
+            Or pay {priceLine(other)} instead
+          </button>
+        ) : null}
       </form>
     </main>
   );

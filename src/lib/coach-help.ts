@@ -51,11 +51,11 @@ export const COACH_ARTICLES: CoachArticle[] = [
     title: "Your plan, card and invoices",
     category: "money",
     keywords: "billing plan subscription card invoice receipt cancel payment failed read only locked free month trial price",
-    intro: ["Your first month is free. After that the app is a monthly payment by card, handled by Stripe."],
+    intro: ["Your first month is free. After that you pay monthly or yearly by card, handled by Stripe."],
     steps: [
       "Go to Billing (on a phone, it's on the Dashboard).",
       "Tap Change card, see invoices or cancel to open Stripe's secure page.",
-      "Change your card, download invoices, or cancel there. Cancelling keeps your app open to the end of the month you've paid for.",
+      "Change your card, download invoices, or cancel there. Cancelling keeps your app open to the end of the month or year you've paid for.",
     ],
     tips: [
       "If a payment fails, you have 7 days to update your card. A note at the top of every page tells you the date.",

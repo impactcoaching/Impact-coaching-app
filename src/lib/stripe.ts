@@ -64,7 +64,7 @@ export type StripeSubscription = {
   trial_end: number | null;
   cancel_at_period_end: boolean;
   current_period_end?: number;
-  items?: { data?: { current_period_end?: number }[] };
+  items?: { data?: { current_period_end?: number; price?: { recurring?: { interval?: string } | null } }[] };
   metadata?: Record<string, string>;
 };
 

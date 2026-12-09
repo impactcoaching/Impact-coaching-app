@@ -1,14 +1,14 @@
 "use server";
 
 // Coaches signing up for the app (0080): an account, their business and web address, then a card on Stripe's
-// own page for the free month and NZ$109 a month after. Card details never touch this app.
+// own page for the free month, then monthly or yearly. Card details never touch this app.
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireCoachAnyAccess, requireProfileAnyAccess } from "@/lib/auth";
 import { getBrand, siteOrigin } from "@/lib/brand-server";
-import { AGREEMENT_VERSION, COACH_PLAN, RESERVED_SLUGS, SLUG_RE } from "@/lib/coach-billing";
-import { coachStripeReady, createCoachBusiness, loadCoachBilling, slugFree } from "@/lib/coach-billing-server";
+import { AGREEMENT_VERSION, COACH_PLAN, RESERVED_SLUGS, SLUG_RE, asInterval, type CoachInterval } from "@/lib/coach-billing";
+import { coachStripeReady, coachYearlyReady, createCoachBusiness, loadCoachBilling, slugFree } from "@/lib/coach-billing-server";
 import { stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -20,6 +20,7 @@ const schema = z.object({
   slug: z.string().trim().toLowerCase(),
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
   password: z.string().min(10, "Use at least 10 characters for your password").max(200),
+  plan: z.enum(["month", "year"]).default("month"),
   agree: z.literal("on", { message: "Please read and agree to the Coach Agreement to carry on" }),
 });
 
@@ -50,7 +51,7 @@ export async function startCoachSignup(_: CoachSignupState, form: FormData): Pro
     password: d.password,
     options: {
       // "signup: coach" keeps them out of every business until theirs is made (0080's handle_new_user).
-      data: { full_name: d.full_name, signup: "coach", business_name: d.business_name, slug: d.slug, agreement_version: AGREEMENT_VERSION },
+      data: { full_name: d.full_name, signup: "coach", business_name: d.business_name, slug: d.slug, plan: d.plan, agreement_version: AGREEMENT_VERSION },
       emailRedirectTo: `${site}/auth/callback?next=/coaches/finish`,
     },
   });
@@ -62,12 +63,13 @@ export async function startCoachSignup(_: CoachSignupState, form: FormData): Pro
 }
 
 /** After the email link (or straight after sign-up): make their business, then on to Stripe for the card. */
-export async function finishCoachSignup() {
+export async function finishCoachSignup(form?: FormData) {
   const { user, profile } = await requireProfileAnyAccess();
+  const plan = asInterval(form?.get("plan") ?? user.user_metadata?.plan);
   const WELCOME = "/coaches/welcome?session_id={CHECKOUT_SESSION_ID}";
   const BACK = "/coaches/finish?cancelled=1";
   // Business made earlier but the card step was skipped: straight to the card.
-  if (profile.role === "coach") await goToCheckout(profile.coach_id ?? "", user.email ?? null, WELCOME, BACK);
+  if (profile.role === "coach") await goToCheckout(profile.coach_id ?? "", user.email ?? null, WELCOME, BACK, plan);
   const m = user.user_metadata ?? {};
   if (m.signup !== "coach" || profile.coach_id !== null) redirect("/app");
   const res = await createCoachBusiness({
@@ -83,19 +85,21 @@ export async function finishCoachSignup() {
     redirect(res.error.includes("0080") ? "/coaches/finish?error=sql" : "/coaches/finish?error=business");
   }
   // Still on the main address here: back to a welcome page that points them to their own app.
-  await goToCheckout(user.id, user.email ?? null, WELCOME, BACK);
+  await goToCheckout(user.id, user.email ?? null, WELCOME, BACK, plan);
 }
 
-async function goToCheckout(coachId: string, email: string | null, success: string, cancel: string) {
+async function goToCheckout(coachId: string, email: string | null, success: string, cancel: string, plan: CoachInterval = "month") {
   if (!coachStripeReady()) redirect(`${cancel.split("?")[0]}?error=setup`);
   const billing = await loadCoachBilling(coachId);
   if (!billing || billing.is_owner) redirect("/coach");
+  // Yearly before its Stripe price exists falls back to monthly rather than failing.
+  const price = plan === "year" && coachYearlyReady() ? process.env.STRIPE_PRICE_COACH_ANNUAL : process.env.STRIPE_PRICE_COACH;
   const origin = await siteOrigin();
   let url: string | undefined;
   try {
     const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
       mode: "subscription",
-      line_items: { 0: { price: process.env.STRIPE_PRICE_COACH, quantity: 1 } },
+      line_items: { 0: { price, quantity: 1 } },
       client_reference_id: coachId,
       ...(billing.stripe_customer_id ? { customer: billing.stripe_customer_id } : email ? { customer_email: email } : {}),
       payment_method_collection: "always",
@@ -118,10 +122,10 @@ async function goToCheckout(coachId: string, email: string | null, success: stri
 }
 
 /** Billing page: add a card (first time, or after cancelling). */
-export async function coachCheckout() {
+export async function coachCheckout(form: FormData) {
   const { user, profile } = await requireCoachAnyAccess();
   if (!profile.coach_id) redirect("/coach");
-  await goToCheckout(profile.coach_id, user.email ?? null, "/coach/billing?session_id={CHECKOUT_SESSION_ID}", "/coach/billing?cancelled=1");
+  await goToCheckout(profile.coach_id, user.email ?? null, "/coach/billing?session_id={CHECKOUT_SESSION_ID}", "/coach/billing?cancelled=1", asInterval(form.get("plan")));
 }
 
 /** Stripe's own page to change card, see invoices or cancel. */
