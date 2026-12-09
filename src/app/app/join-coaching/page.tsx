@@ -5,16 +5,17 @@ import { TrialEnd } from "../TrialHome";
 import { switchToSelfGuided } from "@/app/actions/self-guided";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { SelfGuidedUpgrade } from "./SelfGuidedUpgrade";
-import { COACH_NAME, HE, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
-const SELF_NOTE: Record<string, string> = {
+const selfNote = (COACH_NAME: string, HE: string): Record<string, string> => ({
   health: `Because of your health or injury answers, ${COACH_NAME} will check self-guided is right for you before you switch. You'll get a message once ${HE}'s confirmed. Nothing is charged until then.`,
   competitor: `With a show coming up, you'll want ${COACH_NAME}'s eyes on your prep, so Prep coaching is the one for you.`,
   needs_adam: `From your answers, ${COACH_NAME} will check your plan before you switch to self-guided. You'll get a message once ${HE}'s confirmed. Nothing is charged until then.`,
   error: "Something went wrong. Please try again.",
-};
+});
 
 export default async function JoinCoachingPage({ searchParams }: { searchParams: Promise<{ self?: string; ask?: string }> }) {
+  const { COACH_NAME, HE, SITE_DOMAIN } = await getBrand();
   const { supabase, profile, readOnly } = await requireClientView();
   const { self, ask } = await searchParams;
   if (profile.status === "self_guided")
@@ -42,7 +43,7 @@ export default async function JoinCoachingPage({ searchParams }: { searchParams:
           <p className="muted small" style={{ margin: 0 }}>
             Keep your plan and the app, with calories, steps and cardio that adjust from a check-in every 2 weeks. No one-to-one time with {COACH_NAME}. Cancel any time.
           </p>
-          {self && SELF_NOTE[self] ? <p className="alert small">{SELF_NOTE[self]}</p> : null}
+          {self && selfNote(COACH_NAME, HE)[self] ? <p className="alert small">{selfNote(COACH_NAME, HE)[self]}</p> : null}
           {readOnly ? null : (
             <form action={switchToSelfGuided}>
               <button className="btn">Go self-guided</button>

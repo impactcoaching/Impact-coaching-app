@@ -5,9 +5,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireClientView } from "@/lib/auth";
-import { COACH_NAME } from "@/lib/brand";
 
-const NEEDS_SQL = `This needs a quick update on ${COACH_NAME}'s side first. Please try again later.`;
+const NEEDS_SQL = `This needs a quick update on your coach's side first. Please try again later.`;
 const errText = (e: { code?: string } | null) =>
   e?.code === "42P01" || e?.code === "PGRST205" || e?.code === "42703" || e?.code === "PGRST204" ? NEEDS_SQL : "Couldn't save that. Please try again.";
 

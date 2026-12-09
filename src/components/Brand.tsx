@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { BRAND_NAME, WORDMARK } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
-export function Brand({ sub, href = "/" }: { sub?: string; href?: string }) {
+export async function Brand({ sub, href = "/" }: { sub?: string; href?: string }) {
+  const { BRAND_NAME, WORDMARK } = await getBrand();
   return (
     <Link href={href} className="brand" aria-label={`${BRAND_NAME} home`}>
       {WORDMARK}<b>.</b>

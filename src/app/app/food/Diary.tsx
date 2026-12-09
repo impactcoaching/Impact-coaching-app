@@ -28,7 +28,7 @@ import {
   type Style,
   type Totals,
 } from "@/lib/nutrition";
-import { COACH_NAME, HE, HIM, HIS } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 import { loggedOption, optionName, pickedMeal } from "@/lib/meal-options";
 import { RecipeThumb } from "@/components/RecipeThumb";
 import { recipesThatFit, servingsText, type Recipe } from "@/lib/recipes";
@@ -124,6 +124,7 @@ export function Diary({
   /** Yesterday's foods by meal, for "Same as yesterday". */
   yesterday?: Record<string, SavedMeal["items"]>;
 }) {
+  const { COACH_NAME, HE, HIS } = useBrand();
   const [foods, setFoods] = useState(initialFoods);
   const [water, setWater] = useState(initialWater);
   const [portions, setPortions] = useState(initialPortions);
@@ -947,6 +948,7 @@ function EatingOut({
   onLog: () => void;
   onClose: () => void;
 }) {
+  const { COACH_NAME, HIM } = useBrand();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState("");

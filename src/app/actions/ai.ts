@@ -9,7 +9,7 @@ import { z as z4 } from "zod/v4";
 import { requireCoach, requireProfile } from "@/lib/auth";
 import { aiEnabled, draftWithAi } from "@/lib/ai";
 import { COUNTRIES, missingKit } from "@/lib/options";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const countryName = (c: string | null | undefined) => (c && c !== "other" ? (COUNTRIES.find((x) => x.value === c)?.label ?? null) : null);
 
@@ -79,6 +79,7 @@ const ProgrammeDraft = z4.object({
 
 /** Draft a programme with AI. It's saved as a new draft: the client keeps their current programme until Adam makes this one live. */
 export async function draftProgramme(_prev: AiFormResult, form: FormData): Promise<AiFormResult> {
+  const { COACH_NAME } = await getBrand();
   const { supabase } = await requireCoach();
   const clientId = uuid.safeParse(form.get("client_id"));
   if (!clientId.success) return { error: "Client not found." };
@@ -188,6 +189,7 @@ const NutritionDraft = z4.object({
 
 /** Draft targets (and meals, for meal plan clients). Sodium and water are left blank for Adam. */
 export async function draftNutrition(_prev: AiFormResult, form: FormData): Promise<AiFormResult> {
+  const { COACH_NAME } = await getBrand();
   const { supabase } = await requireCoach();
   const clientId = uuid.safeParse(form.get("client_id"));
   if (!clientId.success) return { error: "Client not found." };
@@ -297,7 +299,7 @@ const IMAGE_TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", w
 /** Read a menu photo and rank the dishes by how well they fit what's left of today. Estimates only. */
 export async function suggestFromMenu(input: { photo_path: string; note?: string | null; remaining: z.input<typeof remainingInput> }): Promise<{ picks?: MenuPick[]; tip?: string; error?: string }> {
   const { supabase, user, profile } = await requireProfile();
-  if (!aiEnabled()) return { error: `Menu suggestions aren't switched on yet. Your menu's saved for ${COACH_NAME} to look over.` };
+  if (!aiEnabled()) return { error: `Menu suggestions aren't switched on yet. Your menu's saved for your coach to look over.` };
   const path = String(input.photo_path ?? "");
   if (!inFolder(path, user.id)) return { error: "That photo couldn't be read." };
   const ext = path.split(".").pop()?.toLowerCase() as keyof typeof IMAGE_TYPES | undefined;

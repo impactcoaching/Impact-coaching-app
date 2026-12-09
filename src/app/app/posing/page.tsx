@@ -5,9 +5,10 @@ import { weekOf } from "@/lib/cardio";
 import { stageBasics } from "@/lib/stage-server";
 import { practicePoses, weeksOut, type PoseMark } from "@/lib/stage";
 import { PosingPractice, type RoundView } from "./PosingPractice";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function PosingPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   const { intake, settings, competes, showDate } = await stageBasics(supabase, user.id);
   if (!competes) {

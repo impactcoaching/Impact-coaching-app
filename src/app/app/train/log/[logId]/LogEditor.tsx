@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteWorkoutLog, updateWorkoutLog } from "@/app/actions/training";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 export type EditSet = {
   id: string;
@@ -18,6 +18,7 @@ export type EditSet = {
 const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 
 export function LogEditor({ logId, note, sets, readOnly }: { logId: string; note: string | null; sets: EditSet[]; readOnly: boolean }) {
+  const { COACH_NAME } = useBrand();
   const [vals, setVals] = useState(() => Object.fromEntries(sets.map((s) => [s.id, { kg: s.weight_kg != null ? String(Number(s.weight_kg)) : "", reps: s.reps != null ? String(s.reps) : "" }])));
   const [text, setText] = useState(note ?? "");
   const [msg, setMsg] = useState<{ error?: string; ok?: string } | null>(null);

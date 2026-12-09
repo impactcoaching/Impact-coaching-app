@@ -4,12 +4,13 @@ import { requireClientView } from "@/lib/auth";
 import { dayTypeLabel, todayIn } from "@/lib/nutrition";
 import { followOwnDay } from "@/app/actions/own-plans";
 import { ownDaysOn } from "@/lib/own-days";
-import { COACH_NAME, HE } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 type Day = { id: string; name: string; week: number | null; kcal: number | null; protein_g: number | null; position: number; client_made?: boolean; based_on?: string | null };
 
 /** A client's own meal days. Adam (or his rules, for self-guided) sets the targets; they choose the food. */
 export default async function MyDaysPage({ searchParams }: { searchParams: Promise<{ saved?: string; removed?: string }> }) {
+  const { COACH_NAME, HE } = await getBrand();
   const { supabase, user, profile } = await requireClientView();
   if (!(await ownDaysOn(supabase, profile))) redirect("/app/food");
   const selfGuided = profile.status === "self_guided";

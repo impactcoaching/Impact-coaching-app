@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { getBrand } from "@/lib/brand-server";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, HE, IS_IMPACT } from "@/lib/brand";
 
-export const metadata = { title: `Self-guided terms · ${BRAND_NAME}` };
+export async function generateMetadata() {
+  const { BRAND_NAME } = await getBrand();
+  return { title: `Self-guided terms · ${BRAND_NAME}` };
+}
 
 // Draft, 30 Nov 2026. Adam to check (and ideally have a solicitor glance over) before self-guided goes live.
 const UPDATED = "3 December 2026";
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, CONTACT_EMAIL, HE, IS_IMPACT } = await getBrand();
   if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   return (
     <main className="narrow policy">

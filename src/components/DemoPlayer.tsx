@@ -5,10 +5,11 @@ import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { getDemo } from "@/app/actions/demos";
 import type { Demo } from "@/lib/demos";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /** Side panel that plays an exercise demo without leaving the app. */
 export function DemoPlayer({ exerciseId, name, cues, onClose }: { exerciseId: string; name: string; cues?: string | null; onClose: () => void }) {
+  const { COACH_NAME } = useBrand();
   const [demo, setDemo] = useState<Demo | null>(null);
 
   useEffect(() => {

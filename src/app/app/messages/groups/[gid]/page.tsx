@@ -4,10 +4,11 @@ import { requireClientView } from "@/lib/auth";
 import { loadGroupPeople, loadGroupPosts } from "@/lib/groups-server";
 import { leaveGroup } from "@/app/actions/groups";
 import { GroupChat } from "@/components/GroupChat";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 /** A group chat, as a client sees it. */
 export default async function ClientGroup({ params }: { params: Promise<{ gid: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { gid } = await params;
   const { supabase, user, mode, readOnly } = await requireClientView();
   if (mode === "me") notFound();

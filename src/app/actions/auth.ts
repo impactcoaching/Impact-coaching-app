@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
 import { hasTwoStep, verifyPath } from "@/lib/mfa";
-import { COACH_NAME, HE, IS_IMPACT } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -15,6 +15,7 @@ const signInSchema = z.object({
 });
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
+  const { COACH_NAME, HE } = await getBrand();
   const parsed = signInSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
@@ -39,6 +40,7 @@ const joinSchema = z.object({
 });
 
 export async function join(_: FormState, form: FormData): Promise<FormState> {
+  const { IS_IMPACT } = await getBrand();
   const parsed = joinSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();

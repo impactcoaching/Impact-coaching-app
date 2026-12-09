@@ -2,11 +2,15 @@ import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { requireProfile } from "@/lib/auth";
 import { signOut } from "@/app/actions/auth";
-import { BRAND_NAME, COACH_NAME, HE } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
-export const metadata = { title: `Coaching ended · ${BRAND_NAME}` };
+export async function generateMetadata() {
+  const { BRAND_NAME } = await getBrand();
+  return { title: `Coaching ended · ${BRAND_NAME}` };
+}
 
 export default async function EndedPage() {
+  const { COACH_NAME, HE } = await getBrand();
   const { profile } = await requireProfile();
   if (profile.role === "coach") redirect("/coach");
   if (profile.status !== "ended") redirect("/app");

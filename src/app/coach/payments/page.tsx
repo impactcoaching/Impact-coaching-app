@@ -5,7 +5,7 @@ import { loadPaymentRows } from "@/lib/payments-server";
 import { CURRENCIES, describePackage, stateChip, type Package } from "@/lib/payments";
 import { savePackage } from "@/app/actions/payments";
 import { SaveButton } from "@/components/SaveButton";
-import { CURRENCY } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { stripeKeyReady } from "@/lib/stripe";
 
 const ERR: Record<string, string> = {
@@ -16,7 +16,8 @@ const ERR: Record<string, string> = {
 
 const TONE = { ok: "pink", warn: "warn", bad: "warn", dim: "" } as const;
 
-function PackageForm({ p }: { p?: Package }) {
+async function PackageForm({ p }: { p?: Package }) {
+  const { CURRENCY } = await getBrand();
   const cur = p?.currency ?? CURRENCY;
   return (
     <form action={savePackage} className="stack" style={{ gap: 10 }}>

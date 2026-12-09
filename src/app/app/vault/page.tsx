@@ -3,10 +3,11 @@ import { VaultTabs } from "@/components/VaultTabs";
 import { requireClientView } from "@/lib/auth";
 import { loadClientVault } from "@/lib/vault-server";
 import { isNew } from "@/lib/vault";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 /** The client's Vault: the folders the coach has shared with them. */
 export default async function VaultPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, profile } = await requireClientView();
   const { folders, items } = await loadClientVault(supabase, profile);
   return (

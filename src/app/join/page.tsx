@@ -6,9 +6,10 @@ import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { COACH_NAME, HIM, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string; from?: string }> }) {
+  const { COACH_NAME, HIM, IS_IMPACT, SITE_DOMAIN } = await getBrand();
   const { start, from } = await searchParams;
   // Came from the Instagram bio link (/ig): keep the tag through to the account, so the coach can see it.
   const tag = from === "ig" ? "&from=ig" : "";

@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
-import { BRAND_NAME, BRAND_SHORT, COACH_NAME, ICON_DIR } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 // Lets Chrome (Android and computer) offer "Install app" and gives the home screen the Impact icon.
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const { BRAND_NAME, BRAND_SHORT, COACH_NAME, ICON_DIR } = await getBrand();
   return {
     name: BRAND_NAME,
     short_name: BRAND_SHORT,

@@ -8,7 +8,7 @@ import { showsKj } from "@/lib/nutrition";
 import { syncFromStripe } from "@/lib/subscription-sync";
 import { stripeReady } from "@/lib/stripe";
 import { GOALS } from "@/lib/options";
-import { COACH_NAME, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const ERRORS: Record<string, string> = {
   agree: "Please tick the box to say you've read the terms.",
@@ -19,6 +19,7 @@ const ERRORS: Record<string, string> = {
 const longDate = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null);
 
 export default async function SubscribePage({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string; pending?: string; why?: string }> }) {
+  const { COACH_NAME, SITE_DOMAIN } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   if (profile.status !== "self_guided") redirect("/app");
   const sp = await searchParams;

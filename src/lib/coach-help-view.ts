@@ -1,10 +1,11 @@
-import { IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { COACH_ARTICLES, coachArticleText, type CoachArticle } from "@/lib/coach-help";
 
-const fill = (t: string) => t.replaceAll("{SITE}", SITE_DOMAIN);
 
 /** The coach articles this app shows, with {SITE} filled in. */
-export function coachArticles(): CoachArticle[] {
+export async function coachArticles(): Promise<CoachArticle[]> {
+  const { IS_IMPACT, SITE_DOMAIN } = await getBrand();
+  const fill = (t: string) => t.replaceAll("{SITE}", SITE_DOMAIN);
   return COACH_ARTICLES.filter((a) => IS_IMPACT || !a.originalOnly).map((a) => ({
     ...a,
     intro: a.intro.map(fill),

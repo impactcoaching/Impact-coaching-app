@@ -1,8 +1,9 @@
 import { HOW_OFTEN, type Supplement } from "@/lib/supplements";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 /** The client's supplements from Adam, on the Food page. Shows nothing if there are none. */
-export function SupplementsList({ items }: { items: Supplement[] }) {
+export async function SupplementsList({ items }: { items: Supplement[] }) {
+  const { COACH_NAME } = await getBrand();
   if (!items.length) return null;
   return (
     <section className="card" id="supplements" style={{ gap: 10 }}>

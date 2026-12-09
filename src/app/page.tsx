@@ -4,9 +4,10 @@ import { Brand } from "@/components/Brand";
 import { BrandLogo } from "@/components/BrandLogo";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
-import { IS_IMPACT } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function Home() {
+  const { IS_IMPACT } = await getBrand();
   const supabase = await createClient();
   const {
     data: { user },

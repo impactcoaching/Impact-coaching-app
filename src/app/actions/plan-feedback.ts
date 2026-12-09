@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import { GYM_PRESETS, INJURY_AREAS } from "@/lib/options";
 import { currentKcal, keepCalories } from "@/lib/self-guided-server";
-import { COACH_NAME, HE } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export type ChangeResult = { done?: string; error?: string };
 type RpcError = { code?: string; message: string } | null;
@@ -97,6 +97,7 @@ export async function changeDiet(eats: string) {
 }
 
 export async function sendPlanNote(area: "training" | "nutrition", body: string) {
+  const { COACH_NAME, HE } = await getBrand();
   const text = body.trim().slice(0, 1000);
   if (!text) return { error: "Write a note first." };
   const r = await run("sg_note", { area, body: text });

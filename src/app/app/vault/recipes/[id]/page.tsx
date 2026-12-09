@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { DEFAULT_MEALS, showsKj, todayIn } from "@/lib/nutrition";
 import { loadClientRecipes, recipeFoods } from "@/lib/recipes-server";
 import { recipePhotoUrl } from "@/lib/recipes";
 import { RecipeView } from "./RecipeView";
 
 export default async function ClientRecipePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ s?: string; meal?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, user, profile, readOnly } = await requireClientView();

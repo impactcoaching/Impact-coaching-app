@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
-import { CONTACT_EMAIL, IS_IMPACT } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { CLIENT_BANDS, COACH_OFFER as O } from "@/lib/coach-offer";
 import { sendCoachEnquiry } from "@/app/actions/coach-enquiry";
 import { EnquiryButton } from "./EnquiryButton";
@@ -27,17 +27,18 @@ const ALSO = [
   "Plans as tidy PDFs, one tap",
 ];
 
-const ERRORS: Record<string, string> = {
+const errors = (CONTACT_EMAIL: string): Record<string, string> => ({
   form: "Please add your name, a working email and how many clients you have.",
   save: `That didn't send. Please email ${CONTACT_EMAIL} instead and I'll come back to you.`,
-};
+});
 
 // Impact only: the page that interested coaches land on from DMs and Instagram. The form puts the enquiry on
 // the coach's Tasks list (and emails it when Resend is set up). No payment here: that's agreed on the call.
 export default async function CoachesPage({ searchParams }: { searchParams: Promise<{ sent?: string; error?: string }> }) {
+  const { CONTACT_EMAIL, IS_IMPACT } = await getBrand();
   if (!IS_IMPACT) notFound();
   const { sent, error } = await searchParams;
-  const err = ERRORS[error ?? ""];
+  const err = errors(CONTACT_EMAIL)[error ?? ""];
 
   return (
     <main className="narrow">

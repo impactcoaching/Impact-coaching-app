@@ -2,7 +2,6 @@ import type { requireProfile } from "@/lib/auth";
 import { addDays, todayIn } from "@/lib/nutrition";
 import { average } from "@/lib/home";
 import { Fold } from "@/components/Fold";
-import { ACCENT_HI } from "@/lib/brand";
 
 type Supa = Awaited<ReturnType<typeof requireProfile>>["supabase"];
 
@@ -46,7 +45,7 @@ export async function CoachWeight({ supabase, clientId, timeZone, fold }: { supa
       <svg className="home-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ height: 70 }} role="img" aria-label="Weigh-ins over the last 4 weeks">
         <polyline points={logs.map((l) => `${x(l.d).toFixed(1)},${y(l.kg).toFixed(1)}`).join(" ")} fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
         {pts.length > 1 ? (
-          <polyline points={pts.map((p) => `${x(p.end).toFixed(1)},${y(p.avg).toFixed(1)}`).join(" ")} fill="none" stroke={ACCENT_HI} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+          <polyline points={pts.map((p) => `${x(p.end).toFixed(1)},${y(p.avg).toFixed(1)}`).join(" ")} fill="none" style={{ stroke: "var(--pink-hi)" }} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
         ) : null}
       </svg>
       <div className="coach-weights">

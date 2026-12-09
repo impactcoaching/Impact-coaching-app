@@ -8,7 +8,7 @@ import { PlayNote } from "@/components/PlayNote";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/lib/auth";
 import { PLANS, TRIAL_DAYS, bookingUrl, deleteDate, longDate, noteFor, tenPercentOff, trialDay, trialOver } from "@/lib/trial";
-import { COACH_NAME, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { loadClientVault } from "@/lib/vault-server";
 
 async function trialStats(supabase: SupabaseClient, id: string) {
@@ -25,7 +25,8 @@ async function trialStats(supabase: SupabaseClient, id: string) {
   };
 }
 
-function BookButton({ primary = true, label = "Book a 15 minute call" }: { primary?: boolean; label?: string }) {
+async function BookButton({ primary = true, label = "Book a 15 minute call" }: { primary?: boolean; label?: string }) {
+  const { COACH_NAME } = await getBrand();
   const url = bookingUrl();
   return url ? (
     <a href={url} target="_blank" rel="noopener" className={`btn block${primary ? " primary" : ""}`}>
@@ -39,6 +40,7 @@ function BookButton({ primary = true, label = "Book a 15 minute call" }: { prima
 }
 
 export async function TrialHome({ supabase, profile, welcome, readOnly = false }: { supabase: SupabaseClient; profile: Profile; welcome?: string; readOnly?: boolean }) {
+  const { COACH_NAME } = await getBrand();
   if (trialOver(profile)) return <TrialEnd supabase={supabase} profile={profile} />;
   const day = trialDay(profile) ?? 1;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
@@ -163,6 +165,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
 }
 
 export async function TrialEnd({ supabase, profile }: { supabase: SupabaseClient; profile: Profile }) {
+  const { COACH_NAME, SITE_DOMAIN } = await getBrand();
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
   const over = trialOver(profile);
   const stats = await trialStats(supabase, profile.id);

@@ -8,11 +8,12 @@ import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
 import { IntensifierPanel } from "@/components/IntensifierPanel";
 import { INTENSIFIERS, type Intensifier } from "@/lib/training";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 export type BuilderRow = { exercise_id: string; name: string; muscle: string; work_sets: number; reps_min: number; reps_max: number; rest_seconds: number; intensifier: Intensifier | null; intensifier_on: "last" | "all" };
 
 export function OwnWorkoutBuilder({ id, startName, startRows, library }: { id: string | null; startName: string; startRows: BuilderRow[]; library: LibExercise[] }) {
+  const { COACH_NAME } = useBrand();
   const [name, setName] = useState(startName);
   const [rows, setRows] = useState<BuilderRow[]>(startRows);
   const [error, setError] = useState<string | null>(null);

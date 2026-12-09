@@ -3,9 +3,10 @@ import { Brand } from "@/components/Brand";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AuthForm } from "@/components/AuthForm";
 import { signIn, sendReset } from "@/app/actions/auth";
-import { COACH_NAME, HE } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; reset?: string }> }) {
+  const { COACH_NAME, HE } = await getBrand();
   const sp = await searchParams;
   const reset = sp.reset === "1";
   return (

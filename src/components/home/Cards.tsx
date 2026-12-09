@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { WEEKDAY_NAMES } from "@/lib/checkins";
 import { PORTIONS, toKj } from "@/lib/nutrition";
-import { ACCENT, ACCENT_HI, COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 
@@ -29,8 +29,8 @@ function Ring({ frac }: { frac: number }) {
     <svg viewBox="0 0 112 112" aria-hidden="true">
       <defs>
         <linearGradient id="home-ring" x1="0" x2="1">
-          <stop offset="0" stopColor={ACCENT} />
-          <stop offset="1" stopColor={ACCENT_HI} />
+          <stop offset="0" style={{ stopColor: "var(--pink)" }} />
+          <stop offset="1" style={{ stopColor: "var(--pink-hi)" }} />
         </linearGradient>
       </defs>
       <circle cx="56" cy="56" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="10" />
@@ -43,7 +43,7 @@ type Target = { kcal: number | null; protein_g: number | null; carbs_g: number |
 type Eaten = { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 
 /** Food today: calories left and macros left; meals ticked for meal plans; hand portions left for portions plans. */
-export function FoodCard({
+export async function FoodCard({
   style,
   target,
   eaten,
@@ -60,6 +60,7 @@ export function FoodCard({
   portions: Record<string, number>;
   waiting: boolean;
 }) {
+  const { COACH_NAME } = await getBrand();
   const title = style === "portions" ? "Hand portions left today" : style === "plan" ? "Your meal plan today" : "Food today";
   let body: React.ReactNode;
   if (style === "portions" && target) {
@@ -155,7 +156,8 @@ export function FoodCard({
 }
 
 /** Today's workout from the days Adam set, or a rest day. */
-export function WorkoutCard({ workout, done, restDay }: { workout: { id: string; name: string; count: number } | null; done: boolean; restDay: boolean }) {
+export async function WorkoutCard({ workout, done, restDay }: { workout: { id: string; name: string; count: number } | null; done: boolean; restDay: boolean }) {
+  const { COACH_NAME } = await getBrand();
   if (!workout) {
     return (
       <section className="card">
@@ -188,7 +190,8 @@ export function WorkoutCard({ workout, done, restDay }: { workout: { id: string;
 }
 
 /** When the check-in is due, that it's sent, or that Adam has replied. */
-export function CheckinTile({ state, day, inDays, pausedUntil }: { state: "replied" | "sent" | "due"; day: number | null; inDays: number | null; pausedUntil?: string | null }) {
+export async function CheckinTile({ state, day, inDays, pausedUntil }: { state: "replied" | "sent" | "due"; day: number | null; inDays: number | null; pausedUntil?: string | null }) {
+  const { COACH_NAME } = await getBrand();
   if (pausedUntil && state === "due") {
     const back = new Date(`${pausedUntil}T12:00:00Z`);
     back.setUTCDate(back.getUTCDate() + 1);

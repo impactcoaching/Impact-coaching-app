@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /** Shown instead of a blank error page. Reports the error so it can be fixed, and offers a reload. */
 export function CrashScreen({ error }: { error: Error & { digest?: string } }) {
+  const { COACH_NAME } = useBrand();
   useEffect(() => {
     try {
       const body = JSON.stringify({ message: error.message, digest: error.digest, stack: error.stack, path: location.pathname });

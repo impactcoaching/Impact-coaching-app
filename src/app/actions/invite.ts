@@ -7,7 +7,7 @@ import { requireCoach } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, inviteUrl, newInvite, splitToken } from "@/lib/invite";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const NO_KEY = "This needs one setting in Vercel first: SUPABASE_SERVICE_ROLE_KEY. Add it, redeploy, then try again.";
 
@@ -77,6 +77,7 @@ const acceptSchema = z.object({
 
 /** The client opens Adam's link, picks a password, and carries on to the sign-up form. */
 export async function acceptInvite(_prev: AcceptInviteResult, form: FormData): Promise<AcceptInviteResult> {
+  const { COACH_NAME } = await getBrand();
   const parsed = acceptSchema.safeParse({ token: form.get("token"), password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const parts = splitToken(parsed.data.token);
