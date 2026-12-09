@@ -4,7 +4,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
-import { coachFromHost, makeBrand, type Brand, type BrandRow } from "@/lib/brand";
+import { PLATFORM_DOMAIN, coachFromHost, makeBrand, type Brand, type BrandRow } from "@/lib/brand";
 
 /** Tag to clear (revalidateTag) when a coach saves their branding. */
 export const BRAND_TAG = "brand";
@@ -37,3 +37,22 @@ export const getBrand = cache(async function getBrand(): Promise<Brand> {
   const { slug, domain } = coachFromHost(await requestHost());
   return makeBrand(await loadRow(slug, domain));
 });
+
+/**
+ * The web address to send people back to (sign-up and reset emails, invite links, Stripe): the one they're
+ * using, when it's one of ours. Each coach's clients stay on their coach's address. Anything else gets
+ * NEXT_PUBLIC_SITE_URL, so a forged Host header can't point a link somewhere else.
+ */
+export async function siteOrigin() {
+  const fallback = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+  const host = (await requestHost())?.toLowerCase().trim() ?? "";
+  if (!/^[a-z0-9.-]+(:\d+)?$/.test(host)) return fallback;
+  if (/^localhost(:\d+)?$/.test(host)) return `http://${host}`;
+  const bare = host.replace(/^www\./, "");
+  if (bare === PLATFORM_DOMAIN || /^[a-z0-9-]+\.vercel\.app$/.test(host)) return `https://${host}`;
+  const { slug, domain } = coachFromHost(host);
+  const brand = await getBrand();
+  // A slug or own domain only counts once a coach has it, so made-up addresses aren't trusted.
+  if ((slug || domain) && brand.COACH_ID && brand.SITE_DOMAIN.toLowerCase() === (domain ?? `${slug}.${PLATFORM_DOMAIN}`)) return `https://${host}`;
+  return fallback;
+}

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
 import { hasTwoStep, verifyPath } from "@/lib/mfa";
-import { getBrand } from "@/lib/brand-server";
+import { getBrand, siteOrigin } from "@/lib/brand-server";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -44,7 +44,7 @@ export async function join(_: FormState, form: FormData): Promise<FormState> {
   const parsed = joinSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const site = await siteOrigin();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
@@ -63,7 +63,7 @@ export async function sendReset(_: FormState, form: FormData): Promise<FormState
   const parsed = resetSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const site = await siteOrigin();
   await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo: `${site}/auth/callback?next=/account/password` });
   // Same message either way, so the form doesn't reveal who has an account.
   return { ok: "If that email has an account, a reset link is on its way." };

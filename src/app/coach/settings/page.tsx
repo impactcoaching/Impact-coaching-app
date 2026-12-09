@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { loadCoachFeatures, loadFeatures } from "@/lib/features-server";
 import { CoachFeatureSwitches } from "@/components/FeatureSwitches";
@@ -17,7 +18,15 @@ export default async function CoachSettings({ searchParams }: { searchParams: Pr
     .map((x) => ({ id: x.id, name: x.friendly_name ?? "Authenticator", added: new Date(x.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) }));
   return (
     <>
-      <span className="eyebrow">Settings</span>
+      <Link href="/coach/settings/branding" className="card row" style={{ justifyContent: "space-between", textDecoration: "none", color: "inherit" }}>
+        <span>
+          <b>Branding</b>
+          <br />
+          <span className="muted small">Your name, colour, logo and app icon</span>
+        </span>
+        <span aria-hidden>›</span>
+      </Link>
+      <span className="eyebrow" style={{ marginTop: 8 }}>Settings</span>
       <h1>
         Features
         <span>on or off for everyone</span>

@@ -70,15 +70,8 @@ export type StripeSubscription = {
 
 export const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-/**
- * Where Stripe sends people back to: the address they're actually using (www or not), so they come back signed in
- * and nothing is lost to a redirect. Only our own domain or a Vercel preview is trusted; otherwise NEXT_PUBLIC_SITE_URL.
- */
+/** Where Stripe sends people back to: the address they're actually using, when it's one of ours (lib/brand-server.ts). */
 export async function returnOrigin() {
-  const { headers } = await import("next/headers");
-  const h = await headers();
-  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").toLowerCase();
-  const site = new URL(siteUrl()).host.replace(/^www\./, "");
-  const ours = host === site || host === `www.${site}` || /^[a-z0-9-]+\.vercel\.app$/.test(host);
-  return ours ? `https://${host}` : siteUrl();
+  const { siteOrigin } = await import("@/lib/brand-server");
+  return siteOrigin();
 }

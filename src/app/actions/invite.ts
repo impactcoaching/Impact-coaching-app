@@ -7,7 +7,7 @@ import { requireCoach } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, inviteUrl, newInvite, splitToken } from "@/lib/invite";
-import { getBrand } from "@/lib/brand-server";
+import { getBrand, siteOrigin } from "@/lib/brand-server";
 
 const NO_KEY = "This needs one setting in Vercel first: SUPABASE_SERVICE_ROLE_KEY. Add it, redeploy, then try again.";
 
@@ -46,7 +46,7 @@ export async function addClient(_prev: AddClientResult, form: FormData): Promise
     console.error("addClient invite", metaErr);
     return { id: data.user.id, name: full_name, error: "They're added, but the link didn't save. Open their profile and tap New invite link." };
   }
-  return { id: data.user.id, name: full_name, link: inviteUrl(invite.token) };
+  return { id: data.user.id, name: full_name, link: inviteUrl(invite.token, await siteOrigin()) };
 }
 
 export type InviteLinkResult = { error?: string; link?: string };
@@ -65,7 +65,7 @@ export async function newInviteLink(_prev: InviteLinkResult, form: FormData): Pr
   const invite = newInvite(id.data);
   const { error: upErr } = await admin.auth.admin.updateUserById(id.data, { app_metadata: { added_by_coach: true, ...invite.meta } });
   if (upErr) return { error: "Couldn't make a new link. Please try again." };
-  return { link: inviteUrl(invite.token) };
+  return { link: inviteUrl(invite.token, await siteOrigin()) };
 }
 
 export type AcceptInviteResult = { error?: string };
