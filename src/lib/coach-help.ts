@@ -70,6 +70,26 @@ export const COACH_ARTICLES: CoachArticle[] = [
     checked: "2026-12-10",
   },
   {
+    slug: "exercise-demos",
+    title: "Exercise demos",
+    category: "training",
+    keywords: "demo video stock workoutx youtube film upload form technique match clip",
+    intro: ["Every exercise can show clients a short demo. Your own video plays first, then a stock clip, then a link."],
+    steps: [
+      "Go to Library, Exercises.",
+      "Tap Match stock demos to find a stock clip for your own exercises that don't have one.",
+      "Filter by To check, open each one, watch it and tap Looks right or pick another.",
+      "To use your own video instead, open the exercise and tap Upload my video.",
+    ],
+    tips: [
+      "The shared library already has stock clips set, so you only need to match exercises you or your clients added.",
+      "Clients see the female or male version of a stock clip to match them, where there's both.",
+    ],
+    link: { href: "/coach/library", label: "Open the Library" },
+    covers: ["src/app/coach/library/page.tsx", "src/app/coach/library/LibraryList.tsx", "src/app/coach/library/[id]/ExerciseEditor.tsx", "src/app/actions/demos.ts"],
+    checked: "2026-12-10",
+  },
+  {
     slug: "your-plan",
     title: "Your plan, card and invoices",
     category: "money",

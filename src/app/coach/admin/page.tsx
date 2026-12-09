@@ -2,6 +2,7 @@ import Link from "next/link";
 import { addressOf, coachState, loadAdminCoaches, requireAdmin } from "@/lib/admin-server";
 import { COACH_PLAN, monthlyValue, shortDate } from "@/lib/coach-billing";
 import { PLATFORM_DOMAIN } from "@/lib/brand";
+import { WorkoutXTest } from "./WorkoutXTest";
 
 export default async function AdminCoaches() {
   const { supabase } = await requireAdmin();
@@ -91,6 +92,7 @@ export default async function AdminCoaches() {
       <p className="muted small" style={{ margin: 0 }}>
         You see counts and settings only. Coaches&apos; clients, plans and messages stay private to them.
       </p>
+      <WorkoutXTest />
     </>
   );
 }
