@@ -254,8 +254,9 @@ export const COACH_ARTICLES: CoachArticle[] = [
     tips: [
       "Only delete when someone asks for their data to be deleted, or 12 months after they leave, as the privacy policy says.",
       "Delete removes their account, answers, plans, logs, check-ins, messages, photos and videos for good.",
+      "Clients can ask from Help > Delete my account. It arrives in Support as \"Please delete my account\". Cancel any card subscription first, then delete them within 30 days.",
     ],
-    covers: ["src/components/ManageClient.tsx", "src/components/StatusControl.tsx", "src/app/actions/coach.ts"],
+    covers: ["src/components/ManageClient.tsx", "src/components/StatusControl.tsx", "src/app/actions/coach.ts", "src/app/app/delete-account/page.tsx", "src/app/actions/account.ts"],
     checked: "2026-12-09",
   },
 ];

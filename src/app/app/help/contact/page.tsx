@@ -29,7 +29,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         Contact support<span>I&apos;ll reply within 2 working days</span>
       </h1>
       <p className="alert ok small" style={{ margin: 0 }}>
-        Support covers the app, billing and how your plan works. Personal coaching advice is part of <Link href="/app/join-coaching">coaching with me</Link>.
+        Support covers the app, billing and how your plan works. Personal coaching advice is part of <span className="no-play"><Link href="/app/join-coaching">coaching with me</Link></span><span className="play-only">coaching with me</span>.
       </p>
       {error ? <p className="alert error small" style={{ margin: 0 }}>{error}</p> : null}
       {mode === "client" ? (

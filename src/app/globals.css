@@ -897,6 +897,17 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 @media (min-width: 960px) { .sup-grid { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
 .capp-top-right { display: flex; align-items: center; gap: 12px; }
 
+/* Google Play app (see src/lib/play.ts): no prices or buy buttons inside it. */
+.play-only {
+  display: none;
+}
+html[data-store="play"] .play-only {
+  display: contents;
+}
+html[data-store="play"] .no-play {
+  display: none !important;
+}
+
 /* Gym classes on Train: picker and type switch */
 .seg4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); }
 .seg4 button { padding: 8px 2px; min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-weight: 600; font-size: 13px; }

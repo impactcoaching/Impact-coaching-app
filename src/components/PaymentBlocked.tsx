@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { payNow } from "@/app/actions/payments";
-import { COACH_NAME } from "@/lib/brand";
+import { COACH_NAME, SITE_DOMAIN } from "@/lib/brand";
+import { PlayNote } from "@/components/PlayNote";
 import type { PayState } from "@/lib/payments";
 
 type Blocked = Extract<PayState, { state: "blocked" }>;
@@ -23,6 +24,12 @@ export function PaymentBlocked({ state, first, readOnly }: { state: Blocked; fir
       </h1>
       <div className="card">
         <p style={{ margin: 0 }}>{TEXT[state.reason]}</p>
+        {readOnly || state.reason === "paused" ? null : (
+          <PlayNote card={false}>
+            To pay, visit <b>{SITE_DOMAIN}</b> in your browser and sign in.
+          </PlayNote>
+        )}
+        <div className="no-play" style={{ display: "contents" }}>
         {readOnly ? null : state.reason === "failed" ? (
           <form action={payNow}>
             <button className="btn primary block">Pay now</button>
@@ -36,6 +43,7 @@ export function PaymentBlocked({ state, first, readOnly }: { state: Blocked; fir
             Payment details
           </Link>
         ) : null}
+        </div>
         <span className="muted small">Nothing you&apos;ve logged is lost.</span>
       </div>
       <Link
