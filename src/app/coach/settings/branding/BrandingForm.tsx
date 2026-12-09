@@ -80,6 +80,7 @@ export function BrandingForm({ row, defaults: d, disabled }: { row: BrandRow | n
   const [back, setBack] = useState<Back>("dark");
   const [busy, setBusy] = useState<"" | "icon" | "logo">("");
   const [upErr, setUpErr] = useState("");
+  const [iconFromLogo, setIconFromLogo] = useState(false);
 
   // Uploads change hidden boxes, which don't fire events: tell the Save button something changed.
   useEffect(() => {
@@ -126,6 +127,13 @@ export function BrandingForm({ row, defaults: d, disabled }: { row: BrandRow | n
         setIconDir(base);
       } else {
         await put("logo.png", drawLogo(img));
+        // No app icon yet: make one from the logo too, so the home screen matches. A separate icon can still be chosen.
+        if (!iconDir) {
+          const bg = back === "accent" ? shown.accent : BACKS[back];
+          for (const i of ICONS) await put(i.name, drawIcon(img, i.size, i.pad, bg));
+          setIconDir(base);
+          setIconFromLogo(true);
+        }
         setLogo(`${base}/logo.png`);
       }
     } catch (e) {
@@ -237,7 +245,7 @@ export function BrandingForm({ row, defaults: d, disabled }: { row: BrandRow | n
           </div>
           <div className="card stack" style={{ gap: 10 }}>
             <div>
-              <b>Logo</b> <span className="muted small">optional, on the sign-in and welcome screens</span>
+              <b>Logo</b> <span className="muted small">optional, top left of every screen and on the sign-in screen</span>
             </div>
             {shown.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -255,6 +263,7 @@ export function BrandingForm({ row, defaults: d, disabled }: { row: BrandRow | n
               ) : null}
             </div>
           </div>
+          {iconFromLogo ? <p className="muted small">Your app icon has been made from your logo too. Choose a different picture under App icon if you&apos;d rather.</p> : null}
           {upErr ? <p className="alert error">{upErr}</p> : null}
           {state?.error ? <p className="alert error">{state.error}</p> : null}
           {state?.ok ? <p className="alert ok">{state.ok}</p> : null}
@@ -265,10 +274,17 @@ export function BrandingForm({ row, defaults: d, disabled }: { row: BrandRow | n
       <aside className="brandset-preview" aria-label="Preview" style={vars}>
         <span className="seg-lbl">Preview</span>
         <div className="brandset-phone">
-          <span className="brand">
-            {shown.mark}
-            <b>.</b>
-          </span>
+          {shown.logo ? (
+            <span className="brand brand-logo">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={shown.logo} alt="" />
+            </span>
+          ) : (
+            <span className="brand">
+              {shown.mark}
+              <b>.</b>
+            </span>
+          )}
           <span className="eyebrow" style={{ marginTop: 18 }}>Hi Sophie</span>
           <h1 style={{ fontSize: 34 }}>
             Today<span>leg day</span>
