@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 };
 
 // Step 2 of coach sign-up: their email is confirmed, now make the business and add a card.
-export default async function CoachFinish({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string }> }) {
+export default async function CoachFinish({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string; why?: string }> }) {
   const { user, profile } = await requireProfileAnyAccess();
   const sp = await searchParams;
   const m = user.user_metadata ?? {};
@@ -47,7 +47,12 @@ export default async function CoachFinish({ searchParams }: { searchParams: Prom
         never in the app.
       </p>
       {sp.cancelled ? <p className="alert">No card added yet. Your account is saved, so carry on whenever you&apos;re ready.</p> : null}
-      {err ? <p className="alert error">{err}</p> : null}
+      {err ? (
+        <p className="alert error">
+          {err}
+          {sp.why ? <span className="small" style={{ display: "block", opacity: 0.7, marginTop: 6 }}>Details: {sp.why.slice(0, 140)}</span> : null}
+        </p>
+      ) : null}
       <form action={finishCoachSignup} className="stack" style={{ gap: 8 }}>
         <button className="btn primary block" name="plan" value={plan}>
           Add card and start
