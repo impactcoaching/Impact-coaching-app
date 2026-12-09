@@ -2,6 +2,7 @@
 // comes back from Stripe's checkout page (so the app knows straight away even if the webhook is slow or failing).
 import { adminClient } from "@/lib/supabase/admin";
 import { stripe, type StripeSubscription } from "@/lib/stripe";
+import { saveCoachSubscription } from "@/lib/coach-billing-server";
 
 const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
 const KNOWN = new Set(["incomplete", "incomplete_expired", "trialing", "active", "past_due", "unpaid", "canceled", "paused"]);
@@ -9,6 +10,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const LIVE = new Set(["trialing", "active", "past_due", "unpaid"]);
 
 export async function saveSubscription(sub: StripeSubscription, clientHint?: string | null) {
+  // A coach paying for the app (0080), not a client paying a coach.
+  if (sub.metadata?.kind === "coach") return saveCoachSubscription(sub);
   const db = adminClient();
   if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
   // Find whose it is: the subscription id we stored, else the client id we put on it at checkout.

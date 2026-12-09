@@ -45,7 +45,9 @@ export async function sendCoachEnquiry(form: FormData) {
   let saved = false;
   const admin = adminClient();
   if (admin) {
-    const { data: coach } = await admin.from("profiles").select("id").eq("role", "coach").order("created_at").limit(1).maybeSingle();
+    // The platform owner's business (0078); before that, the first coach account.
+    const { data: owner } = await admin.from("coaches").select("id").eq("is_owner", true).maybeSingle();
+    const { data: coach } = owner ? { data: owner } : await admin.from("profiles").select("id").eq("role", "coach").order("created_at").limit(1).maybeSingle();
     if (coach) {
       const today = new Date().toISOString().slice(0, 10);
       const { error } = await admin.from("coach_tasks").insert({
