@@ -6,5 +6,5 @@
 - Every text input must be at least 16px on touch screens (iPhone Safari zoom bug). globals.css handles this; don't override it.
 - Intensifiers sit beside their set (side panel), never as rows underneath.
 - Peak week, water and sodium are coach-set only. AI features must never suggest water or sodium changes.
-- Every new table needs row level security: client sees own rows, coach (public.is_coach()) sees all.
+- Every new table needs row level security: client sees own rows, and only THEIR coach sees them. Coaches are separate businesses (0078), so never write a bare `public.is_coach()` in a rule. Client rows: `client_id = auth.uid() or client_id = any ((select public.my_client_ids())::uuid[])`. Coach-owned rows: add `coach_id uuid references public.coaches(id) default public.default_coach_id()` and use `public.is_coach_of(coach_id)`. Security definer functions that take a client id check `public.is_my_client(id)`. Shared library rows (exercises, foods, help) change only with `public.is_platform_admin()`. Run supabase/tests/coach_separation_test.sql on a test database (see docs/coach-separation.md).
 - Run `npm run typecheck` and `npm run build` before pushing.

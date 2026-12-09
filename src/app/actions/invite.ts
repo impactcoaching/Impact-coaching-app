@@ -20,7 +20,7 @@ const addSchema = z.object({
 
 /** Adam adds a client himself. Makes their account (no password yet) and gives him a link to send them. */
 export async function addClient(_prev: AddClientResult, form: FormData): Promise<AddClientResult> {
-  await requireCoach();
+  const { profile } = await requireCoach();
   const parsed = addSchema.safeParse({ full_name: form.get("full_name"), email: form.get("email") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const admin = adminClient();
@@ -30,7 +30,8 @@ export async function addClient(_prev: AddClientResult, form: FormData): Promise
   const { data, error } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,
-    user_metadata: { full_name, start: "apply" },
+    // coach_id: the new client joins this coach's business, not just the app's first coach (0078).
+    user_metadata: { full_name, start: "apply", ...(profile.coach_id ? { coach_id: profile.coach_id } : {}) },
     app_metadata: { added_by_coach: true },
   });
   if (error || !data.user) {

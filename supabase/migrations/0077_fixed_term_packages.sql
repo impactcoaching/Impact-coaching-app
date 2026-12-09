@@ -1,6 +1,7 @@
 -- Fixed-term packages (e.g. the New Year 10-week shred): one payment for a set number of weeks, a start date,
 -- a limited number of spots and a public join page (/offer/<slug>, or /shred). Builds on 0068 (coaching payments).
 -- Safe to run more than once. Run on BOTH databases (Adam's app and the coach-trial copy).
+-- Works before or after 0078 (coach businesses): if 0078 has run, the end of this file applies its per-coach rules.
 
 -- ---------- packages: ongoing (monthly) or fixed term ----------
 alter table public.packages add column if not exists kind text not null default 'ongoing';
@@ -68,6 +69,10 @@ begin
   if found and b.package_id = p.id then return 'already'; end if;
   -- Someone already set up by the coach on another package keeps it: the coach moves them.
   if found and b.package_id is not null then return 'already'; end if;
+  -- With coach businesses (0078), only your own coach's packages. to_jsonb reads coach_id without needing the column.
+  if (to_jsonb(p) ->> 'coach_id') is distinct from (select to_jsonb(pr) ->> 'coach_id' from public.profiles pr where pr.id = auth.uid()) then
+    return 'none';
+  end if;
   if (p.opens_on is not null and current_date < p.opens_on) or (p.closes_on is not null and current_date > p.closes_on) then return 'closed'; end if;
   -- One claim at a time per package, so two people can't take the last spot together.
   perform pg_advisory_xact_lock(hashtext(p.id::text));
@@ -135,3 +140,20 @@ grant execute on function public.on_fixed_term() to authenticated;
 drop policy if exists "packages: client reads carry-on" on public.packages;
 create policy "packages: client reads carry-on" on public.packages for select
   using (kind = 'ongoing' and active and public.on_fixed_term());
+
+-- ---------- after 0078 (coach businesses): per-coach rules ----------
+-- 0078 patches these itself when 0077 ran first. When 0077 runs after it, do the same here.
+do $$
+declare
+  def text;
+begin
+  if to_regprocedure('public.is_my_client(uuid)') is null or to_regprocedure('public.my_coach_id()') is null then return; end if;
+  def := pg_get_functiondef('public.payment_blocked(uuid)'::regprocedure);
+  if def ~ 'public\.is_coach\(\)' then
+    execute regexp_replace(def, 'public\.is_coach\(\)', 'public.is_my_client(uid)', 'g');
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'packages' and column_name = 'coach_id') then
+    execute 'alter policy "packages: client reads carry-on" on public.packages
+               using (kind = ''ongoing'' and active and coach_id = public.my_coach_id() and public.on_fixed_term())';
+  end if;
+end $$;
