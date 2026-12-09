@@ -146,20 +146,69 @@ export async function probeWorkoutX(): Promise<string> {
   return out.join("\n");
 }
 
+// Our names and WorkoutX's often differ in small ways. These turn ours into the more common wording.
+const SYNONYMS: [RegExp, string][] = [
+  [/\bsingle[- ]arm\b/gi, "one arm"],
+  [/\bsingle[- ]leg\b/gi, "one leg"],
+  [/\bez[- ]bar\b/gi, "ez barbell"],
+  [/\bdb\b/gi, "dumbbell"],
+  [/\bbb\b/gi, "barbell"],
+  [/\brdl\b/gi, "romanian deadlift"],
+  [/\bskull ?crushers?\b/gi, "lying triceps extension"],
+  [/\bpushdown\b/gi, "triceps pushdown"],
+  [/\bkickback\b/gi, "triceps kickback"],
+  [/\bhip thrusts?\b/gi, "hip thrust"],
+  [/\bpull[- ]?ups?\b/gi, "pull up"],
+  [/\bchin[- ]?ups?\b/gi, "chin up"],
+  [/\bpush[- ]?ups?\b/gi, "push up"],
+  [/\bsit[- ]?ups?\b/gi, "sit up"],
+  [/\bdips\b/gi, "dip"],
+  [/\bflyes\b/gi, "fly"],
+];
+const KIT = /\b(machine|dumbbells?|barbell|cable|seated|standing|lying|smith|banded|band|kettlebell|weighted|bodyweight)\b/gi;
+
+/** Words of a name, lower case, singular, for comparing ours with theirs. */
+function words(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 1)
+    .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+}
+
 /** Pick the best match for one of our exercise names, trying simpler names if the full one finds nothing. */
 export async function bestWorkoutXMatch(name: string): Promise<{ female: string | null; male: string | null; name: string } | null> {
-  const tries = [name, name.replace(/[-°]/g, " ").replace(/\b(machine|dumbbell|barbell|cable|seated|standing|lying)\b/gi, "").replace(/\s+/g, " ").trim()];
-  const words = name.split(/[\s-]+/).filter(Boolean);
-  if (words.length > 2) tries.push(words.slice(-2).join(" "));
-  for (const t of [...new Set(tries)].filter((t) => t.length >= 3)) {
-    const found = await searchWorkoutX(t, 10);
-    if (!found.length) continue;
-    const wanted = new Set(name.toLowerCase().split(/[\s-]+/));
-    const score = (x: WxExercise) => x.name.toLowerCase().split(/[\s-]+/).filter((w) => wanted.has(w)).length - x.name.length / 100;
+  const plain = name.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  let swapped = plain;
+  for (const [re, to] of SYNONYMS) swapped = swapped.replace(re, to);
+  const noKit = swapped.replace(KIT, "").replace(/\s+/g, " ").trim();
+  const w = plain.split(/[\s-]+/).filter(Boolean);
+  const tries = [plain, plain.replace(/-/g, " "), swapped, noKit];
+  if (w.length > 2) tries.push(w.slice(-2).join(" "));
+
+  const wanted = new Set([...words(plain), ...words(swapped)]);
+  const core = words(plain).at(-1) ?? "";
+  // Shared words count; a missing main word (squat, row, curl) or extra words count against.
+  const score = (x: WxExercise) => {
+    const theirs = words(x.name);
+    const shared = theirs.filter((t) => wanted.has(t)).length;
+    return shared + (theirs.includes(core) ? 1 : -2) - (theirs.length - shared) * 0.3;
+  };
+  const pick = (found: WxExercise[], min: number) => {
     const best = [...found].sort((a, b) => score(b) - score(a))[0];
-    const female = best.model === "female" ? best.id : best.model === "male" ? best.counterpartId : null;
-    const male = best.model === "male" ? best.id : best.model === "female" ? best.counterpartId : best.id;
-    return { female, male, name: best.name };
+    return best && score(best) >= min ? best : null;
+  };
+
+  let best: WxExercise | null = null;
+  for (const t of [...new Set(tries.map((t) => t.toLowerCase()))].filter((t) => t.length >= 3)) {
+    best = pick(await searchWorkoutX(t, 20), 1);
+    if (best) break;
   }
-  return null;
+  // Last go: everything with the main movement word, and only take a close one.
+  if (!best && core.length >= 3) best = pick(await searchWorkoutX(core, 50), Math.min(3, wanted.size + 1));
+  if (!best) return null;
+  const female = best.model === "female" ? best.id : best.model === "male" ? best.counterpartId : null;
+  const male = best.model === "male" ? best.id : best.model === "female" ? best.counterpartId : best.id;
+  return { female, male, name: best.name };
 }
