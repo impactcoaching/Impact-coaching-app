@@ -14,6 +14,8 @@ export type Profile = {
   country: string | null;
   time_zone: string | null;
   intro_seen_at?: string | null;
+  /** Which coach business this person belongs to (0078). The head coach's user id. */
+  coach_id?: string | null;
 };
 
 /** The signed-in person and their profile, or a redirect to sign-in. Shared by the layout and page in one request. */
