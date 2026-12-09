@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit, requireAdmin } from "@/lib/admin-server";
 import { FEATURE_KEYS } from "@/lib/features";
+import { cleanVideoUrl } from "@/lib/onboarding";
 import { stripe } from "@/lib/stripe";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -115,4 +116,17 @@ export async function endAnnouncement(form: FormData) {
   const { error } = await supabase.from("announcements").update({ ends_at: new Date().toISOString() }).eq("id", id.data);
   if (!error) await audit(user.id, null, "announcement_end", { id: id.data });
   revalidatePath("/coach", "layout");
+}
+
+/** The welcome video new coaches see on their set-up list (0082). Empty removes it. */
+export async function saveWelcomeVideo(_: AdminState, form: FormData): Promise<AdminState> {
+  const { supabase, user } = await admin();
+  const raw = String(form.get("url") ?? "").trim();
+  const url = raw ? cleanVideoUrl(raw) : null;
+  if (raw && !url) return { error: "Paste the full link, starting https://" };
+  const { error } = await supabase.from("platform_settings").upsert({ key: "welcome_video", value: url, updated_at: new Date().toISOString() });
+  if (error) return { error: "Couldn't save that. Has 0082 been run?" };
+  await audit(user.id, null, "welcome_video", { url });
+  revalidatePath("/coach", "layout");
+  return { ok: url ? "Saved. New coaches see it on their set-up list." : "Removed." };
 }

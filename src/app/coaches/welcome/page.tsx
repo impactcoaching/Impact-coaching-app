@@ -41,11 +41,9 @@ export default async function CoachWelcome({ searchParams }: { searchParams: Pro
           Open my app
         </a>
       ) : null}
-      <ol className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
-        <li>Turn on two-step sign-in in Settings.</li>
-        <li>Add your name, colour, logo and app icon in Settings › Branding.</li>
-        <li>Add your first client from Clients › Add client.</li>
-      </ol>
+      <p className="small muted" style={{ margin: 0 }}>
+        Once you&apos;re signed in, your Dashboard has a short set-up list that walks you through the rest.
+      </p>
     </main>
   );
 }

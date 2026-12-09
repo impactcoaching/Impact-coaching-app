@@ -2,17 +2,16 @@ import { requireAdmin } from "@/lib/admin-server";
 import { endAnnouncement } from "@/app/actions/admin";
 import { shortDate } from "@/lib/coach-billing";
 import { AnnouncementForm } from "./AnnouncementForm";
+import { WelcomeVideoForm } from "./WelcomeVideoForm";
 
 type Row = { id: string; body: string; link: string | null; starts_at: string; ends_at: string | null };
 
 export default async function AdminAnnouncements() {
   const { supabase } = await requireAdmin();
-  const { data, error } = await supabase
-    .from("announcements")
-    .select("id, body, link, starts_at, ends_at")
-    .order("created_at", { ascending: false })
-    .limit(30)
-    .returns<Row[]>();
+  const [{ data, error }, { data: video }] = await Promise.all([
+    supabase.from("announcements").select("id, body, link, starts_at, ends_at").order("created_at", { ascending: false }).limit(30).returns<Row[]>(),
+    supabase.from("platform_settings").select("value").eq("key", "welcome_video").maybeSingle<{ value: string | null }>(),
+  ]);
   const now = Date.now();
   const live = (data ?? []).filter((a) => !a.ends_at || Date.parse(a.ends_at) > now);
   const past = (data ?? []).filter((a) => a.ends_at && Date.parse(a.ends_at) <= now);
@@ -43,6 +42,8 @@ export default async function AdminAnnouncements() {
           {shortDate(a.starts_at)}: {a.body}
         </div>
       ))}
+      <h2 style={{ marginBottom: 0 }}>New coaches</h2>
+      <WelcomeVideoForm url={video?.value ?? null} />
     </>
   );
 }

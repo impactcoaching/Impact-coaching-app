@@ -73,7 +73,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     title: "Your first 10 minutes",
     category: "start",
     keywords: "start begin new setup set up first day welcome checklist onboarding",
-    intro: ["Six quick jobs and you're ready for your first client."],
+    intro: ["Six quick jobs and you're ready for your first client. A new account shows them as a Get set up list on the Dashboard: some tick themselves, tap the circle for the rest."],
     steps: [
       "Turn on two-step sign-in in Settings. It keeps your clients' data safe if your password ever leaks.",
       "Add your name, colour, logo and app icon in Settings > Branding, so clients see your business from day one.",
@@ -82,8 +82,9 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Add yourself a test client, or add your first real one, from Clients > Add client.",
       "Open that client and tap View as client to see exactly what they'll see.",
     ],
+    tips: ["Hide the list any time from its bottom corner. It goes by itself once everything is ticked."],
     link: { href: "/coach/settings#two-step", label: "Start with two-step sign-in" },
-    covers: ["src/app/coach/settings/page.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/modes.ts"],
+    covers: ["src/app/coach/settings/page.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/modes.ts", "src/components/SetupChecklist.tsx", "src/lib/onboarding.ts"],
     checked: "2026-12-09",
   },
   {

@@ -10,6 +10,7 @@ const LABEL: Record<string, string> = {
   extend_trial: "Extended free month",
   announcement: "Posted announcement",
   announcement_end: "Took down announcement",
+  welcome_video: "Changed welcome video",
 };
 
 function summary(r: Row) {
