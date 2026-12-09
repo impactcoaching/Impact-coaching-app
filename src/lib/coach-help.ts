@@ -51,7 +51,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     title: "Your plan, card and invoices",
     category: "money",
     keywords: "billing plan subscription card invoice receipt cancel payment failed read only locked free month trial price",
-    intro: ["Your first month is free. After that you pay monthly or yearly by card, handled by Stripe."],
+    intro: ["Pay monthly (first month free) or yearly (paid upfront, two months free) by card, handled by Stripe."],
     steps: [
       "Go to Billing (on a phone, it's on the Dashboard).",
       "Tap Change card, see invoices or cancel to open Stripe's secure page.",

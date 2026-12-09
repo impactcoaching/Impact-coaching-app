@@ -24,8 +24,8 @@ export const AGREEMENT_PARTS: { title: string; intro?: string; sections: Agreeme
       {
         h: "2. Free month and fees",
         p: [
-          "2.1 Your first month is free. We take your card at sign-up, and nothing is charged until the free month ends. Cancel before then and you pay nothing.",
-          "2.2 After that the fee is NZ$109 a month, charged monthly in advance, or NZ$1,090 a year, charged yearly in advance, whichever you choose. Payment is by card through our payment provider, Stripe. Your bank converts it if your card isn't in NZ dollars.",
+          "2.1 On the monthly plan your first month is free. We take your card at sign-up, and nothing is charged until the free month ends. Cancel before then and you pay nothing. The yearly plan has no free month: it is paid in full when you sign up.",
+          "2.2 After that the fee is NZ$109 a month, charged monthly in advance, or NZ$1,090 a year, paid in full at sign-up and then yearly in advance, whichever you choose. Payment is by card through our payment provider, Stripe. Your bank converts it if your card isn't in NZ dollars.",
           "2.3 While you stay subscribed, your price stays the same: NZ$109 a month, or NZ$1,090 a year when your year renews. For anyone else, we give at least 30 days' notice of any price change.",
           "2.3a If you cancel, your app stays open to the end of the month or year you've paid for. We don't refund part-used months or years.",
           "2.4 If a payment fails, you have 7 days to update your card. After that your app becomes read only (you and your clients can still sign in and see everything, but nothing new can be saved) until payment goes through. Nothing is deleted.",

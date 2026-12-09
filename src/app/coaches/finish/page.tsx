@@ -34,7 +34,8 @@ export default async function CoachFinish({ searchParams }: { searchParams: Prom
         Hi {first}
       </span>
       <h1>
-        Add your card<span>start your free month</span>
+        {plan === "year" ? "Pay for your year" : "Add your card"}
+        <span>{plan === "year" ? "12 months, paid today" : "start your free month"}</span>
       </h1>
       <div className="card stack" style={{ gap: 6 }}>
         <b>{String(m.business_name ?? "Your business")}</b>
@@ -43,18 +44,20 @@ export default async function CoachFinish({ searchParams }: { searchParams: Prom
         </span>
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Free for {COACH_PLAN.trialDays} days, then {priceLine(plan)}. Cancel any time before then and you pay nothing. Your card goes on Stripe&apos;s secure page,
-        never in the app.
+        {plan === "year"
+          ? `NZ$${COACH_PLAN.yearlyNzd.toLocaleString("en-NZ")} is taken from your card today and covers 12 months, so you get 2 months free. It renews each year unless you cancel.`
+          : `Free for ${COACH_PLAN.trialDays} days, then ${priceLine(plan)}. Cancel any time before then and you pay nothing.`}{" "}
+        Your card goes on Stripe&apos;s secure page, never in the app.
       </p>
       {sp.cancelled ? <p className="alert">No card added yet. Your account is saved, so carry on whenever you&apos;re ready.</p> : null}
       {err ? <p className="alert error">{err}</p> : null}
       <form action={finishCoachSignup} className="stack" style={{ gap: 8 }}>
         <button className="btn primary block" name="plan" value={plan}>
-          Add card and start
+          {plan === "year" ? `Pay NZ$${COACH_PLAN.yearlyNzd.toLocaleString("en-NZ")} now` : "Add card and start free month"}
         </button>
         {yearly ? (
           <button className="link small" name="plan" value={other} style={{ alignSelf: "center" }}>
-            Or pay {priceLine(other)} instead
+            {other === "year" ? `Or pay ${priceLine("year")} upfront instead` : `Or start a free month, then ${priceLine("month")}`}
           </button>
         ) : null}
       </form>

@@ -66,7 +66,7 @@ export default async function CoachBilling({ searchParams }: { searchParams: Pro
           </button>
           {yearly ? (
             <button className="btn" name="plan" value="year">
-              Or {priceLine("year")} (two months free)
+              Or pay {priceLine("year")} upfront today (2 months free)
             </button>
           ) : null}
         </form>
