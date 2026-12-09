@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { headers } from "next/headers";
 import { Brand } from "@/components/Brand";
 import { Icon } from "@/components/Icons";
@@ -22,6 +22,7 @@ import { loadFeatures } from "@/lib/features-server";
 import { featureForPath } from "@/lib/features";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
+  const { SITE_DOMAIN } = await getBrand();
   const { supabase, profile, mode } = await requireClientView();
   if (mode === "client" && profile.status === "signing_up") redirect("/welcome");
   if (mode === "client" && profile.status === "ended") redirect("/ended");

@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 type T = { kcal?: number; steps?: number; cardio?: number };
 export type ReviewView = { created_at: string; outcome: string; before: T; after: T; message: string; offer_break: boolean };
@@ -13,6 +15,7 @@ const n = (v: number | undefined, unit: string) => (v == null ? "–" : `${v.toL
 
 /** The result of a self-guided review: what changed and why, in plain words. */
 export function SelfGuidedReview({ review, breakAction, nextOn }: { review: ReviewView; breakAction?: (form: FormData) => void; nextOn?: string }) {
+  const { COACH_NAME } = useBrand();
   const changed = review.outcome === "change" || review.outcome === "break";
   return (
     <div className="stack">

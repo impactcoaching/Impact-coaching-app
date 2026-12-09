@@ -16,9 +16,10 @@ import { copyWorkout, startEmptyWorkout } from "@/app/actions/own-plans";
 import { ClientTrainDays } from "@/components/TrainDays";
 import { loadDaySessions, usualDays } from "@/lib/training-days-server";
 import { canSwapUpperLower } from "@/lib/training-days";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, profile, mode } = await requireClientView();
   const sp = await searchParams;
   const today = todayIn(profile.time_zone);

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveRecoveryCheck } from "@/app/actions/stage";
 import { PERIOD_LABEL, type PeriodAnswer } from "@/lib/stage";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 const KEYS = [
   { k: "hunger", label: "Hunger", low: "Not hungry", high: "Starving" },
@@ -15,6 +15,7 @@ type Scores = { hunger: number; energy: number; mood: number; sleep: number };
 
 /** A 30 second weekly check after a show. Adam sees it on the client's Stage page. */
 export function FeelCheck({ weekStart, saved, askPeriod, readOnly }: { weekStart: string; saved: (Scores & { period: string | null }) | null; askPeriod: boolean; readOnly: boolean }) {
+  const { COACH_NAME } = useBrand();
   const [s, setS] = useState<Scores>({ hunger: saved?.hunger ?? 5, energy: saved?.energy ?? 5, mood: saved?.mood ?? 5, sleep: saved?.sleep ?? 5 });
   const [period, setPeriod] = useState<PeriodAnswer | null>((saved?.period as PeriodAnswer | null) ?? null);
   const [editing, setEditing] = useState(!saved);

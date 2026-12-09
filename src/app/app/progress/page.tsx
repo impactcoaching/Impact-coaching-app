@@ -5,9 +5,10 @@ import { hasConsent } from "@/lib/checkins-server";
 import { PhotoCompare, type Photo } from "@/components/PhotoCompare";
 import { allowPhotos } from "@/app/actions/checkins";
 import { AddPhotos } from "./AddPhotos";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function ProgressPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user } = await requireClientView();
   const [{ data: rows }, { data: settings }, { data: intake }, allowed] = await Promise.all([
     supabase.from("progress_photos").select("id, pose, taken_on, path").eq("client_id", user.id).order("taken_on", { ascending: false }).limit(300),

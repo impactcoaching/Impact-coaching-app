@@ -1,4 +1,3 @@
-import { COACH_NAME } from "@/lib/brand";
 // The 14-day free trial: lengths, prices and the joining offer, in one place.
 
 export const TRIAL_DAYS = 14;
@@ -38,9 +37,9 @@ export const PLANS = [
 ] as const;
 
 export const TRIAL_INCLUDES = [
-  `Workouts written for you by ${COACH_NAME}, with the full tracker`,
+  "Workouts written for you by {coach}, with the full tracker",
   "Food logging with supermarket foods",
-  `A check-in with a video reply from ${COACH_NAME}`,
+  "A check-in with a video reply from {coach}",
   "Starting progress photos, if you'd like",
 ];
 

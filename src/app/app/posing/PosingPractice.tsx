@@ -5,7 +5,8 @@ import { deletePosingLog, logPosing, sendPosingRound } from "@/app/actions/stage
 import { uploadFile } from "@/lib/upload";
 import { NumField } from "@/components/NumField";
 import { HOLD_CHOICES, MARK_LABEL, type PoseMark } from "@/lib/stage";
-import { COACH_NAME, HE, HIS, cap } from "@/lib/brand";
+import { cap } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 export type RoundView = {
   id: string;
@@ -33,6 +34,7 @@ export function PosingPractice(props: {
   rounds: RoundView[];
   canSend: boolean;
 }) {
+  const { COACH_NAME, HE, HIS } = useBrand();
   const { poses, target, logs, weekDates, today } = props;
   const [hold, setHold] = useState(props.hold);
   const [live, setLive] = useState(-1);
@@ -240,6 +242,7 @@ export function PosingPractice(props: {
 }
 
 function SendRound({ userId }: { userId: string }) {
+  const { COACH_NAME, HIS } = useBrand();
   const [note, setNote] = useState("");
   const [state, setState] = useState<"idle" | "uploading" | "sending">("idle");
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);

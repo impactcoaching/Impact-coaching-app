@@ -11,7 +11,7 @@ import { addDays, isDate, menuWeekFor, menuWeeks, pickDayType, showsKj, todayIn,
 import { Diary, type LogRow, type SavedMeal } from "./Diary";
 import { SupplementsList } from "@/components/SupplementsList";
 import { readSupplements } from "@/lib/supplements";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { loadClientRecipes, recipeFoods } from "@/lib/recipes-server";
 
 type DayRow = Omit<DayType, "meals"> & {
@@ -26,6 +26,7 @@ type DayRow = Omit<DayType, "meals"> & {
 };
 
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, profile } = await requireClientView();
   const sp = await searchParams;
   const today = todayIn(profile.time_zone);

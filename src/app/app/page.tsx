@@ -29,7 +29,8 @@ import { nextCheckinOn, streak } from "@/lib/self-guided";
 import { StreakCard } from "@/components/home/StreakCard";
 import { UpgradeCard } from "@/components/home/UpgradeCard";
 import { upgradeNudge } from "@/lib/upgrade";
-import { COACH_NAME, HE, HIM, cap } from "@/lib/brand";
+import { cap } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { loadClientVault } from "@/lib/vault-server";
 import { isNew } from "@/lib/vault";
 import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
@@ -37,6 +38,7 @@ import { RoadmapCard } from "@/components/home/RoadmapCard";
 import { loadFeatures } from "@/lib/features-server";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+  const { COACH_NAME, HE, HIM } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   const sp = await searchParams;
   if (profile.status === "trial") return <TrialHome supabase={supabase} profile={profile} welcome={sp.welcome} readOnly={readOnly} />;

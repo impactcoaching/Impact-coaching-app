@@ -7,7 +7,7 @@ import { deleteCardioLog } from "@/app/actions/cardio";
 import { deleteOwnClass, logClass, updateClass, type ClassResult } from "@/app/actions/classes";
 import { CLASS_GROUPS, CLASS_TYPES, classTypeLabel, knownClassType, matchesClass, type ClassType } from "@/lib/classes";
 import { WEEKDAYS, weekOf, type CardioLog } from "@/lib/cardio";
-import { BRAND_SHORT, COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 export type OwnClass = { id: string; name: string; class_type: string };
 
@@ -42,6 +42,7 @@ type Picked = { name: string; type: ClassType; own: boolean };
 
 /** Pick from Your classes, Les Mills, City Fitness and everyday classes, or create your own. */
 function Picker({ own, onPick, onOwn }: { own: OwnClass[]; onPick: (p: Picked) => void; onOwn: (q: string) => void }) {
+  const { BRAND_SHORT } = useBrand();
   const [q, setQ] = useState("");
   const [more, setMore] = useState<Record<string, boolean>>({});
   const groups = useMemo(() => {
@@ -101,6 +102,7 @@ function Picker({ own, onPick, onOwn }: { own: OwnClass[]; onPick: (p: Picked) =
 
 /** Minutes, how hard and the day. Used to log a class and to fix one. */
 function LogForm({ picked, today, log, onDone, onChange }: { picked: Picked; today: string; log?: CardioLog; onDone: () => void; onChange: () => void }) {
+  const { COACH_NAME } = useBrand();
   const [state, action] = useActionState<ClassResult, FormData>(log ? updateClass : logClass, null);
   const [type, setType] = useState<ClassType>(picked.type);
   const [mins, setMins] = useState(String(log?.minutes ?? ""));

@@ -3,7 +3,7 @@ import { requireClientView } from "@/lib/auth";
 import { todayIn } from "@/lib/nutrition";
 import { daysUntil, litres, peakDate, peakLabel, shortDate, type PeakDay } from "@/lib/peak";
 import { currentPeakWeek } from "@/lib/peak-server";
-import { COACH_NAME, HIM } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 function Nums({ d }: { d: PeakDay }) {
   const items = [
@@ -31,6 +31,7 @@ function Nums({ d }: { d: PeakDay }) {
 }
 
 export default async function ClientPeak() {
+  const { COACH_NAME, HIM } = await getBrand();
   const { supabase, user, profile } = await requireClientView();
   const today = todayIn(profile.time_zone);
   const peak = await currentPeakWeek(supabase, user.id, today);

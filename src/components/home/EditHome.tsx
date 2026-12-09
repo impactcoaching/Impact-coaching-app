@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import { saveHomePrefs } from "@/app/actions/home";
 import { HOME_CARDS, cardOn, type HomeCardId, type HomeChoices } from "@/lib/home";
 import { Sheet } from "./Sheet";
+import { withCoach } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /** "Edit home": one switch per card. The weigh-in can't be switched off here. */
 export function EditHome({ choices: initial, variant, readOnly, selfGuided, hidden = [] }: { choices: HomeChoices; variant: "pill" | "wide"; readOnly: boolean; selfGuided?: boolean; hidden?: HomeCardId[] }) {
+  const { COACH_NAME } = useBrand();
   const [open, setOpen] = useState(false);
   const [choices, setChoices] = useState<HomeChoices>(initial);
   const [err, setErr] = useState("");
@@ -52,7 +55,7 @@ export function EditHome({ choices: initial, variant, readOnly, selfGuided, hidd
                 >
                   <span className="lab">
                     {c.name}
-                    <small>{c.hint}</small>
+                    <small>{withCoach(c.hint, COACH_NAME)}</small>
                   </span>
                   <span className="knob" aria-hidden="true" />
                 </button>

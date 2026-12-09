@@ -13,9 +13,10 @@ import { takeBreak } from "@/app/actions/self-guided";
 import { nextCheckinOn } from "@/lib/self-guided";
 import { PlanCheck } from "@/components/PlanCheck";
 import { loadPlanCheck } from "@/lib/plan-feedback-server";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ break?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   const sp = await searchParams;
   const selfGuided = profile.status === "self_guided";

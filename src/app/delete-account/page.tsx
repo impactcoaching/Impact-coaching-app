@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { BRAND_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
-import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Delete your account · Impact Coaching" };
 
 /** Public page for Google Play's account deletion URL. Works without signing in. */
-export default function DeleteAccountInfoPage() {
+export default async function DeleteAccountInfoPage() {
+  const { BRAND_NAME, CONTACT_EMAIL } = await getBrand();
   return (
     <main className="narrow policy">
       <Brand sub="COACHING" />

@@ -5,9 +5,10 @@ import { daysUntil, shortDate } from "@/lib/peak";
 import { recoveryPlan, seedPrepTasks, stageBasics } from "@/lib/stage-server";
 import { sortTasks, weeksOut, type PrepTask } from "@/lib/stage";
 import { PrepChecklist } from "./PrepChecklist";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function PrepPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   const { intake, competes, showDate } = await stageBasics(supabase, user.id);
   if (!competes) {

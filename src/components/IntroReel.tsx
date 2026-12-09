@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { markIntroSeen } from "@/app/actions/intro";
-import { BRAND_NAME, IS_IMPACT, WORDMARK } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /**
  * Optional video behind the intro. Leave as null for the animated scene alone.
@@ -15,6 +15,7 @@ const SCENE_MS = 3800;
 
 /** Plays once, the first time a client opens the app. Skippable. */
 export function IntroReel({ first }: { first: string }) {
+  const { BRAND_NAME, IS_IMPACT, WORDMARK } = useBrand();
   const [open, setOpen] = useState(true);
   const [ended, setEnded] = useState(false);
   const ref = useRef<HTMLVideoElement>(null);

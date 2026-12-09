@@ -8,11 +8,14 @@ import { SelfGuidedReview } from "@/components/SelfGuidedReview";
 import { CYCLE_PHASES, GENERAL, MEASUREMENTS, MODULES, PERIOD_CHANGES, SCALE_MAX, type ModuleKey, type Question } from "@/lib/checkins";
 import { uploadFile } from "@/lib/upload";
 import { NumField } from "@/components/NumField";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
+import { withCoach } from "@/lib/brand";
 
 type Vals = Record<string, string | number>;
 
-function Field({ q, value, onChange }: { q: Question; value: string | number | undefined; onChange: (v: string | number) => void }) {
+function Field({ q: raw, value, onChange }: { q: Question; value: string | number | undefined; onChange: (v: string | number) => void }) {
+  const { COACH_NAME } = useBrand();
+  const q = { ...raw, label: withCoach(raw.label, COACH_NAME) } as Question;
   if (q.kind === "scale")
     return (
       <div className="qblock">
@@ -99,6 +102,7 @@ export function CheckinForm({
   /** Self-guided: no Adam, an "ill or injured" tick, and the review result straight after sending. */
   selfGuided?: boolean;
 }) {
+  const { COACH_NAME } = useBrand();
   const [unwell, setUnwell] = useState(false);
   const [weight, setWeight] = useState(weekAverage != null ? weekAverage.toFixed(1) : "");
   const [answers, setAnswers] = useState<Vals>({});

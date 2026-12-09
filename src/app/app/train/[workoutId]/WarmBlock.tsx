@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import type { Block, Move } from "@/lib/warmups";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
+import { withCoach } from "@/lib/brand";
 
 export type BlockKind = "warmup" | "cooldown" | "mobility";
-const EYEBROW: Record<BlockKind, string> = { warmup: "Before you start", cooldown: "To finish", mobility: `From ${COACH_NAME} · optional` };
+const EYEBROW: Record<BlockKind, string> = { warmup: "Before you start", cooldown: "To finish", mobility: "From {coach} · optional" };
 
 /** A warm-up, cool-down or mobility block: tick through each move, or skip the lot. Not part of the set count. */
 export function WarmBlock({
@@ -31,6 +32,7 @@ export function WarmBlock({
   note?: string | null;
   adam?: boolean;
 }) {
+  const { COACH_NAME } = useBrand();
   const moves = block.steps.flatMap((s) => s.moves);
   const k = (i: number) => `${kind}:${i}`;
   const doneCount = moves.filter((_, i) => ticked[k(i)]).length;
@@ -60,7 +62,7 @@ export function WarmBlock({
     <section className="card stack wu-card">
       <div className="wu-head">
         <div>
-          <span className="eyebrow">{kind === "mobility" && !adam ? "Optional" : EYEBROW[kind]}</span>
+          <span className="eyebrow">{kind === "mobility" && !adam ? "Optional" : withCoach(EYEBROW[kind], COACH_NAME)}</span>
           <h2>{block.title}</h2>
         </div>
         <span className="wu-time">{kind === "mobility" ? `${block.minutes} min` : `about ${block.minutes} min`}</span>

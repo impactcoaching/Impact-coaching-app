@@ -11,7 +11,7 @@ import { needsGpCheck } from "@/lib/trial-server";
 import type { Profile } from "@/lib/auth";
 import { PlanPdf, registerPdfFonts } from "@/lib/pdf/PlanPdf";
 import { loadPdfData } from "@/lib/pdf/load";
-import { BRAND_SHORT } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +32,7 @@ function fail(status: number, message: string) {
 }
 
 export async function GET(req: Request) {
+  const brand = await getBrand();
   const sp = new URL(req.url).searchParams;
   const q = Query.safeParse({
     client: sp.get("client"),
@@ -92,11 +93,11 @@ export async function GET(req: Request) {
   stage.now = "loading the fonts";
   registerPdfFonts(path.join(process.cwd(), "src/lib/pdf/fonts"));
   stage.now = "laying out the pages";
-  const doc = createElement(PlanPdf, { data }) as unknown as React.ReactElement<DocumentProps>;
+  const doc = createElement(PlanPdf, { data: { ...data, brand } }) as unknown as React.ReactElement<DocumentProps>;
   const pdf = await renderToBuffer(doc);
 
   const what = p.kind === "workout" && data.workout ? data.workout.name : KIND_NAME[p.kind];
-  const name = `${BRAND_SHORT} - ${data.clientName} - ${what}.pdf`;
+  const name = `${brand.BRAND_SHORT} - ${data.clientName} - ${what}.pdf`;
   const ascii = name.replace(/[^\w .,()-]+/g, "").replace(/\s+/g, " ");
   return new Response(new Uint8Array(pdf), {
     headers: {

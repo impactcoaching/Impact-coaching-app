@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { logWeight, saveHomePrefs } from "@/app/actions/home";
 import { KG_PER_LB, average, stLb, weightDiffText, weightText, type WeightUnit } from "@/lib/home";
 import { Sheet } from "./Sheet";
-import { ACCENT, ACCENT_HI } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 type Log = { log_date: string; weight_kg: number };
 
@@ -16,6 +16,7 @@ function back(date: string, n: number) {
 }
 
 function Spark({ days, logs }: { days: string[]; logs: Map<string, number> }) {
+  const { ACCENT, ACCENT_HI } = useBrand();
   const pts = days.map((d, i) => ({ i, v: logs.get(d) })).filter((p): p is { i: number; v: number } => p.v != null);
   if (pts.length < 2) return null;
   const avg = days.map((d, i) => {

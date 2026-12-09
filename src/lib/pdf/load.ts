@@ -194,7 +194,7 @@ export type PdfRequest = {
 };
 
 /** Everything the PDF needs, or null when there's nothing to print. */
-export async function loadPdfData(supabase: SupabaseClient, req: PdfRequest): Promise<PdfData | null> {
+export async function loadPdfData(supabase: SupabaseClient, req: PdfRequest): Promise<Omit<PdfData, "brand"> | null> {
   const { data: who } = await supabase.from("profiles").select("full_name, country").eq("id", req.clientId).maybeSingle();
   if (!who) return null;
   const madeOn = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });

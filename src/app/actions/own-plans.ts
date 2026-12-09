@@ -11,11 +11,10 @@ import { SETS, workingSets } from "@/lib/own-plans";
 import { intensifier } from "@/lib/schemas";
 import { ownDaysOn } from "@/lib/own-days";
 import { ALL_EQUIPMENT, MUSCLES } from "@/lib/options";
-import { COACH_NAME } from "@/lib/brand";
 
 const uuid = z.string().uuid();
-const NEEDS_SQL = `This needs a quick update on ${COACH_NAME}'s side first. Please try again later.`;
-const PAID = `New things can't be saved on your account right now. See Account, or message ${COACH_NAME}.`;
+const NEEDS_SQL = `This needs a quick update on your coach's side first. Please try again later.`;
+const PAID = `New things can't be saved on your account right now. See Account, or message your coach.`;
 
 /** Own workouts are for every client. Adam's programme stays the plan; theirs sit alongside it in My workouts. */
 async function anyClient() {

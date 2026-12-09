@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { COACH_NAME } from "@/lib/brand";
 
 /** The cards a client can have on Home, in the order they show. The weigh-in is fixed (it can't be switched off by the client). */
 export const HOME_CARDS = [
@@ -8,10 +7,10 @@ export const HOME_CARDS = [
   { id: "streaks", name: "Your streaks", hint: "Weigh-ins and food logged this week", on: true, selfGuided: true },
   { id: "food", name: "Food today", hint: "What's left to eat today", on: true },
   { id: "workout", name: "Today's workout", hint: "Or rest day", on: true },
-  { id: "tiles", name: "Check-in and steps", hint: `When your check-in is due, and your steps if ${COACH_NAME} set a target`, on: true },
+  { id: "tiles", name: "Check-in and steps", hint: "When your check-in is due, and your steps if {coach} set a target", on: true },
   { id: "water", name: "Water", hint: "How much you've drunk today", on: true },
-  { id: "habits", name: "Habits", hint: `Tick off the habits ${COACH_NAME} pinned`, on: true },
-  { id: "supps", name: "Supplements", hint: `Tick off the supplements ${COACH_NAME} set`, on: true },
+  { id: "habits", name: "Habits", hint: "Tick off the habits {coach} pinned", on: true },
+  { id: "supps", name: "Supplements", hint: "Tick off the supplements {coach} set", on: true },
   { id: "week", name: "This week", hint: "Your week at a glance", on: false },
 ] as const;
 export type HomeCardId = (typeof HOME_CARDS)[number]["id"];

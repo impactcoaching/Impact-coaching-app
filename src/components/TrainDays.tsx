@@ -6,7 +6,7 @@ import { WEEKDAYS } from "@/lib/cardio";
 import { setMyTrainDays } from "@/app/actions/training-days";
 import { Sheet } from "@/components/home/Sheet";
 import { arrangeWeek, backToBack, cleanDays, clashes, dayList, muscleLine, pairText, shortName, type DaySession, type WeekRow } from "@/lib/training-days";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /** Seven day buttons, Monday first. */
 export function DayPicker({ value, onChange, disabled, name }: { value: number[]; onChange: (d: number[]) => void; disabled?: boolean; name?: string }) {
@@ -42,6 +42,7 @@ export function WeekList({ week, rests }: { week: WeekRow[]; rests?: boolean }) 
 
 /** What the preview means, in a line or two: clashes left, the swap, sessions or days spare. */
 export function WeekNotes({ days, sessions, canSwap, who = "you" }: { days: number[]; sessions: DaySession[]; canSwap: boolean; who?: "you" | string }) {
+  const { COACH_NAME } = useBrand();
   const { week, spare } = arrangeWeek(sessions, days);
   const left = clashes(week);
   const you = who === "you";

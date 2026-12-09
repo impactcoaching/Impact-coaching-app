@@ -1,21 +1,22 @@
 import Link from "next/link";
 import { payNow } from "@/app/actions/payments";
-import { COACH_NAME, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { PlayNote } from "@/components/PlayNote";
 import type { PayState } from "@/lib/payments";
 
 type Blocked = Extract<PayState, { state: "blocked" }>;
 
-const TEXT: Record<Blocked["reason"], string> = {
+const text = (COACH_NAME: string): Record<Blocked["reason"], string> => ({
   failed: "Your last payment didn't go through, so your plan is paused for now. Pay now and everything comes straight back, just as you left it.",
   ended: "Your coaching isn't paid at the moment, so your plan is paused for now. Pay and everything comes straight back, just as you left it.",
   unpaid: "Your coaching hasn't been paid yet, so your plan is paused for now. Pay and everything opens up straight away.",
   bank: "Your bank transfer hasn't come through yet, so your plan is paused for now. Once it's paid, everything comes straight back.",
   paused: `${COACH_NAME} has paused your plan for now. Get in touch and we'll get you sorted.`,
-};
+});
 
 /** What a coached client sees on Home when their plan is paused for payment (0068). Pay, or get help. */
-export function PaymentBlocked({ state, first, readOnly }: { state: Blocked; first: string; readOnly: boolean }) {
+export async function PaymentBlocked({ state, first, readOnly }: { state: Blocked; first: string; readOnly: boolean }) {
+  const { COACH_NAME, SITE_DOMAIN } = await getBrand();
   return (
     <>
       <span className="eyebrow">Hi {first}</span>
@@ -23,7 +24,7 @@ export function PaymentBlocked({ state, first, readOnly }: { state: Blocked; fir
         Your plan<span>is paused</span>
       </h1>
       <div className="card">
-        <p style={{ margin: 0 }}>{TEXT[state.reason]}</p>
+        <p style={{ margin: 0 }}>{text(COACH_NAME)[state.reason]}</p>
         {readOnly || state.reason === "paused" ? null : (
           <PlayNote card={false}>
             To pay, visit <b>{SITE_DOMAIN}</b> in your browser and sign in.

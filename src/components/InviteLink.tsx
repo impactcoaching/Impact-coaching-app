@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { INVITE_DAYS } from "@/lib/invite-days";
-import { BRAND_NAME, COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /** The link the coach sends a client they added, with quick ways to send it. */
 export function InviteLink({ link, name }: { link: string; name: string }) {
+  const { BRAND_NAME, COACH_NAME } = useBrand();
   const [copied, setCopied] = useState(false);
   const first = name.split(" ")[0] || "there";
   const message = `Hi ${first}, I've set you up on the ${BRAND_NAME} app. Tap this link to pick a password and fill in your details, then I'll get your plan built: ${link}\n\nThe link works for ${INVITE_DAYS} days.\n\n${COACH_NAME}`;

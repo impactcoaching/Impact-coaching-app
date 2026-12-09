@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { snoozeUpgrade } from "@/app/actions/upgrade";
 import type { UpgradeNudge } from "@/lib/upgrade";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const COPY = {
   stall: {
@@ -17,7 +17,8 @@ const COPY = {
 } as const;
 
 /** Self-guided only, now and then (see lib/upgrade.ts). "Not now" hides it for 8 weeks. */
-export function UpgradeCard({ kind, readOnly }: { kind: Exclude<UpgradeNudge, null>; readOnly: boolean }) {
+export async function UpgradeCard({ kind, readOnly }: { kind: Exclude<UpgradeNudge, null>; readOnly: boolean }) {
+  const { COACH_NAME } = await getBrand();
   const c = COPY[kind];
   return (
     <div className="card plan-main no-play" style={{ gap: 8 }}>

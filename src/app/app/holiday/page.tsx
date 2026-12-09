@@ -5,9 +5,10 @@ import { daysUntil } from "@/lib/peak";
 import { nextHoliday, stageBasics } from "@/lib/stage-server";
 import { HOLIDAY_SHOW_GUARD_DAYS } from "@/lib/stage";
 import { HolidayForm } from "./HolidayForm";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function HolidayPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   const today = todayIn(profile.time_zone);
   const [{ holiday, away }, { competes, showDate }] = await Promise.all([nextHoliday(supabase, user.id, today), stageBasics(supabase, user.id)]);

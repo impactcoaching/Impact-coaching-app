@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { deleteCardioLog, logCardio, saveSteps, updateCardioLog, type CardioResult } from "@/app/actions/cardio";
 import { CARDIO_KINDS, WEEKDAYS, ZONE_HELP, countedMinutes, dayName, intensityText, sessionMinutes, weekOf, type CardioLog, type CardioPlan, type CardioSession } from "@/lib/cardio";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 function Submit({ label, busy, primary = true }: { label: string; busy: string; primary?: boolean }) {
   const { pending } = useFormStatus();
@@ -221,6 +221,7 @@ export function CardioCard({
   logs: CardioLog[];
   stepsToday: number | null;
 }) {
+  const { COACH_NAME } = useBrand();
   const [open, setOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);

@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireClientView, requireCoach } from "@/lib/auth";
 import { CATEGORIES, TOPICS, helpPlanFor, usesSupportForm } from "@/lib/help";
 import { emailClientReply, emailCoachAboutRequest } from "@/lib/support-server";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const uuid = z.string().uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -70,6 +70,7 @@ export async function closeOwnRequest(form: FormData) {
 
 /** Adam replies. It shows in the client's app and goes to their email. Optionally starts a help article from it. */
 export async function replyToSupport(form: FormData) {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user } = await requireCoach();
   const id = uuid.safeParse(form.get("request_id"));
   if (!id.success) redirect("/coach/support");

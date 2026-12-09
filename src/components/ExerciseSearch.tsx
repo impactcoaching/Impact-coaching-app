@@ -5,7 +5,7 @@ import { InfoButton } from "@/components/ExerciseGuide";
 import { addOwnExercise } from "@/app/actions/own-plans";
 import { exerciseMatches } from "@/lib/exercise-search";
 import { MUSCLES } from "@/lib/options";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 export type LibExercise = { id: string; name: string; muscle: string; equipment: string[] };
 
@@ -14,6 +14,7 @@ export type LibExercise = { id: string; name: string; muscle: string; equipment:
  * With `canCreate`, a client can add their own exercise when it isn't there (only they and Adam see it).
  */
 export function ExerciseSearch({ library, onPick, busy, canCreate }: { library: LibExercise[]; onPick: (e: LibExercise) => void; busy?: boolean; canCreate?: boolean }) {
+  const { COACH_NAME } = useBrand();
   const [q, setQ] = useState("");
   const [made, setMade] = useState<LibExercise[]>([]);
   const [form, setForm] = useState<{ name: string; muscle: string } | null>(null);

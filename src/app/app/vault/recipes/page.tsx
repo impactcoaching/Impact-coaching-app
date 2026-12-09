@@ -1,5 +1,5 @@
 import { requireClientView } from "@/lib/auth";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { VaultTabs } from "@/components/VaultTabs";
 import { loadClientRecipes, recipeFoods } from "@/lib/recipes-server";
 import { recipePerServing } from "@/lib/recipes";
@@ -8,6 +8,7 @@ import { RecipeList } from "./RecipeList";
 
 /** The client's recipes: the ones shared with them, plus any in their plan. */
 export default async function ClientRecipesPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, profile } = await requireClientView();
   const { recipes, favourites, inPlan } = await loadClientRecipes(supabase, profile);
   const byId = new Map((await recipeFoods(supabase, recipes)).map((f) => [f.id, f]));
