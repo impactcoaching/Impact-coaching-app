@@ -28,7 +28,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
     { key: "twostep", label: "Turn on two-step sign-in", href: "/coach/settings#two-step", help: "two-step", done: f.twoStep },
     { key: "branding", label: "Add your colour, logo and app icon", href: "/coach/settings/branding", help: "branding", done: f.branded },
     { key: "video", label: "Watch the 2-minute welcome", href: f.videoUrl ?? undefined, done: !!f.ticks.video },
-    { key: "homescreen", label: "Put the app on your phone's home screen", help: "install-app", done: !!f.ticks.homescreen },
+    { key: "homescreen", label: "Put the app on your phone's home screen", href: "/coach/install", help: "install-app", done: !!f.ticks.homescreen },
     { key: "features", label: "Switch off anything you won't use", href: "/coach/settings", help: "features", done: !!f.ticks.features },
     { key: "client", label: "Add your first client (or a test one)", href: "/coach/clients/new", help: "add-client", done: f.hasClient },
     { key: "share", label: "Share your sign-up link", help: "sign-up-link", done: !!f.ticks.share },
