@@ -47,15 +47,38 @@ export const COACH_CATEGORIES: { key: CoachHelpCategory; label: string }[] = [
 
 export const COACH_ARTICLES: CoachArticle[] = [
   {
+    slug: "import-programme",
+    title: "Bring a programme over from another app",
+    category: "training",
+    keywords: "import move switch transfer kahunas hubfit trainerize truecoach everfit sheets excel pdf screenshot copy programme template",
+    intro: ["Turn a programme from your old app, a PDF, screenshots or a spreadsheet into a template. Nothing to type out again."],
+    steps: [
+      "Go to Library, Programmes and tap Import a programme.",
+      "Add PDFs or screenshots of one programme, or paste the text. A CSV works too.",
+      "Tap Read it and wait up to a minute or two.",
+      "Check each exercise: tap Yes on a best guess, Pick another, or Add to my library.",
+      "Tap Save as template. Change sets, reps and days there, or copy it onto a client.",
+    ],
+    tips: [
+      "Most apps have no export button. Print each programme to PDF or screenshot it. Where do I find my programmes? on the import page lists how for each app.",
+      "Take client names off first. Files are deleted as soon as they've been read.",
+      "Fixing one exercise fixes the same name on every day.",
+      "There's a monthly limit on imports, shown on the page. Get in touch if you need more.",
+    ],
+    link: { href: "/coach/library/programmes/import", label: "Import a programme" },
+    covers: ["src/app/coach/library/programmes/import/page.tsx", "src/app/coach/library/programmes/import/ImportProgramme.tsx", "src/app/actions/plan-import.ts", "src/lib/plan-import.ts"],
+    checked: "2026-12-10",
+  },
+  {
     slug: "your-plan",
     title: "Your plan, card and invoices",
     category: "money",
     keywords: "billing plan subscription card invoice receipt cancel payment failed read only locked free month trial price",
-    intro: ["Your first month is free. After that the app is a monthly payment by card, handled by Stripe."],
+    intro: ["Pay monthly (first month free) or yearly (paid upfront, two months free) by card, handled by Stripe."],
     steps: [
       "Go to Billing (on a phone, it's on the Dashboard).",
       "Tap Change card, see invoices or cancel to open Stripe's secure page.",
-      "Change your card, download invoices, or cancel there. Cancelling keeps your app open to the end of the month you've paid for.",
+      "Change your card, download invoices, or cancel there. Cancelling keeps your app open to the end of the month or year you've paid for.",
     ],
     tips: [
       "If a payment fails, you have 7 days to update your card. A note at the top of every page tells you the date.",
@@ -73,7 +96,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     title: "Your first 10 minutes",
     category: "start",
     keywords: "start begin new setup set up first day welcome checklist onboarding",
-    intro: ["Six quick jobs and you're ready for your first client."],
+    intro: ["Six quick jobs and you're ready for your first client. A new account shows them as a Get set up list on the Dashboard: some tick themselves, tap the circle for the rest."],
     steps: [
       "Turn on two-step sign-in in Settings. It keeps your clients' data safe if your password ever leaks.",
       "Add your name, colour, logo and app icon in Settings > Branding, so clients see your business from day one.",
@@ -82,8 +105,9 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Add yourself a test client, or add your first real one, from Clients > Add client.",
       "Open that client and tap View as client to see exactly what they'll see.",
     ],
+    tips: ["Hide the list any time from its bottom corner. It goes by itself once everything is ticked."],
     link: { href: "/coach/settings#two-step", label: "Start with two-step sign-in" },
-    covers: ["src/app/coach/settings/page.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/modes.ts"],
+    covers: ["src/app/coach/settings/page.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/modes.ts", "src/components/SetupChecklist.tsx", "src/lib/onboarding.ts"],
     checked: "2026-12-09",
   },
   {
@@ -97,7 +121,8 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Type your business name, the short name for under the app icon, and your first name as clients should see it.",
       "Pick your colour. The preview on the right (below, on a phone) changes as you go.",
       "Under App icon, pick the background, then choose a square picture. The app makes every icon size for you.",
-      "Add a logo for the sign-in screen if you have one, then tap Save branding.",
+      "Add a logo if you have one. It shows top left on every screen for you and your clients, and on the sign-in screen. If you haven't chosen an app icon, the app makes one from your logo too.",
+      "Tap Save branding.",
     ],
     tips: [
       "Leave a box blank to keep the default.",
@@ -106,7 +131,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "The contact email is public: it's on your privacy page and is where replies to app emails go.",
     ],
     link: { href: "/coach/settings/branding", label: "Open Branding" },
-    covers: ["src/app/coach/settings/branding/page.tsx", "src/app/coach/settings/branding/BrandingForm.tsx", "src/app/actions/branding.ts"],
+    covers: ["src/app/coach/settings/branding/page.tsx", "src/app/coach/settings/branding/BrandingForm.tsx", "src/app/actions/branding.ts", "src/components/Brand.tsx"],
     checked: "2026-12-09",
   },
   {
@@ -116,6 +141,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     keywords: "dashboard home overview numbers cards today",
     intro: ["The dashboard shows what needs you today. Tap any card to go straight there."],
     tips: [
+      "News from the platform team (new features, planned updates) sits at the top for a couple of weeks.",
       "To do today lists tasks due now or overdue.",
       "New sign-ups to review and Check-ins to reply to are the ones to clear first.",
       "Cards for switched-off features (Tasks, Vault, Sessions) disappear.",
@@ -157,8 +183,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "iPhone: open {SITE} in Safari, tap the Share button, then Add to Home Screen.",
       "Android: open {SITE} in Chrome, tap the three dots, then Add to Home screen.",
     ],
-    tips: ["It then opens full screen, like any other app."],
-    covers: ["src/app/manifest.ts"],
+    tips: [
+      "It then opens full screen, like any other app.",
+      "On a new account, the Get set up step on your Dashboard ticks itself the first time you open the app from the icon.",
+    ],
+    link: { href: "/coach/install", label: "Open the step-by-step guide" },
+    covers: ["src/app/manifest.ts", "src/app/coach/install/page.tsx", "src/app/coach/install/InstallGuide.tsx", "src/lib/installed.ts"],
     checked: "2026-12-09",
   },
   {
@@ -172,6 +202,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Workout builder boxes (tempo, RIR / RPE, warm-up sets and so on) only change what you see when writing workouts. Exercise, sets, reps and rest are always on.",
       "New features arrive switched on.",
       "To set one client differently, see Features for one client.",
+      "A greyed-out switch isn't part of your plan. Get in touch if you'd like it.",
     ],
     link: { href: "/coach/settings", label: "Open Settings" },
     covers: ["src/lib/features.ts", "src/components/FeatureSwitches.tsx", "src/app/coach/settings/page.tsx"],
@@ -235,6 +266,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     tips: [
       "The link works once, for 7 days. If it runs out, open their profile and tap New invite link.",
       "Their profile shows whether they've opened the link and started the sign-up form.",
+      "Your plan has a client limit, shown on the Dashboard. Get in touch if you need more places.",
     ],
     link: { href: "/coach/clients/new", label: "Add a client" },
     covers: ["src/app/coach/clients/new/AddClientForm.tsx", "src/app/actions/invite.ts", "src/components/InviteLink.tsx", "src/components/NewInviteLink.tsx", "src/lib/invite-days.ts", "src/app/actions/intake.ts"],

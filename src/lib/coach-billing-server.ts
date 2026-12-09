@@ -13,6 +13,8 @@ export const BILLING_COLUMNS =
 
 /** Card payments for coaches need the secret key and the NZ$109 monthly price made in Stripe. */
 export const coachStripeReady = () => !!process.env.STRIPE_SECRET_KEY && !!process.env.STRIPE_PRICE_COACH;
+/** Paying 12 months upfront is offered once its price is made in Stripe too. */
+export const coachYearlyReady = () => coachStripeReady() && !!process.env.STRIPE_PRICE_COACH_ANNUAL;
 
 /** Is this web address free? Checked again when the business is made, in case two people pick it at once. */
 export async function slugFree(slug: string): Promise<boolean | null> {
@@ -28,6 +30,9 @@ export async function loadCoachBilling(coachId: string | null | undefined): Prom
   if (!coachId) return null;
   const db = adminClient();
   if (!db) return null;
+  // billing_interval arrives with 0083; before that, read without it (monthly).
+  const first = await db.from("coaches").select(`${BILLING_COLUMNS}, billing_interval`).eq("id", coachId).maybeSingle<CoachBillingRow>();
+  if (!first.error) return first.data ?? null;
   const { data } = await db.from("coaches").select(BILLING_COLUMNS).eq("id", coachId).maybeSingle<CoachBillingRow>();
   return data ?? null;
 }
@@ -126,9 +131,9 @@ export async function saveCoachSubscription(sub: StripeSubscription) {
   if (row.stripe_subscription_id && row.stripe_subscription_id !== sub.id && !live(sub.status) && live(row.billing_status)) return;
   const failing = sub.status === "past_due" || sub.status === "unpaid";
   const periodEnd = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? null;
-  const { error } = await db
-    .from("coaches")
-    .update({
+  const iv = sub.items?.data?.[0]?.price?.recurring?.interval;
+  const interval = iv === "year" || iv === "month" ? iv : null;
+  const fields = {
       stripe_customer_id: sub.customer,
       stripe_subscription_id: sub.id,
       billing_status: sub.status,
@@ -138,8 +143,13 @@ export async function saveCoachSubscription(sub: StripeSubscription) {
       cancel_at_period_end: !!sub.cancel_at_period_end,
       past_due_since: failing ? (row.past_due_since ?? new Date().toISOString()) : null,
       ...(sub.trial_end ? { trial_used: true } : {}),
-    })
+  };
+  let { error } = await db
+    .from("coaches")
+    .update({ ...fields, ...(interval ? { billing_interval: interval } : {}) })
     .eq("id", coachId);
+  // Before 0083 there's no billing_interval column: save the rest.
+  if (error && interval && /billing_interval/.test(error.message)) ({ error } = await db.from("coaches").update(fields).eq("id", coachId));
   if (error) throw new Error(`coaches update: ${error.message}`);
 }
 

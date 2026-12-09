@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { requireCoachAnyAccess } from "@/lib/auth";
 import { coachCheckout, openCoachBilling } from "@/app/actions/coach-signup";
-import { loadCoachBilling, syncCoachCheckout } from "@/lib/coach-billing-server";
-import { COACH_PLAN, coachAccess, shortDate } from "@/lib/coach-billing";
+import { coachYearlyReady, loadCoachBilling, syncCoachCheckout } from "@/lib/coach-billing-server";
+import { COACH_PLAN, asInterval, coachAccess, priceLine, shortDate } from "@/lib/coach-billing";
 
 const ERRORS: Record<string, string> = {
   setup: "Card payments aren't switched on yet. Please get in touch.",
@@ -21,7 +21,9 @@ export default async function CoachBilling({ searchParams }: { searchParams: Pro
   const live = st === "trialing" || st === "active" || st === "past_due" || st === "unpaid";
   const err = ERRORS[sp.error ?? ""];
   const graceEnds = b.past_due_since ? new Date(Date.parse(b.past_due_since) + COACH_PLAN.graceDays * 86_400_000).toISOString() : null;
-  const price = `NZ$${COACH_PLAN.monthlyNzd}`;
+  const interval = asInterval(b.billing_interval);
+  const price = priceLine(interval);
+  const yearly = coachYearlyReady();
   let head = "";
   let line = "";
   if (!st) {
@@ -29,7 +31,7 @@ export default async function CoachBilling({ searchParams }: { searchParams: Pro
     line = `Add a card to start your free ${COACH_PLAN.trialDays} days. Nothing is charged until they're up, and you can cancel any time before.`;
   } else if (st === "trialing") {
     head = "Free month";
-    line = b.cancel_at_period_end ? `Cancelled: your app stays open until ${shortDate(b.trial_ends_at)}.` : `Free until ${shortDate(b.trial_ends_at)}, then ${price} a month.`;
+    line = b.cancel_at_period_end ? `Cancelled: your app stays open until ${shortDate(b.trial_ends_at)}.` : `Free until ${shortDate(b.trial_ends_at)}, then ${price}.`;
   } else if (st === "active") {
     head = "Paid up";
     line = b.cancel_at_period_end ? `Cancelled: your app stays open until ${shortDate(b.current_period_end)}.` : `Next payment ${shortDate(b.current_period_end)}.`;
@@ -44,7 +46,7 @@ export default async function CoachBilling({ searchParams }: { searchParams: Pro
     <>
       <span className="eyebrow">Billing</span>
       <h1>
-        Your plan<span>{price} a month</span>
+        Your plan<span>{st ? price : priceLine("month")}</span>
       </h1>
       {err ? <p className="alert error">{err}</p> : null}
       {sp.locked && access === "locked" ? <p className="alert">That wasn&apos;t saved: your app is read only until billing is sorted.</p> : null}
@@ -58,8 +60,15 @@ export default async function CoachBilling({ searchParams }: { searchParams: Pro
           <button className="btn primary">Change card, see invoices or cancel</button>
         </form>
       ) : (
-        <form action={coachCheckout}>
-          <button className="btn primary">{st ? "Start my plan again" : "Add card and start free month"}</button>
+        <form action={coachCheckout} className="stack no-play" style={{ gap: 8 }}>
+          <button className="btn primary" name="plan" value="month">
+            {st ? "Start again" : "Add card and start free month"}: {priceLine("month")}
+          </button>
+          {yearly ? (
+            <button className="btn" name="plan" value="year">
+              Or pay {priceLine("year")} upfront today (2 months free)
+            </button>
+          ) : null}
         </form>
       )}
       <p className="muted small" style={{ margin: 0 }}>
