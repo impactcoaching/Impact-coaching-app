@@ -1393,3 +1393,5 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
   .cw-price { font-size: 56px; }
 }
 .sw:disabled { opacity: 0.35; cursor: not-allowed; }
+.seg label { color: var(--muted); font-weight: 700; font-size: 13px; position: relative; }
+.seg label.on { color: #fff; }

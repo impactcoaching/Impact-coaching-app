@@ -5,12 +5,13 @@ import { useActionState, useEffect, useState } from "react";
 import { checkSlug, startCoachSignup } from "@/app/actions/coach-signup";
 import { slugFrom } from "@/lib/coach-billing";
 
-export function StartForm({ platform, price }: { platform: string; price: number }) {
+export function StartForm({ platform, price, yearly }: { platform: string; price: number; yearly: number | null }) {
   const [state, action, pending] = useActionState(startCoachSignup, undefined);
   const [business, setBusiness] = useState("");
   const [slug, setSlug] = useState("");
   const [touched, setTouched] = useState(false);
   const [check, setCheck] = useState<{ ok: boolean; why?: string } | null>(null);
+  const [plan, setPlan] = useState<"month" | "year">("month");
 
   // The web address follows the business name until they change it themselves.
   useEffect(() => {
@@ -73,6 +74,24 @@ export function StartForm({ platform, price }: { platform: string; price: number
         Password <span className="hint">at least 10 characters</span>
         <input className="ctl" name="password" type="password" autoComplete="new-password" minLength={10} required />
       </label>
+      {yearly ? (
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6, justifyItems: "start" }}>
+          <legend>How you&apos;d like to pay after the free month</legend>
+          <div className="seg" role="radiogroup">
+            <label className={plan === "month" ? "on" : ""} style={{ cursor: "pointer", padding: "8px 12px", borderRadius: 9 }}>
+              <input type="radio" name="plan" value="month" checked={plan === "month"} onChange={() => setPlan("month")} style={{ position: "absolute", opacity: 0 }} />
+              NZ${price} a month
+            </label>
+            <label className={plan === "year" ? "on" : ""} style={{ cursor: "pointer", padding: "8px 12px", borderRadius: 9 }}>
+              <input type="radio" name="plan" value="year" checked={plan === "year"} onChange={() => setPlan("year")} style={{ position: "absolute", opacity: 0 }} />
+              NZ${yearly.toLocaleString("en-NZ")} a year
+            </label>
+          </div>
+          <span className="hint small">{plan === "year" ? "Two months free compared with monthly." : "Cancel any time."}</span>
+        </fieldset>
+      ) : (
+        <input type="hidden" name="plan" value="month" />
+      )}
       <label className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
         <input type="checkbox" name="agree" required style={{ marginTop: 4 }} />
         <span className="small">
@@ -80,7 +99,7 @@ export function StartForm({ platform, price }: { platform: string; price: number
           <Link href="/coaches/agreement" target="_blank">
             Coach Agreement and Data Processing Agreement
           </Link>
-          . First month free, then NZ${price} a month. Cancel any time.
+          . First month free, then {plan === "year" && yearly ? `NZ$${yearly.toLocaleString("en-NZ")} a year` : `NZ$${price} a month`}. Cancel any time.
         </span>
       </label>
       {state?.error ? (

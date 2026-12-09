@@ -4,10 +4,11 @@
 import { COACH_OFFER } from "@/lib/coach-offer";
 
 /** Bump this when the Coach Agreement text changes (src/lib/coach-agreement.ts). Saved against each coach. */
-export const AGREEMENT_VERSION = "2026-12-09";
+export const AGREEMENT_VERSION = "2026-12-10";
 
 export const COACH_PLAN = {
   monthlyNzd: COACH_OFFER.monthlyNzd,
+  yearlyNzd: COACH_OFFER.yearlyNzd,
   trialDays: 30,
   graceDays: 7,
 };
@@ -46,6 +47,8 @@ export type CoachBillingRow = {
   past_due_since: string | null;
   stripe_customer_id: string | null;
   trial_used: boolean;
+  /** month or year (0083). Missing = month. */
+  billing_interval?: string | null;
 };
 
 export type CoachAccess = "ok" | "grace" | "locked";
@@ -72,3 +75,12 @@ export function statusFromStripe(stripeStatus: string, current: string) {
 
 export const shortDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null;
+
+export type CoachInterval = "month" | "year";
+export const asInterval = (v: unknown): CoachInterval => (v === "year" ? "year" : "month");
+/** "NZ$109 a month" or "NZ$1,090 a year". */
+export function priceLine(i: CoachInterval) {
+  return i === "year" ? `NZ$${COACH_PLAN.yearlyNzd.toLocaleString("en-NZ")} a year` : `NZ$${COACH_PLAN.monthlyNzd} a month`;
+}
+/** Monthly income from one coach, for the admin screen. */
+export const monthlyValue = (i: string | null | undefined) => (i === "year" ? COACH_PLAN.yearlyNzd / 12 : COACH_PLAN.monthlyNzd);

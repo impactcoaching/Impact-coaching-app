@@ -13,6 +13,8 @@ export type AdminCoach = {
   is_owner: boolean;
   status: string;
   billing_status: string | null;
+  /** month or year (0083). */
+  billing_interval?: string | null;
   trial_ends_at: string | null;
   current_period_end: string | null;
   past_due_since: string | null;

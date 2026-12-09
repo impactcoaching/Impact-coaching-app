@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { addressOf, coachState, loadAdminCoaches, requireAdmin } from "@/lib/admin-server";
-import { COACH_PLAN, shortDate } from "@/lib/coach-billing";
+import { COACH_PLAN, monthlyValue, shortDate } from "@/lib/coach-billing";
 import { PLATFORM_DOMAIN } from "@/lib/brand";
 
 export default async function AdminCoaches() {
@@ -8,7 +8,10 @@ export default async function AdminCoaches() {
   const { rows, ready } = await loadAdminCoaches(supabase);
   if (!ready) return <p className="alert">Run 0081_master_admin.sql in Supabase to see your coaches here.</p>;
   const others = rows.filter((c) => !c.is_owner);
-  const paying = others.filter((c) => c.billing_status === "active" && c.status !== "paused").length;
+  const payingRows = others.filter((c) => c.billing_status === "active" && c.status !== "paused");
+  const paying = payingRows.length;
+  const mrr = Math.round(payingRows.reduce((n, c) => n + monthlyValue(c.billing_interval), 0));
+  const yearlyCount = payingRows.filter((c) => c.billing_interval === "year").length;
   const trial = others.filter((c) => c.billing_status === "trialing" && c.status !== "paused").length;
   const failed = others.filter((c) => c.billing_status === "past_due" || c.billing_status === "unpaid").length;
   const clients = others.reduce((n, c) => n + c.clients, 0);
@@ -20,8 +23,10 @@ export default async function AdminCoaches() {
       <div className="grid-4" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
         <div className="card stack" style={{ gap: 4 }}>
           <span className="eyebrow">Monthly income</span>
-          <b style={{ fontSize: 24 }}>NZ${(paying * COACH_PLAN.monthlyNzd).toLocaleString("en-NZ")}</b>
-          <span className="muted small">{paying} paying</span>
+          <b style={{ fontSize: 24 }}>NZ${mrr.toLocaleString("en-NZ")}</b>
+          <span className="muted small">
+            {paying} paying{yearlyCount ? `, ${yearlyCount} yearly` : ""}
+          </span>
         </div>
         <div className="card stack" style={{ gap: 4 }}>
           <span className="eyebrow">Free month</span>

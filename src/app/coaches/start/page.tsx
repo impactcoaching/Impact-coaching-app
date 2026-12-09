@@ -5,6 +5,7 @@ import { Brand } from "@/components/Brand";
 import { getBrand } from "@/lib/brand-server";
 import { PLATFORM_DOMAIN } from "@/lib/brand";
 import { COACH_PLAN } from "@/lib/coach-billing";
+import { coachYearlyReady } from "@/lib/coach-billing-server";
 import { StartForm } from "./StartForm";
 
 export const metadata: Metadata = { title: "Start your free month | For coaches", robots: { index: false, follow: true } };
@@ -28,9 +29,9 @@ export default async function CoachStart() {
         Your own app<span>in five minutes</span>
       </h1>
       <p className="muted" style={{ margin: 0 }}>
-        Your name, colours and logo, at your own web address. NZ${COACH_PLAN.monthlyNzd} a month after the free month, cancel any time.
+        Your name, colours and logo, at your own web address. NZ${COACH_PLAN.monthlyNzd} a month after the free month{coachYearlyReady() ? `, or NZ$${COACH_PLAN.yearlyNzd.toLocaleString("en-NZ")} a year` : ""}. Cancel any time.
       </p>
-      <StartForm platform={PLATFORM_DOMAIN} price={COACH_PLAN.monthlyNzd} />
+      <StartForm platform={PLATFORM_DOMAIN} price={COACH_PLAN.monthlyNzd} yearly={coachYearlyReady() ? COACH_PLAN.yearlyNzd : null} />
     </main>
   );
 }

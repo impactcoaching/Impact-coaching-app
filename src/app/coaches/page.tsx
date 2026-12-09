@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBrand } from "@/lib/brand-server";
 import { COACH_OFFER as O } from "@/lib/coach-offer";
+import { coachYearlyReady } from "@/lib/coach-billing-server";
 import { TOUR } from "@/lib/coach-tour";
 import { CoachNav } from "./Nav";
 import { EnquiryForm } from "./EnquiryForm";
@@ -106,6 +107,7 @@ export default async function CoachesPage({ searchParams }: { searchParams: Prom
               <small> a month</small>
             </div>
             <div className="muted">{O.approx[0].toUpperCase() + O.approx.slice(1)}</div>
+            {coachYearlyReady() ? <div className="muted small no-play">or NZ${O.yearlyNzd.toLocaleString("en-NZ")} a year, two months free</div> : null}
           </div>
           <ul>
             <li>First month free, with your own clients</li>
