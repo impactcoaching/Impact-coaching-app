@@ -6,7 +6,7 @@ import { COACH_ARTICLES, coachArticleText, type CoachArticle } from "@/lib/coach
 export async function coachArticles(): Promise<CoachArticle[]> {
   const { IS_IMPACT, SITE_DOMAIN } = await getBrand();
   const fill = (t: string) => t.replaceAll("{SITE}", SITE_DOMAIN);
-  return COACH_ARTICLES.filter((a) => IS_IMPACT || !a.originalOnly).map((a) => ({
+  return COACH_ARTICLES.filter((a) => (IS_IMPACT ? !a.paidOnly : !a.originalOnly)).map((a) => ({
     ...a,
     intro: a.intro.map(fill),
     steps: a.steps?.map(fill),

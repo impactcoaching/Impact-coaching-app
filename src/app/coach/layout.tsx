@@ -2,7 +2,12 @@ import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { Icon } from "@/components/Icons";
 import { NavLink } from "@/components/NavLink";
-import { requireCoach } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { accessState, requireCoach } from "@/lib/auth";
+import { getBrand } from "@/lib/brand-server";
+import { loadCoachBilling } from "@/lib/coach-billing-server";
+import { WrongAddress } from "@/components/WrongAddress";
 import { signOut } from "@/app/actions/auth";
 import { startMyTraining } from "@/app/actions/modes";
 import { loadFeatures } from "@/lib/features-server";
@@ -37,6 +42,7 @@ const NAV = [
   { href: "/coach/library", label: "Library", icon: Icon.library },
   { href: "/coach/vault", label: "Vault", icon: Icon.vault },
   { href: "/coach/settings", label: "Settings", icon: Icon.settings },
+  { href: "/coach/billing", label: "Billing", icon: Icon.card },
   { href: "/coach/help", label: "Help", icon: Icon.guide },
 ];
 // Coach pages that a feature switch can hide (0075).
@@ -53,8 +59,25 @@ export default async function CoachLayout({
   children: React.ReactNode;
 }) {
   const { supabase, profile } = await requireCoach();
-  const f = await loadFeatures(supabase);
-  const nav = NAV.filter((n) => !SWITCHED[n.href] || f[SWITCHED[n.href]]);
+  const { COACH_ID } = await getBrand();
+  // Another business's web address: send them to their own (0080).
+  if (COACH_ID && profile.coach_id && profile.coach_id !== COACH_ID) return <WrongAddress coachId={profile.coach_id} />;
+  const [f, access, billing, path] = await Promise.all([
+    loadFeatures(supabase),
+    accessState(supabase),
+    loadCoachBilling(profile.coach_id),
+    headers().then((h) => h.get("x-pathname") ?? ""),
+  ]);
+  const billed = !!billing && !billing.is_owner;
+  // Signed up but no card added yet: Billing first (Settings and Help still open).
+  if (billed && !billing.billing_status && !/^\/coach\/(billing|settings|help)(\/|$)/.test(path)) redirect("/coach/billing");
+  const nav = NAV.filter((n) => (!SWITCHED[n.href] || f[SWITCHED[n.href]]) && (n.href !== "/coach/billing" || billed));
+  const note =
+    access === "locked"
+      ? "Your app is read only: you and your clients can see everything, but nothing can be saved until billing is sorted."
+      : access === "grace"
+        ? "Your last payment didn't go through. Update your card within 7 days to keep your app open."
+        : null;
   return (
     <RecorderProvider>
       <div className="coach">
@@ -89,7 +112,14 @@ export default async function CoachLayout({
             </form>
             <ModeSwitch />
           </div>
-          <main className="coach-main">{children}</main>
+          <main className="coach-main">
+            {note && path !== "/coach/billing" ? (
+              <Link href="/coach/billing" className="alert" style={{ display: "block", textDecoration: "none", color: "var(--fg)", marginBottom: 12 }}>
+                {note} <b>Billing ›</b>
+              </Link>
+            ) : null}
+            {children}
+          </main>
         </div>
         <div className="tabbar coach-tabbar">
           <nav aria-label="Coach menu">
@@ -105,6 +135,7 @@ export default async function CoachLayout({
                     "/coach/support",
                     "/coach/vault",
                     "/coach/settings",
+                    "/coach/billing",
                     "/coach/help",
                   ].includes(n.href),
               )

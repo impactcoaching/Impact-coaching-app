@@ -48,6 +48,9 @@ export default async function CoachesPage({ searchParams }: { searchParams: Prom
               Book a 20 minute look
             </Link>
           </div>
+          <Link href="/coaches/start" className="small no-play">
+            Or start your free month now ›
+          </Link>
         </div>
         <div className="cw-hero-shots">
           <Laptop shot={dash.laptop!} eager />

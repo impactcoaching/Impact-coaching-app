@@ -9,6 +9,7 @@ import { loadPaymentRows } from "@/lib/payments-server";
 import { loadFeatures } from "@/lib/features-server";
 import { Icon } from "@/components/Icons";
 import { hasTwoStep } from "@/lib/mfa";
+import { loadCoachBilling } from "@/lib/coach-billing-server";
 
 export default async function CoachDashboard() {
   const { supabase, profile, user } = await requireCoach();
@@ -30,6 +31,7 @@ export default async function CoachDashboard() {
     { count: sessionsMonth },
     { tasks },
     pay,
+    billing,
   ] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id, profiles!checkins_client_id_fkey!inner(status)", { count: "exact", head: true }).is("replied_at", null).neq("profiles.status", "self_guided"),
@@ -50,7 +52,10 @@ export default async function CoachDashboard() {
     loadOpenTasks(supabase),
     // Coaching payments (0068; nothing before that SQL): failed or paused clients.
     loadPaymentRows(supabase, today),
+    // This business's own plan (0080). The platform owner's business has none.
+    loadCoachBilling(profile.coach_id),
   ]);
+  const billed = !!billing && !billing.is_owner;
   const list = clients ?? [];
   const pending = list.filter((c) => c.status === "pending");
   const active = list.filter((c) => c.status === "active");
@@ -195,6 +200,15 @@ export default async function CoachDashboard() {
         </span>
         <span>›</span>
       </Link>
+      {billed ? (
+        <Link href="/coach/billing" className="shop-link">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.card}</span>
+            Billing · your plan and card
+          </span>
+          <span>›</span>
+        </Link>
+      ) : null}
       <Link href="/coach/help" className="shop-link">
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
           <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.guide}</span>
