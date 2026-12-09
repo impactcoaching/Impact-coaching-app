@@ -44,6 +44,7 @@ const NAV = [
   { href: "/coach/settings", label: "Settings", icon: Icon.settings },
   { href: "/coach/billing", label: "Billing", icon: Icon.card },
   { href: "/coach/help", label: "Help", icon: Icon.guide },
+  { href: "/coach/admin", label: "Admin", icon: Icon.shield },
 ];
 // Coach pages that a feature switch can hide (0075).
 // Check-ins and Messages stay: a client can have them switched on even when everyone else is off.
@@ -62,16 +63,17 @@ export default async function CoachLayout({
   const { COACH_ID } = await getBrand();
   // Another business's web address: send them to their own (0080).
   if (COACH_ID && profile.coach_id && profile.coach_id !== COACH_ID) return <WrongAddress coachId={profile.coach_id} />;
-  const [f, access, billing, path] = await Promise.all([
+  const [f, access, billing, path, { data: isAdmin }] = await Promise.all([
     loadFeatures(supabase),
     accessState(supabase),
     loadCoachBilling(profile.coach_id),
     headers().then((h) => h.get("x-pathname") ?? ""),
+    supabase.rpc("is_platform_admin"),
   ]);
   const billed = !!billing && !billing.is_owner;
   // Signed up but no card added yet: Billing first (Settings and Help still open).
   if (billed && !billing.billing_status && !/^\/coach\/(billing|settings|help)(\/|$)/.test(path)) redirect("/coach/billing");
-  const nav = NAV.filter((n) => (!SWITCHED[n.href] || f[SWITCHED[n.href]]) && (n.href !== "/coach/billing" || billed));
+  const nav = NAV.filter((n) => (!SWITCHED[n.href] || f[SWITCHED[n.href]]) && (n.href !== "/coach/billing" || billed) && (n.href !== "/coach/admin" || isAdmin === true));
   const note =
     access === "locked"
       ? "Your app is read only: you and your clients can see everything, but nothing can be saved until billing is sorted."
@@ -137,6 +139,7 @@ export default async function CoachLayout({
                     "/coach/settings",
                     "/coach/billing",
                     "/coach/help",
+                    "/coach/admin",
                   ].includes(n.href),
               )
               .map((n) => (

@@ -1392,3 +1392,4 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
   .cw-hero-phone, .cw-tour-shots.both .cw-tour-phone { width: 34%; right: 0; }
   .cw-price { font-size: 56px; }
 }
+.sw:disabled { opacity: 0.35; cursor: not-allowed; }

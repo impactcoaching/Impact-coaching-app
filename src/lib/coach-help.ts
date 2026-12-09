@@ -116,6 +116,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     keywords: "dashboard home overview numbers cards today",
     intro: ["The dashboard shows what needs you today. Tap any card to go straight there."],
     tips: [
+      "News from the platform team (new features, planned updates) sits at the top for a couple of weeks.",
       "To do today lists tasks due now or overdue.",
       "New sign-ups to review and Check-ins to reply to are the ones to clear first.",
       "Cards for switched-off features (Tasks, Vault, Sessions) disappear.",
@@ -172,6 +173,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Workout builder boxes (tempo, RIR / RPE, warm-up sets and so on) only change what you see when writing workouts. Exercise, sets, reps and rest are always on.",
       "New features arrive switched on.",
       "To set one client differently, see Features for one client.",
+      "A greyed-out switch isn't part of your plan. Get in touch if you'd like it.",
     ],
     link: { href: "/coach/settings", label: "Open Settings" },
     covers: ["src/lib/features.ts", "src/components/FeatureSwitches.tsx", "src/app/coach/settings/page.tsx"],
@@ -235,6 +237,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     tips: [
       "The link works once, for 7 days. If it runs out, open their profile and tap New invite link.",
       "Their profile shows whether they've opened the link and started the sign-up form.",
+      "Your plan has a client limit, shown on the Dashboard. Get in touch if you need more places.",
     ],
     link: { href: "/coach/clients/new", label: "Add a client" },
     covers: ["src/app/coach/clients/new/AddClientForm.tsx", "src/app/actions/invite.ts", "src/components/InviteLink.tsx", "src/components/NewInviteLink.tsx", "src/lib/invite-days.ts", "src/app/actions/intake.ts"],
