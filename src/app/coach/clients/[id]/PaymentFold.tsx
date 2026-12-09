@@ -45,7 +45,7 @@ export async function PaymentFold({ supabase, clientId, timeZone, note }: { supa
           <dt>Card</dt>
           <dd>
             {subPkg
-              ? `${subPkg.name}, ${sub.choice === "upfront" && subPkg.upfront_amount ? `${money(subPkg.upfront_amount, subPkg.currency)} every ${subPkg.upfront_months} months` : `${money(subPkg.monthly_amount, subPkg.currency)} a month`}`
+              ? `${subPkg.name}, ${sub.choice === "upfront" && subPkg.upfront_amount ? `${money(subPkg.upfront_amount, subPkg.currency)} every ${subPkg.upfront_months} months` : `${money(subPkg.monthly_amount ?? 0, subPkg.currency)} a month`}`
               : "Coaching"}
             <span className="muted"> · {sub.status === "active" ? (sub.cancel_at_period_end ? "cancelled" : "paying") : sub.status.replace("_", " ")}</span>
           </dd>

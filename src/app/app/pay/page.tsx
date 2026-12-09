@@ -2,8 +2,8 @@ import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { todayIn } from "@/lib/nutrition";
 import { loadClientPayment } from "@/lib/payments-server";
-import { daysBetween, longDay, money, priceLine, upfrontSaving } from "@/lib/payments";
-import { openCoachingBilling, payNow, startCoachingCheckout } from "@/app/actions/payments";
+import { daysBetween, fixedEnds, longDay, money, priceLine, upfrontSaving, type Package } from "@/lib/payments";
+import { openCoachingBilling, payNow, startCarryOn, startCoachingCheckout } from "@/app/actions/payments";
 import { COACH_NAME, IS_IMPACT } from "@/lib/brand";
 import { syncReason } from "@/lib/subscription-sync";
 
@@ -14,6 +14,8 @@ const ERRORS: Record<string, string> = {
 };
 
 /** A coached client's package: pay for it, see when the next payment is, change card or cancel (0068). */
+const addDay = (d: string) => new Date(Date.parse(d + "T12:00:00Z") + 86_400_000).toISOString().slice(0, 10);
+
 export default async function PayPage({
   searchParams,
 }: {
@@ -22,6 +24,7 @@ export default async function PayPage({
     cancelled?: string;
     pending?: string;
     why?: string;
+    carry?: string;
   }>;
 }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -108,6 +111,142 @@ export default async function PayPage({
     );
   }
 
+  // A fixed-term package (0077), not yet carried on to a monthly one.
+  if (pkg?.kind === "fixed" && !(sub && ["active", "trialing"].includes(sub.status))) {
+    const ends = billing.paid_until ?? fixedEnds(pkg);
+    const terms = (
+      <span>
+        I understand that if I cancel within 14 days I pay for the coaching I&apos;ve had up to then
+        {IS_IMPACT ? (
+          <>
+            , and I agree to the{" "}
+            <Link href="/terms#coaching" target="_blank">
+              coaching terms
+            </Link>
+          </>
+        ) : null}
+        .
+      </span>
+    );
+    if (!billing.paid_until) {
+      return (
+        <>
+          {top}
+          <h1>
+            {pkg.name}
+            <span>{priceLine(pkg, "monthly")}</span>
+          </h1>
+          {pkg.description ? <p className="muted">{pkg.description}</p> : null}
+          <div className="card small">
+            <span>
+              <b>Starts</b> {longDay(pkg.starts_on)}
+              {ends ? (
+                <>
+                  {" "}
+                  · <b>ends</b> {longDay(ends)}
+                </>
+              ) : null}
+            </span>
+            {billing.pay_by ? <span className="muted">Your spot is held until {longDay(billing.pay_by)}.</span> : null}
+          </div>
+          {sp.pending ? (
+            <p className="alert small">
+              Thanks! Stripe is still confirming your payment. Give it a minute, then pull down to refresh. Don&apos;t pay again, or you could pay twice.
+            </p>
+          ) : null}
+          {sp.cancelled ? <p className="alert small">No problem, nothing was taken.</p> : null}
+          {state.state === "blocked" && !sp.pending ? <p className="alert small">The time to pay for this spot has passed. Message {COACH_NAME} and we&apos;ll see if there&apos;s still room.</p> : null}
+          {sp.error && ERRORS[sp.error] ? (
+            <p className="alert error" role="alert">
+              {ERRORS[sp.error]}
+            </p>
+          ) : null}
+          {readOnly || state.state === "blocked" ? null : (
+            <form action={startCoachingCheckout} className="stack" id="start">
+              {pkg.prize_consent ? (
+                <label className="check">
+                  <input type="checkbox" name="prize" />
+                  <span>Count me in for the best transformation prize. {COACH_NAME} will ask me again before any photo of mine goes on social media.</span>
+                </label>
+              ) : null}
+              <label className="check">
+                <input type="checkbox" name="agree" required />
+                {terms}
+              </label>
+              <button className="btn primary block">Pay {money(pkg.fixed_amount ?? 0, pkg.currency)} by card</button>
+              <span className="muted small" style={{ textAlign: "center" }}>
+                One payment on Stripe&apos;s secure page. Card details never touch this app.
+              </span>
+            </form>
+          )}
+          {help}
+        </>
+      );
+    }
+    // Paid: when it runs, and the packages to carry on with.
+    const { data: nextRaw } = await supabase.from("packages").select("*").eq("kind", "ongoing").eq("active", true).order("sort").order("created_at");
+    const next = (nextRaw ?? []) as Package[];
+    const late = state.state === "failing" || state.state === "blocked";
+    return (
+      <>
+        {top}
+        <h1>
+          {pkg.name}
+          <span>paid</span>
+        </h1>
+        <div className="card">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <b>Status</b>
+            <span className="chip pink">{late ? "Finished" : "Paid"}</span>
+          </div>
+          <p className="small" style={{ margin: 0 }}>
+            {late
+              ? state.state === "failing"
+                ? `Your ${pkg.weeks} weeks have finished. Your plan stays open until ${longDay(state.pauseOn)} so you can carry on below.`
+                : `Your ${pkg.weeks} weeks have finished, so your plan is paused. Carry on below and it all comes straight back.`
+              : `${longDay(pkg.starts_on)} to ${longDay(ends)}.`}
+          </p>
+        </div>
+        {next.length ? (
+          <div className="card" id="carry">
+            <h2>Keep it going</h2>
+            <span className="muted small">
+              {late ? "Pick one and you're back in straight away." : `Pick one and your first monthly payment is on ${longDay(ends ? addDay(ends) : null)}, the day after your block ends. Nothing is taken before then.`}
+            </span>
+            {sp.cancelled && sp.carry ? <p className="alert small">No problem, nothing was taken.</p> : null}
+            {sp.error === "agree" ? (
+              <p className="alert error" role="alert">
+                {ERRORS.agree}
+              </p>
+            ) : null}
+            {readOnly ? null : (
+              <form action={startCarryOn} className="stack">
+                <div className="choices">
+                  {next.map((n, i) => (
+                    <label className="choice" key={n.id}>
+                      <input type="radio" name="package" value={n.id} defaultChecked={i === 0} />
+                      <b>{n.name}</b>
+                      <span className="num" style={{ fontSize: 22 }}>
+                        {money(n.monthly_amount ?? 0, n.currency)}
+                      </span>
+                      <small>a month · cancel any time</small>
+                    </label>
+                  ))}
+                </div>
+                <label className="check">
+                  <input type="checkbox" name="agree" required />
+                  {terms}
+                </label>
+                <button className="btn primary block">Carry on</button>
+              </form>
+            )}
+          </div>
+        ) : null}
+        {help}
+      </>
+    );
+  }
+
   const paying = state.state === "ok" && sub;
   const failing = sub && ["past_due", "unpaid"].includes(sub.status) && (state.state === "failing" || state.state === "blocked");
   if ((paying || failing) && sub) {
@@ -145,7 +284,7 @@ export default async function PayPage({
                 <p className="small" style={{ margin: 0 }}>
                   {sub.cancel_at_period_end
                     ? `Your coaching ends on ${longDay(sub.current_period_end)}.`
-                    : `Next payment ${p ? `of ${money(choice === "upfront" && p.upfront_amount ? p.upfront_amount : p.monthly_amount, p.currency)} ` : ""}on ${longDay(sub.current_period_end)}.`}
+                    : `Next payment ${p ? `of ${money(choice === "upfront" && p.upfront_amount ? p.upfront_amount : (p.monthly_amount ?? 0), p.currency)} ` : ""}on ${longDay(sub.current_period_end)}.`}
                 </p>
               ) : null}
             </>
@@ -219,7 +358,7 @@ export default async function PayPage({
               <input type="radio" name="choice" value="monthly" defaultChecked />
               <b>Monthly</b>
               <span className="num" style={{ fontSize: 22 }}>
-                {money(pkg.monthly_amount, pkg.currency)}
+                {money(pkg.monthly_amount ?? 0, pkg.currency)}
               </span>
               <small>a month · cancel any time</small>
             </label>

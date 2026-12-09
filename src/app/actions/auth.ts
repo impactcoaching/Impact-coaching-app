@@ -36,6 +36,11 @@ const joinSchema = z.object({
   password: z.string().min(10, "Use at least 10 characters for your password").max(200),
   start: z.enum(["trial", "apply", "self"]).default("apply"),
   from: z.enum(["ig"]).optional(),
+  // A fixed-term package's join link (0077), e.g. "shred".
+  offer: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{1,39}$/)
+    .optional(),
 });
 
 export async function join(_: FormState, form: FormData): Promise<FormState> {
@@ -47,7 +52,7 @@ export async function join(_: FormState, form: FormData): Promise<FormState> {
     email: parsed.data.email,
     password: parsed.data.password,
     // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
-    options: { data: { full_name: parsed.data.full_name, start: IS_IMPACT ? parsed.data.start : "apply", ...(parsed.data.from === "ig" ? { source: "instagram" } : {}) }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
+    options: { data: { full_name: parsed.data.full_name, start: IS_IMPACT ? parsed.data.start : "apply", ...(parsed.data.from === "ig" ? { source: "instagram" } : {}), ...(parsed.data.offer ? { offer: parsed.data.offer } : {}) }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
   });
   if (error) return { error: error.message };
   // If email confirmation is on, there's no session yet.

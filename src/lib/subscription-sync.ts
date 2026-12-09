@@ -49,6 +49,51 @@ export async function saveSubscription(sub: StripeSubscription, clientHint?: str
     { onConflict: "client_id" },
   );
   if (error) throw new Error(`subscriptions upsert: ${error.message}`);
+  // Carrying on from a fixed-term package (0077): their package becomes the one they now pay for monthly.
+  if (coaching && LIVE.has(status)) {
+    const { error: billErr } = await db.from("client_billing").update({ package_id: sub.metadata!.package_id }).eq("client_id", clientId).eq("method", "card");
+    if (billErr) console.error("[stripe] couldn't move billing to the new package", billErr);
+  }
+}
+
+export type CheckoutSession = {
+  id: string;
+  mode: string;
+  status?: string;
+  payment_status?: string;
+  client_reference_id: string | null;
+  subscription?: string | null;
+  metadata?: Record<string, string>;
+};
+
+/**
+ * A fixed-term package has been paid (0077): open to the end of the block. A new sign-up becomes a client straight
+ * away, unless a serious health answer means the coach should look first (they stay on the review list, paid).
+ */
+export async function saveFixedPayment(session: CheckoutSession): Promise<boolean> {
+  if (session.mode !== "payment" || session.payment_status !== "paid" || session.metadata?.kind !== "fixed") return false;
+  const clientId = session.metadata.client_id;
+  const pkgId = session.metadata.package_id;
+  if (!UUID.test(clientId ?? "") || !UUID.test(pkgId ?? "")) return false;
+  const db = adminClient();
+  if (!db) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  const { data: pkg } = await db.from("packages").select("name, starts_on, weeks").eq("id", pkgId).maybeSingle();
+  if (!pkg?.starts_on || !pkg.weeks) throw new Error("fixed package not found");
+  const { data: bill } = await db.from("client_billing").select("fixed_session").eq("client_id", clientId).maybeSingle();
+  if (bill?.fixed_session === session.id) return true; // already saved
+  const ends = new Date(Date.parse(`${pkg.starts_on}T12:00:00Z`) + (pkg.weeks * 7 - 1) * 86_400_000).toISOString().slice(0, 10);
+  const { error } = await db.from("client_billing").upsert(
+    { client_id: clientId, package_id: pkgId, method: "card", paid_until: ends, pay_by: null, fixed_session: session.id },
+    { onConflict: "client_id" },
+  );
+  if (error) throw new Error(`client_billing upsert: ${error.message}`);
+  await db.from("billing_events").insert({ client_id: clientId, what: `Paid by card: ${pkg.name} (to ${ends})` });
+  const { data: intake } = await db.from("client_intake").select("screening_flag").eq("client_id", clientId).maybeSingle();
+  if (!intake?.screening_flag) {
+    const { error: actErr } = await db.from("profiles").update({ status: "active" }).eq("id", clientId).eq("status", "pending");
+    if (actErr) console.error("[fixed-payment] couldn't make them a client", actErr);
+  }
+  return true;
 }
 
 /** A short, safe reason a save didn't work, shown on the subscribe page so it can be fixed (no card details ever). */
@@ -87,8 +132,10 @@ export async function syncFromStripe(userId: string, email: string | null | unde
  */
 export async function syncCheckout(sessionId: string, userId: string): Promise<boolean> {
   if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return false;
-  const session = await stripe<{ client_reference_id: string | null; mode: string; subscription: string | null; status: string }>("GET", `checkout/sessions/${sessionId}`);
-  if (session.client_reference_id !== userId || session.mode !== "subscription" || !session.subscription) return false;
+  const session = await stripe<CheckoutSession>("GET", `checkout/sessions/${sessionId}`);
+  if (session.client_reference_id !== userId) return false;
+  if (session.mode === "payment") return saveFixedPayment(session);
+  if (session.mode !== "subscription" || !session.subscription) return false;
   const sub = await stripe<StripeSubscription>("GET", `subscriptions/${session.subscription}`);
   await saveSubscription(sub, userId);
   return sub.status === "trialing" || sub.status === "active";

@@ -35,6 +35,7 @@ import { isNew } from "@/lib/vault";
 import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
 import { RoadmapCard } from "@/components/home/RoadmapCard";
 import { loadFeatures } from "@/lib/features-server";
+import { FixedTermCard } from "@/components/home/FixedTermCard";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { supabase, user, profile, readOnly } = await requireClientView();
@@ -165,6 +166,10 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         <p className="alert ok">Thanks! With a show coming up, you&apos;ll want {COACH_NAME}&apos;s eyes on your prep, so your answers have gone straight to {HIM} for Prep coaching. {cap(HE)}&apos;ll be in touch. Nothing has been charged.</p>
       ) : sp.welcome === "full" ? (
         <p className="alert ok">Thanks! The free trial places are all taken right now, so your answers have gone straight to {COACH_NAME}. {cap(HE)}&apos;ll be in touch about starting.</p>
+      ) : sp.welcome === "offer-full" || sp.welcome === "offer-closed" ? (
+        <p className="alert ok">
+          Thanks! {sp.welcome === "offer-full" ? "The last spot went while you were filling in your answers" : "Sign-ups for that have closed"}, so your answers have gone straight to {COACH_NAME}. {cap(HE)}&apos;ll be in touch about other ways to start. Nothing has been charged.
+        </p>
       ) : sp.welcome === "added" ? (
         <p className="alert ok">Thanks! You&apos;re all set up. {COACH_NAME} will let you know when your plan is ready.</p>
       ) : sp.welcome ? (
@@ -211,6 +216,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
+      {!selfGuided ? <FixedTermCard supabase={supabase} clientId={user.id} today={today} pending={pending} /> : null}
       {nudge ? <UpgradeCard kind={nudge} readOnly={readOnly} /> : null}
       {showRoadmap ? <RoadmapCard spans={roadmap!.spans} milestones={roadmap!.milestones} latestKg={roadmap!.latestKg} /> : null}
       {on("goal") && countdown ? <CountdownCard days={goalDays!} title={countdown.title} sub={countdown.sub} /> : null}

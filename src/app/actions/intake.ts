@@ -224,6 +224,15 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
     }
   }
 
+  // Came from a fixed-term package's join page (0077): hold their spot for 2 days and take them to pay.
+  const offer = typeof user.user_metadata?.offer === "string" ? (user.user_metadata.offer as string) : null;
+  if (offer) {
+    const { data: claimed, error: claimErr } = await supabase.rpc("claim_offer", { p_slug: offer });
+    if (claimErr) console.error("claim_offer", claimErr);
+    if (claimed === "claimed" || claimed === "already") redirect("/app/pay");
+    if (claimed === "full" || claimed === "closed") redirect(`/app?welcome=${claimed === "full" ? "offer-full" : "offer-closed"}`);
+  }
+
   redirect("/app?welcome=1");
 }
 

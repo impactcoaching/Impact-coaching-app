@@ -28,7 +28,7 @@ export async function loadClientPayment(supabase: SupabaseClient, clientId: stri
     billing: b,
     pkg: (pkg as Package | null) ?? null,
     sub: (sub as CoachingSub | null) ?? null,
-    state: paymentState(b, sub as CoachingSub | null, today),
+    state: paymentState(b, sub as CoachingSub | null, today, (pkg as Package | null)?.kind === "fixed"),
   };
 }
 
@@ -47,7 +47,7 @@ export async function loadPaymentRows(supabase: SupabaseClient, today: string): 
   const { data: packages, error } = await supabase.from("packages").select("*").order("sort").order("created_at");
   if (error) return { ready: false, rows: [], packages: [] };
   const [{ data: clients }, { data: billing }, { data: subs }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, status").eq("role", "client").in("status", ["active", "paused"]).order("full_name"),
+    supabase.from("profiles").select("id, full_name, status").eq("role", "client").in("status", ["active", "paused", "pending"]).order("full_name"),
     supabase.from("client_billing").select("*"),
     supabase.from("subscriptions").select(`client_id, ${SUB_COLS}`).not("package_id", "is", null),
   ]);
@@ -60,15 +60,19 @@ export async function loadPaymentRows(supabase: SupabaseClient, today: string): 
       full_name: string | null;
       status: string;
     }[]
-  ).map((c) => {
+  )
+    // Pending sign-ups show only once they've claimed a spot on a fixed-term package (0077).
+    .filter((c) => c.status !== "pending" || bm.has(c.id))
+    .map((c) => {
     const b = bm.get(c.id) ?? null;
     const s = sm.get(c.id) ?? null;
+    const p = b?.package_id ? (pk.get(b.package_id) ?? null) : null;
     return {
       ...c,
       billing: b,
       sub: s,
-      pkg: b?.package_id ? (pk.get(b.package_id) ?? null) : null,
-      state: paymentState(b, s, today),
+      pkg: p,
+      state: paymentState(b, s, today, p?.kind === "fixed"),
     };
   });
   return { ready: true, rows, packages: (packages ?? []) as Package[] };
@@ -87,6 +91,7 @@ export async function stripePriceFor(pkg: Package, choice: "monthly" | "upfront"
     .eq("id", pkg.id)
     .single();
   const upfront = choice === "upfront" && pkg.upfront_months && pkg.upfront_amount;
+  if (pkg.kind === "fixed" || !pkg.monthly_amount) throw new Error("A fixed-term package is paid once, not monthly");
   const amount = upfront ? pkg.upfront_amount! : pkg.monthly_amount;
   const months = upfront ? pkg.upfront_months! : 1;
   const key = `${pkg.currency}:${amount}:${months}`;
