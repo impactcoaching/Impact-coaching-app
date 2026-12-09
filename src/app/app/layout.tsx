@@ -20,10 +20,14 @@ import { allowedWhenBlocked, longDay } from "@/lib/payments";
 import { todayIn } from "@/lib/nutrition";
 import { loadFeatures } from "@/lib/features-server";
 import { featureForPath } from "@/lib/features";
+import { WrongAddress } from "@/components/WrongAddress";
+import { accessState } from "@/lib/auth";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
-  const { SITE_DOMAIN } = await getBrand();
-  const { supabase, profile, mode } = await requireClientView();
+  const { SITE_DOMAIN, COACH_ID } = await getBrand();
+  const { supabase, profile, viewer, mode } = await requireClientView();
+  // Another coach's web address: point them to their own (0080).
+  if (COACH_ID && viewer.coach_id && viewer.coach_id !== COACH_ID) return <WrongAddress coachId={viewer.coach_id} />;
   if (mode === "client" && profile.status === "signing_up") redirect("/welcome");
   if (mode === "client" && profile.status === "ended") redirect("/ended");
   const first = (profile.full_name ?? "").split(" ")[0];
@@ -33,12 +37,13 @@ export default async function ClientLayout({ children }: { children: React.React
   // Coaching packages paid in the app (0068). Nobody without a package set up is ever paused.
   const coached = profile.role === "client" && ["active", "paused"].includes(profile.status);
   // Everything the frame needs, fetched at once rather than one after another.
-  const [sub, pay, path, f] = await Promise.all([
+  const [sub, pay, path, f, access] = await Promise.all([
     selfGuided ? supabase.from("subscriptions").select("status, past_due_since").eq("client_id", profile.id).maybeSingle().then((r) => r.data) : Promise.resolve(null),
     coached ? loadClientPayment(supabase, profile.id, todayIn(profile.time_zone)).then((r) => r.state) : Promise.resolve(null),
     headers().then((h) => h.get("x-pathname") ?? ""),
     // Feature switches (0075): a switched-off page goes back to Home, and its links are hidden.
     loadFeatures(supabase, profile.id),
+    accessState(supabase),
   ]);
   const subNote = !selfGuided || subscriptionOk(sub)
     ? sub && (sub.status === "past_due" || sub.status === "unpaid")
@@ -124,6 +129,11 @@ export default async function ClientLayout({ children }: { children: React.React
               </p>
             </div>
           </>
+        ) : null}
+        {mode === "client" && access === "locked" ? (
+          <p className="alert" style={{ margin: 0 }}>
+            Your app is read only for now: you can see everything, but saving is paused. Nothing is lost.
+          </p>
         ) : null}
         {mode !== "me" && subNote ? <SubBanner text={subNote} /> : null}
         {payNote && path !== "/app/pay" ? (

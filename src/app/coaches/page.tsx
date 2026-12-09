@@ -60,6 +60,9 @@ export default async function CoachesPage({ searchParams }: { searchParams: Prom
       <a href="#ask" className="btn primary block">
         Book a 20 minute look
       </a>
+      <Link href="/coaches/start" className="btn block no-play">
+        Or start your free month now
+      </Link>
 
       <div className="stack" style={{ gap: 10 }}>
         {POINTS.map((x) => (

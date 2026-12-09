@@ -27,6 +27,8 @@ export type CoachArticle = {
   link?: { href: string; label: string };
   /** Only on the original app (free trials, self-guided). Hidden for other coaches. */
   originalOnly?: boolean;
+  /** Only for coaches who pay for the app (their own business), hidden on the original app. */
+  paidOnly?: boolean;
   /** Files this article describes, from the repo root. */
   covers: string[];
   /** YYYY-MM-DD the article was last checked against those files. */
@@ -44,6 +46,27 @@ export const COACH_CATEGORIES: { key: CoachHelpCategory; label: string }[] = [
 ];
 
 export const COACH_ARTICLES: CoachArticle[] = [
+  {
+    slug: "your-plan",
+    title: "Your plan, card and invoices",
+    category: "money",
+    keywords: "billing plan subscription card invoice receipt cancel payment failed read only locked free month trial price",
+    intro: ["Your first month is free. After that the app is a monthly payment by card, handled by Stripe."],
+    steps: [
+      "Go to Billing (on a phone, it's on the Dashboard).",
+      "Tap Change card, see invoices or cancel to open Stripe's secure page.",
+      "Change your card, download invoices, or cancel there. Cancelling keeps your app open to the end of the month you've paid for.",
+    ],
+    tips: [
+      "If a payment fails, you have 7 days to update your card. A note at the top of every page tells you the date.",
+      "After that your app is read only: you and your clients can still sign in and see everything, but nothing new is saved. Nothing is deleted, and it all opens again once payment goes through.",
+      "Your card details never touch the app.",
+    ],
+    link: { href: "/coach/billing", label: "Open Billing" },
+    paidOnly: true,
+    covers: ["src/app/coach/billing/page.tsx", "src/app/actions/coach-signup.ts", "src/lib/coach-billing.ts"],
+    checked: "2026-12-09",
+  },
   // Getting started
   {
     slug: "first-steps",

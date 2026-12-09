@@ -40,7 +40,7 @@ const joinSchema = z.object({
 });
 
 export async function join(_: FormState, form: FormData): Promise<FormState> {
-  const { IS_IMPACT } = await getBrand();
+  const { IS_IMPACT, COACH_ID } = await getBrand();
   const parsed = joinSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const supabase = await createClient();
@@ -49,7 +49,7 @@ export async function join(_: FormState, form: FormData): Promise<FormState> {
     email: parsed.data.email,
     password: parsed.data.password,
     // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
-    options: { data: { full_name: parsed.data.full_name, start: IS_IMPACT ? parsed.data.start : "apply", ...(parsed.data.from === "ig" ? { source: "instagram" } : {}) }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
+    options: { data: { full_name: parsed.data.full_name, start: IS_IMPACT ? parsed.data.start : "apply", ...(COACH_ID && !IS_IMPACT ? { coach_id: COACH_ID } : {}), ...(parsed.data.from === "ig" ? { source: "instagram" } : {}) }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
   });
   if (error) return { error: error.message };
   // If email confirmation is on, there's no session yet.

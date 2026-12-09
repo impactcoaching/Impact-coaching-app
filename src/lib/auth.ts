@@ -18,8 +18,11 @@ export type Profile = {
   coach_id?: string | null;
 };
 
-/** The signed-in person and their profile, or a redirect to sign-in. Shared by the layout and page in one request. */
-export const requireProfile = cache(async function requireProfile() {
+/**
+ * The signed-in person and their profile, whatever state their coach's account is in. Only for the few things that
+ * must work when it's locked: paying for it (coach Billing) and signing out. Everything else uses requireProfile.
+ */
+export const requireProfileAnyAccess = cache(async function requireProfileAnyAccess() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -35,8 +38,32 @@ export const requireProfile = cache(async function requireProfile() {
   return { supabase, user, profile };
 });
 
+/** The signed-in person and their profile, or a redirect to sign-in. Shared by the layout and page in one request. */
+export const requireProfile = cache(async function requireProfile() {
+  const ctx = await requireProfileAnyAccess();
+  // A coach business that hasn't paid (0080) is read only: pages still open, but nothing can be saved.
+  // Server actions arrive with a Next-Action header, so this one check covers every save in the app.
+  if ((await headers()).get("next-action") && (await accessState(ctx.supabase)) === "locked") {
+    redirect(ctx.profile.role === "coach" ? "/coach/billing?locked=1" : "/app?locked=1");
+  }
+  return ctx;
+});
+
+/** "ok", "grace" or "locked" for the signed-in person's coach business. Before 0080 is run, always "ok". */
+export const accessState = cache(async function accessState(supabase: Awaited<ReturnType<typeof createClient>>): Promise<"ok" | "grace" | "locked"> {
+  const { data, error } = await supabase.rpc("coach_access_state");
+  return !error && (data === "grace" || data === "locked") ? data : "ok";
+});
+
 export async function requireCoach() {
   const ctx = await requireProfile();
+  if (ctx.profile.role !== "coach") redirect("/app");
+  return ctx;
+}
+
+/** A coach, even when their account is locked for payment. Only for coach Billing. */
+export async function requireCoachAnyAccess() {
+  const ctx = await requireProfileAnyAccess();
   if (ctx.profile.role !== "coach") redirect("/app");
   return ctx;
 }
@@ -44,6 +71,8 @@ export async function requireCoach() {
 /** Where a person should land after signing in. */
 export function homeFor(profile: Profile) {
   if (profile.role === "coach") return "/coach";
+  // Signed up on the coach page (0080) and not set up yet: finish making their business.
+  if (profile.coach_id === null && profile.status === "signing_up") return "/coaches/finish";
   if (profile.status === "signing_up") return "/welcome";
   if (profile.status === "ended") return "/ended";
   return "/app";
