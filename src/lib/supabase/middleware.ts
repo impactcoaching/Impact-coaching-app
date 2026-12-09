@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/join", "/auth", "/privacy", "/terms", "/coaching", "/ig", "/start", "/invite", "/api/client-error", "/api/stripe/webhook", "/api/cron", "/delete-account", "/.well-known"];
+const PUBLIC_PATHS = ["/login", "/join", "/auth", "/privacy", "/terms", "/coaching", "/coaches", "/ig", "/start", "/invite", "/api/client-error", "/api/stripe/webhook", "/api/cron", "/delete-account", "/.well-known"];
 
 export async function updateSession(request: NextRequest) {
   // The client app's frame reads this to keep a client whose plan is paused for payment on Home, Pay and Help.

@@ -22,7 +22,12 @@ export async function setCoachFeature(k: string, on: boolean): Promise<{ error?:
   const map = cleanFeatureMap(data?.features);
   if (on) delete map[parsed.data];
   else map[parsed.data] = false;
-  const { error } = await supabase.from("coach_settings").upsert({ id: true, features: map, updated_at: new Date().toISOString() }, { onConflict: "id" });
+  // One row per coach business (0078), so change ours if it's there, otherwise add it.
+  // The database fills in which business it belongs to.
+  const row = { features: map, updated_at: new Date().toISOString() };
+  const { data: changed, error: updErr } = await supabase.from("coach_settings").update(row).eq("id", true).select("id");
+  let error = updErr;
+  if (!error && !changed?.length) error = (await supabase.from("coach_settings").insert(row)).error;
   if (needsSql(error)) return { error: SQL_FIRST };
   if (error) return { error: "Couldn't save. Please try again." };
   revalidatePath("/", "layout");
