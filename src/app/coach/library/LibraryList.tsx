@@ -8,7 +8,7 @@ import { exerciseMatches } from "@/lib/exercise-search";
 import { DEMO_LABEL, type DemoSource } from "@/lib/demos";
 import { EQUIPMENT, type EquipmentKey } from "@/lib/options";
 
-export type LibraryExercise = { id: string; name: string; muscle: string; equipment: string[]; source: DemoSource; auto: boolean };
+export type LibraryExercise = { id: string; name: string; muscle: string; equipment: string[]; source: DemoSource; auto: boolean; matchable: boolean };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,7 +23,7 @@ export function LibraryList({ exercises, muscles, stockReady }: { exercises: Lib
 
   const missing = exercises.filter((e) => e.source === "none").length;
   const toCheck = exercises.filter((e) => e.auto).length;
-  const withStockNone = exercises.filter((e) => e.source !== "stock" && e.source !== "own").length;
+  const withStockNone = exercises.filter((e) => e.matchable && e.source !== "stock" && e.source !== "own").length;
 
   const shown = useMemo(() => {
     return exercises.filter(

@@ -9,16 +9,24 @@ export const maxDuration = 60;
 
 export default async function LibraryPage() {
   const { supabase } = await requireCoach();
-  const { data } = await supabase.from("exercises").select("id, name, muscle, equipment, demo_path, wx_female, wx_male, wx_auto, demo_url").order("muscle").order("name");
+  const [{ data }, { data: isAdmin }] = await Promise.all([
+    supabase.from("exercises").select("*").order("muscle").order("name"),
+    supabase.rpc("is_platform_admin"),
+  ]);
   const stockOn = workoutxReady();
-  const list: LibraryExercise[] = (data ?? []).map((e) => ({
-    id: e.id,
-    name: e.name,
-    muscle: e.muscle,
-    equipment: e.equipment ?? [],
-    source: demoSource(e as DemoFields, stockOn),
-    auto: stockOn && Boolean(e.wx_auto) && !e.demo_path,
-  }));
+  const list: LibraryExercise[] = (data ?? []).map((e) => {
+    // Shared library rows are matched and checked by the platform owner; a coach does their own and their clients'.
+    const matchable = !e.demo_path && (isAdmin === true || Boolean(e.coach_id) || Boolean(e.owner_id));
+    return {
+      id: e.id,
+      name: e.name,
+      muscle: e.muscle,
+      equipment: e.equipment ?? [],
+      source: demoSource(e as DemoFields, stockOn),
+      auto: stockOn && Boolean(e.wx_auto) && matchable,
+      matchable,
+    };
+  });
   const muscles = [...new Set([...MUSCLES, ...list.map((e) => e.muscle)])];
   return (
     <>

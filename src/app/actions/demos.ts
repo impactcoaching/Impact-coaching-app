@@ -8,10 +8,10 @@ import { youtubeEmbed, type Demo } from "@/lib/demos";
 import { ALL_EQUIPMENT } from "@/lib/options";
 import { inFolder } from "@/lib/paths";
 import type { Exercise } from "@/lib/training";
-import { bestWorkoutXMatch, searchWorkoutX, workoutxMedia, workoutxReady, WorkoutXError, type WxExercise } from "@/lib/workoutx";
+import { bestWorkoutXMatch, probeWorkoutX, searchWorkoutX, workoutxMedia, workoutxReady, WorkoutXError, WX_ID, type WxExercise } from "@/lib/workoutx";
 
 const uuid = z.string().uuid();
-const wxId = z.string().regex(/^ex_[A-Za-z0-9]{3,20}$/).nullable();
+const wxId = z.string().regex(WX_ID).nullable();
 const BUCKET = "exercise-demos";
 
 // ---------- anyone signed in: play a demo ----------
@@ -171,23 +171,30 @@ export async function setStock(exerciseId: string, female: string | null, male: 
   const f = wxId.safeParse(female);
   const m = wxId.safeParse(male);
   if (!id.success || !f.success || !m.success) return { error: "That clip wasn't recognised." };
-  const { error } = await supabase.from("exercises").update({ wx_female: f.data, wx_male: m.data, wx_auto: false }).eq("id", id.data);
+  const { data, error } = await supabase.from("exercises").update({ wx_female: f.data, wx_male: m.data, wx_auto: false }).eq("id", id.data).select("id");
   if (error) return { error: "That didn't save. Try again." };
+  if (!data?.length) return { error: "This one's in the shared library, so its stock demo is set for you. Add your own video instead if you like." };
   revalidatePath("/coach/library");
   revalidatePath(`/coach/library/${id.data}`);
   return { ok: true };
 }
 
 /**
- * Find stock clips for a few exercises that have none (the free WorkoutX plan allows 30 requests a minute,
- * so the Library page calls this in small batches and waits when asked to).
+ * Find stock clips for a few exercises that have none, in small batches (the Library page calls this
+ * again and waits if WorkoutX asks us to slow down). Only rows this coach may change: the shared
+ * library is matched once by the platform owner and every coach gets those clips. Rows with the
+ * coach's own video are skipped, since their video always plays first. Searches are cached for
+ * everyone, so pressing it again doesn't spend the allowance on the same names.
  */
 export async function autoMatchStock(skipIds: string[]): Promise<{ matched: number; missed: { id: string; name: string }[]; remaining: number; wait?: boolean; error?: string }> {
   const { supabase } = await requireCoach();
   const none = { matched: 0, missed: [], remaining: 0 };
   if (!workoutxReady()) return { ...none, error: "WorkoutX isn't set up yet. Add WORKOUTX_API_KEY in Vercel first." };
   const skip = new Set(skipIds.filter((x) => uuid.safeParse(x).success));
-  const { data } = await supabase.from("exercises").select("id, name").is("wx_female", null).is("wx_male", null).order("name");
+  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
+  let query = supabase.from("exercises").select("id, name").is("wx_female", null).is("wx_male", null).is("demo_path", null);
+  if (isAdmin !== true) query = query.or("coach_id.not.is.null,owner_id.not.is.null");
+  const { data } = await query.order("name");
   const todo = (data ?? []).filter((e) => !skip.has(e.id));
   let matched = 0;
   const missed: { id: string; name: string }[] = [];
@@ -197,8 +204,9 @@ export async function autoMatchStock(skipIds: string[]): Promise<{ matched: numb
       const m = await bestWorkoutXMatch(e.name);
       if (!m || (!m.female && !m.male)) missed.push(e);
       else {
-        await supabase.from("exercises").update({ wx_female: m.female, wx_male: m.male, wx_auto: true }).eq("id", e.id);
-        matched++;
+        const { data: saved } = await supabase.from("exercises").update({ wx_female: m.female, wx_male: m.male, wx_auto: true }).eq("id", e.id).select("id");
+        if (saved?.length) matched++;
+        else missed.push(e);
       }
     } catch (err) {
       revalidatePath("/coach/library");
@@ -209,6 +217,15 @@ export async function autoMatchStock(skipIds: string[]): Promise<{ matched: numb
   }
   revalidatePath("/coach/library");
   return { matched, missed, remaining: todo.length - batch.length };
+}
+
+/** Platform owner only: try the WorkoutX key and show what comes back (2 requests). */
+export async function testWorkoutX(): Promise<string> {
+  const { supabase } = await requireCoach();
+  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
+  if (isAdmin !== true) return "Only the platform owner can run this.";
+  if (!workoutxReady()) return "No key yet. Add WORKOUTX_API_KEY in Vercel, then redeploy.";
+  return probeWorkoutX();
 }
 
 /** A client's own exercise (0063_own_exercises.sql) goes into the library, for everyone. */
