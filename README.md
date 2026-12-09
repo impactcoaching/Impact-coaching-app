@@ -21,10 +21,7 @@ Built with Next.js, TypeScript and Supabase (database, sign-in and file storage)
 
 ### Email templates
 
-So email links work in any browser (including the Gmail and Mail apps), in Supabase go to **Authentication > Emails > Templates** and change the links:
-
-- **Confirm signup**: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/welcome`
-- **Reset password**: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/account/password`
+Sign-up and password emails go through Resend with branded templates. Setup steps, sender and links: [docs/auth-emails.md](docs/auth-emails.md).
 
 ### Make yourself the coach
 

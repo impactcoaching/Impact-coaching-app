@@ -35,7 +35,7 @@ export async function checkSlug(slug: string): Promise<{ ok: boolean; why?: stri
 }
 
 export async function startCoachSignup(_: CoachSignupState, form: FormData): Promise<CoachSignupState> {
-  const { IS_IMPACT } = await getBrand();
+  const { IS_IMPACT, BRAND_NAME, ACCENT } = await getBrand();
   if (!IS_IMPACT) return { error: "Coach sign-up isn't available here." };
   const parsed = schema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0].message, field: String(parsed.error.issues[0].path[0] ?? "") };
@@ -51,7 +51,7 @@ export async function startCoachSignup(_: CoachSignupState, form: FormData): Pro
     password: d.password,
     options: {
       // "signup: coach" keeps them out of every business until theirs is made (0080's handle_new_user).
-      data: { full_name: d.full_name, signup: "coach", business_name: d.business_name, slug: d.slug, plan: d.plan, agreement_version: AGREEMENT_VERSION },
+      data: { full_name: d.full_name, first_name: d.full_name.trim().split(/\s+/)[0], brand: BRAND_NAME, accent: ACCENT, signup: "coach", business_name: d.business_name, slug: d.slug, plan: d.plan, agreement_version: AGREEMENT_VERSION },
       emailRedirectTo: `${site}/auth/callback?next=/coaches/finish`,
     },
   });
