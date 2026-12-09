@@ -32,7 +32,7 @@ export default async function Home() {
           I&apos;m new here
         </Link>
         {IS_IMPACT ? (
-          <Link className="small" href="/coaching" style={{ textAlign: "center", padding: "10px 0" }}>
+          <Link className="small no-play" href="/coaching" style={{ textAlign: "center", padding: "10px 0" }}>
             Coaching options and the free trial ›
           </Link>
         ) : null}

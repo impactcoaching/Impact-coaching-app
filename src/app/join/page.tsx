@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { PlayNote } from "@/components/PlayNote";
 import { Brand } from "@/components/Brand";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { COACH_NAME, HIM, IS_IMPACT } from "@/lib/brand";
+import { COACH_NAME, HIM, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string; from?: string; offer?: string }> }) {
   const { start, from, offer: offerRaw } = await searchParams;
@@ -36,15 +37,18 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           <span className="muted">Ready to go? {COACH_NAME} reads your answers and builds your plan, usually within 2 working days.</span>
           <span className="door-go">Apply ›</span>
         </Link>
-        <Link href={`/join?start=self${tag}`} className="card door">
+        <Link href={`/join?start=self${tag}`} className="card door no-play">
           <h2>Self-guided, £{SELF_GUIDED.monthly} a month</h2>
           <span className="muted">My programming and the full app, with calories, steps and cardio that adjust from your check-ins. No one-to-one time with me. {SELF_GUIDED.freeDays} days free.</span>
           <span className="door-go">Go self-guided ›</span>
         </Link>
         <div className="card small">
-          <b>All three start with the same 7 quick steps</b>
+          <b>
+            <span className="no-play">All three start</span>
+            <span className="play-only">Both start</span> with the same 7 quick steps
+          </b>
           <span className="muted">
-            About you, your goals, your gym, a few health questions to keep you safe, and your consent. <Link href={tag ? "/coaching?from=ig" : "/coaching"}>See what&apos;s included and the prices</Link>.
+            About you, your goals, your gym, a few health questions to keep you safe, and your consent. <span className="no-play"><Link href={tag ? "/coaching?from=ig" : "/coaching"}>See what&apos;s included and the prices</Link>.</span>
           </span>
         </div>
         <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
@@ -82,7 +86,8 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           ? `Create your account, then answer a few questions so ${COACH_NAME} can build your plan around you. It takes about 10 minutes. You'll pay for your spot at the end.`
           : `Create your account, then answer a few questions so ${COACH_NAME} can build your plan around you. It takes about 10 minutes.`}
       </p>
-      <div className="card">
+      {self ? <PlayNote>Self-guided is joined on our website. Visit <b>{SITE_DOMAIN}</b> in your browser, then sign in here with the same email.</PlayNote> : null}
+      <div className={self ? "card no-play" : "card"}>
         <AuthForm
           action={join}
           submit="Create my account"

@@ -1,3 +1,5 @@
+import { PlayNote } from "@/components/PlayNote";
+import { SITE_DOMAIN } from "@/lib/brand";
 import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { todayIn } from "@/lib/nutrition";
@@ -13,10 +15,10 @@ const ERRORS: Record<string, string> = {
   stripe: "Something went wrong opening the payment page. Please try again.",
 };
 
-/** A coached client's package: pay for it, see when the next payment is, change card or cancel (0068). */
 const addDay = (d: string) => new Date(Date.parse(d + "T12:00:00Z") + 86_400_000).toISOString().slice(0, 10);
 
-export default async function PayPage({
+/** A coached client's package: pay for it, see when the next payment is, change card or cancel (0068). */
+async function PayPageInner({
   searchParams,
 }: {
   searchParams: Promise<{
@@ -395,6 +397,18 @@ export default async function PayPage({
         </form>
       )}
       {help}
+    </>
+  );
+}
+
+/** In the Google Play app nothing can be paid for (Play rules), so the page only says where to go. */
+export default async function PayPage(props: Parameters<typeof PayPageInner>[0]) {
+  return (
+    <>
+      <PlayNote>
+        Payments for your coaching are made on our website. Visit <b>{SITE_DOMAIN}</b> in your browser, sign in, and tap Payments.
+      </PlayNote>
+      <div className="no-play" style={{ display: "contents" }}>{await PayPageInner(props)}</div>
     </>
   );
 }

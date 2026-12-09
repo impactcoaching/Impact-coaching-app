@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PlayNote } from "@/components/PlayNote";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
 import { PLANS, TRIAL_DAYS, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { RESULTS } from "@/lib/results";
-import { BRAND_NAME, COACH_NAME, CONTACT_EMAIL, IS_IMPACT } from "@/lib/brand";
+import { BRAND_NAME, COACH_NAME, CONTACT_EMAIL, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
 import { OptionPicker, type PickPlan } from "./OptionPicker";
 
 export const metadata: Metadata = {
@@ -37,6 +38,10 @@ export default async function CoachingPage({ searchParams }: { searchParams: Pro
           Sign in
         </Link>
       </div>
+      <PlayNote>
+        Coaching options and prices are on our website. Visit <b>{SITE_DOMAIN}/coaching</b> in your browser. Already a client? Sign in at the top.
+      </PlayNote>
+      <div className="no-play" style={{ display: "contents" }}>
       <span className="eyebrow" style={{ marginTop: 16 }}>
         Online coaching with {COACH_NAME}
       </span>
@@ -87,6 +92,7 @@ export default async function CoachingPage({ searchParams }: { searchParams: Pro
         Coaching is paid by bank transfer in pounds. If you don&apos;t join after a trial, your account and data are deleted 30 days after it ends. See the{" "}
         <Link href="/privacy">privacy policy</Link>.
       </p>
+      </div>
     </main>
   );
 }

@@ -15,7 +15,7 @@ export async function FixedTermCard({ supabase, clientId, today, pending }: { su
 
   if (!pay.billing.paid_until) {
     return (
-      <Link href="/app/pay" className="card" style={{ textDecoration: "none", color: "var(--fg)", borderColor: "var(--pink)" }}>
+      <Link href="/app/pay" className="card no-play" style={{ textDecoration: "none", color: "var(--fg)", borderColor: "var(--pink)" }}>
         <span className="eyebrow">{pkg.name}</span>
         <h2>Your spot is held</h2>
         <span className="muted small">{pay.billing.pay_by ? `Pay by ${longDay(pay.billing.pay_by)} to keep it.` : "Pay to keep it."}</span>
@@ -56,11 +56,11 @@ export async function FixedTermCard({ supabase, clientId, today, pending }: { su
       )}
       {carry ? (
         <>
-          <h2 style={{ marginTop: 6 }}>Keep it going?</h2>
-          <span className="muted small">
+          <h2 className="no-play" style={{ marginTop: 6 }}>Keep it going?</h2>
+          <span className="muted small no-play">
             {ends && today <= ends ? `Your ${weeks} weeks finish on ${longDay(ends)}.` : "Your block has finished."} Carry straight on with {COACH_NAME} and there&apos;s no gap in your plan.
           </span>
-          <Link href="/app/pay?carry=1#carry" style={{ fontWeight: 700 }}>
+          <Link href="/app/pay?carry=1#carry" className="no-play" style={{ fontWeight: 700 }}>
             See my options ›
           </Link>
         </>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
+import { PlayNote } from "@/components/PlayNote";
 import { createClient } from "@/lib/supabase/server";
 import { fixedEnds, longDay, money } from "@/lib/payments";
 import { BRAND_NAME, COACH_NAME } from "@/lib/brand";
@@ -89,6 +90,8 @@ export default async function OfferPage({ params, searchParams }: { params: Prom
         {offer.description ||
           `${offer.weeks} weeks with your own training and food plan written by ${COACH_NAME}, weekly check-ins with ${COACH_NAME}'s reply, and photos at the start and finish so you can see what's changed.`}
       </p>
+      <PlayNote />
+      <div className="no-play" style={{ display: "contents" }}>
       <div className="card row" style={{ justifyContent: "space-between", alignItems: "center" }}>
         <span>
           <span className="num" style={{ fontSize: 30, color: "var(--pink-hi)" }}>
@@ -132,6 +135,7 @@ export default async function OfferPage({ params, searchParams }: { params: Prom
           </>
         )}
       </span>
+      </div>
       {offer.prize_consent && !closed ? (
         <div className="card small">
           <b>Best transformation prize</b>

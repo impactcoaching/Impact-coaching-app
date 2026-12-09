@@ -84,6 +84,9 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           My requests{answered ? ` (${answered} answered)` : ""}
         </Link>
       ) : null}
+      <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
+        <Link href="/privacy">Privacy policy</Link> · <Link href="/app/delete-account">Delete my account</Link>
+      </p>
     </>
   );
 }

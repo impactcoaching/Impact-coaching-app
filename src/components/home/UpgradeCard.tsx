@@ -20,7 +20,7 @@ const COPY = {
 export function UpgradeCard({ kind, readOnly }: { kind: Exclude<UpgradeNudge, null>; readOnly: boolean }) {
   const c = COPY[kind];
   return (
-    <div className="card plan-main" style={{ gap: 8 }}>
+    <div className="card plan-main no-play" style={{ gap: 8 }}>
       <span className="eyebrow">{c.eyebrow}</span>
       <h2 style={{ margin: 0 }}>{c.title}</h2>
       <p className="small" style={{ margin: 0 }}>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PlayNote } from "@/components/PlayNote";
 import { requireClientView } from "@/lib/auth";
 import { GENERAL, MODULES, minutesFor, posesFor, WEEKDAY_NAMES } from "@/lib/checkins";
 import { hasConsent, moduleFor } from "@/lib/checkins-server";
@@ -121,11 +122,14 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
       ))}
 
       {profile.status === "trial" && past?.length ? (
-        <Link href="/app/join-coaching" className="card locked">
+        <>
+        <PlayNote>Your free trial includes one check-in, and you&apos;ve sent it. With coaching you check in every week and {COACH_NAME} replies each time.</PlayNote>
+        <Link href="/app/join-coaching" className="card locked no-play">
           <span className="eyebrow">Comes with coaching</span>
           <b>Weekly check-ins</b>
           <span className="muted small">Your free trial includes one check-in, and you&apos;ve sent it. With coaching you check in every week and {COACH_NAME} replies each time. See coaching options ›</span>
         </Link>
+        </>
       ) : (
       <CheckinForm
         userId={user.id}

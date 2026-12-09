@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { SITE_DOMAIN } from "@/lib/brand";
 import { headers } from "next/headers";
 import { Brand } from "@/components/Brand";
 import { Icon } from "@/components/Icons";
@@ -74,7 +75,7 @@ export default async function ClientLayout({ children }: { children: React.React
           {mode === "client" ? (
             <div className="capp-top-right">
               {pay && pay.state !== "none" ? (
-                <Link href="/app/pay" className="small" style={{ color: "var(--fg)" }}>
+                <Link href="/app/pay" className="small no-play" style={{ color: "var(--fg)" }}>
                   Payments
                 </Link>
               ) : null}
@@ -112,13 +113,20 @@ export default async function ClientLayout({ children }: { children: React.React
           </div>
         ) : null}
         {mode !== "me" && trialOver(profile) ? (
-          <Link href="/app/join-coaching" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
-            Your free trial has finished, so you can look back at everything but not add anything new. <b>See coaching options ›</b>
-          </Link>
+          <>
+            <Link href="/app/join-coaching" className="alert no-play" style={{ textDecoration: "none", color: "var(--fg)" }}>
+              Your free trial has finished, so you can look back at everything but not add anything new. <b>See coaching options ›</b>
+            </Link>
+            <div className="play-only">
+              <p className="alert" style={{ margin: 0 }}>
+                Your free trial has finished, so you can look back at everything but not add anything new. To carry on, visit <b>{SITE_DOMAIN}</b> in your browser.
+              </p>
+            </div>
+          </>
         ) : null}
         {mode !== "me" && subNote ? <SubBanner text={subNote} /> : null}
         {payNote && path !== "/app/pay" ? (
-          <Link href="/app/pay" className="alert" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <Link href="/app/pay" className="alert no-play" style={{ textDecoration: "none", color: "var(--fg)" }}>
             {payNote} <b>Sort it here ›</b>
           </Link>
         ) : null}

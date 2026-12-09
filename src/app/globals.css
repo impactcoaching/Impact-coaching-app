@@ -886,6 +886,9 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .help-cats > a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; color: var(--fg); text-decoration: none; }
 .help-cats > a:hover { border-color: var(--pink); }
 .help-article p { margin: 0 0 10px; }
+.help-steps, .help-tips { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.help-steps li::marker { color: var(--pink-hi); font-weight: 700; }
+.help-tips { color: var(--muted); }
 .sup-bubble { border-radius: 14px; padding: 11px 13px; overflow-wrap: anywhere; }
 .sup-bubble small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
 .sup-bubble.me { background: rgba(255, 255, 255, 0.06); margin-left: 28px; }
@@ -893,6 +896,17 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .sup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 960px) { .sup-grid { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
 .capp-top-right { display: flex; align-items: center; gap: 12px; }
+
+/* Google Play app (see src/lib/play.ts): no prices or buy buttons inside it. */
+.play-only {
+  display: none;
+}
+html[data-store="play"] .play-only {
+  display: contents;
+}
+html[data-store="play"] .no-play {
+  display: none !important;
+}
 
 /* Gym classes on Train: picker and type switch */
 .seg4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); }
