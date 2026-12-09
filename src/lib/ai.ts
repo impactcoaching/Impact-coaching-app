@@ -17,6 +17,17 @@ Hard rules:
 - Fit the client's country: name foods, brands and shops they can actually buy there, and use their currency if you mention prices (pounds in the UK, euros in Ireland, NZ dollars, Australian dollars, US dollars). If the country isn't known, don't name shops or prices.
 - Use UK English. Keep notes short, warm and plain. No em dashes.`;
 
+/** AI allowed for the signed-in person's business. Before 0081, always. */
+async function aiAllowedHere() {
+  try {
+    const { createClient } = await import("@/lib/supabase/server");
+    const { loadBusinessLimits } = await import("@/lib/features-server");
+    return (await loadBusinessLimits(await createClient())).ai;
+  } catch {
+    return true;
+  }
+}
+
 export function aiEnabled() {
   return !!process.env.ANTHROPIC_API_KEY;
 }
@@ -37,6 +48,8 @@ export async function draftWithAi<S extends z.ZodType>(opts: {
   effort?: "low" | "medium" | "high";
 }): Promise<AiResult<z.infer<S>>> {
   if (!aiEnabled()) return { error: "AI isn't switched on yet. Add ANTHROPIC_API_KEY in Vercel to turn it on." };
+  // The platform admin can switch AI off for a business (0081).
+  if (!(await aiAllowedHere())) return { error: "AI drafting is switched off for this account." };
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (opts.image) content.push({ type: "image", source: { type: "base64", media_type: opts.image.mediaType, data: opts.image.base64 } });
   content.push({ type: "text", text: opts.prompt });

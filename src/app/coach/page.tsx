@@ -6,7 +6,7 @@ import { coachToday, loadOpenTasks } from "@/lib/tasks";
 import { bucketOf } from "@/lib/tasks-shared";
 import { TaskList } from "@/components/tasks/TaskList";
 import { loadPaymentRows } from "@/lib/payments-server";
-import { loadFeatures } from "@/lib/features-server";
+import { loadBusinessLimits, loadFeatures } from "@/lib/features-server";
 import { Icon } from "@/components/Icons";
 import { hasTwoStep } from "@/lib/mfa";
 import { loadCoachBilling } from "@/lib/coach-billing-server";
@@ -32,6 +32,9 @@ export default async function CoachDashboard() {
     { tasks },
     pay,
     billing,
+    limits,
+    news,
+    { data: isAdmin },
   ] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id, profiles!checkins_client_id_fkey!inner(status)", { count: "exact", head: true }).is("replied_at", null).neq("profiles.status", "self_guided"),
@@ -54,6 +57,15 @@ export default async function CoachDashboard() {
     loadPaymentRows(supabase, today),
     // This business's own plan (0080). The platform owner's business has none.
     loadCoachBilling(profile.coach_id),
+    loadBusinessLimits(supabase),
+    // Notes from the platform for every coach (0081; none before that SQL). Only live ones are readable.
+    supabase
+      .from("announcements")
+      .select("id, body, link")
+      .order("starts_at", { ascending: false })
+      .limit(3)
+      .then((r) => (r.data ?? []) as { id: string; body: string; link: string | null }[]),
+    supabase.rpc("is_platform_admin"),
   ]);
   const billed = !!billing && !billing.is_owner;
   const list = clients ?? [];
@@ -82,6 +94,25 @@ export default async function CoachDashboard() {
           Protect your clients&apos; data: <Link href="/coach/settings#two-step">turn on two-step sign-in</Link>.
         </p>
       ) : null}
+      {news.map((a) => (
+        <div key={a.id} className="card" style={{ borderColor: "rgba(var(--pink-rgb), 0.5)" }}>
+          <span>{a.body}</span>
+          {a.link ? (
+            <>
+              {" "}
+              {a.link.startsWith("/") ? (
+                <Link href={a.link} className="small">
+                  More ›
+                </Link>
+              ) : (
+                <a href={a.link} target="_blank" rel="noreferrer" className="small">
+                  More ›
+                </a>
+              )}
+            </>
+          ) : null}
+        </div>
+      ))}
       {dueNow.length ? (
         <div className="card">
           <div className="row" style={{ justifyContent: "space-between" }}>
@@ -99,7 +130,7 @@ export default async function CoachDashboard() {
           <h2 className="num" style={{ fontSize: 44 }}>
             {active.length}
             <span className="muted small" style={{ fontFamily: "var(--body)", textTransform: "none", marginLeft: 8 }}>
-              of 50 places
+              of {limits.cap ?? 50} places
             </span>
           </h2>
         </Link>
@@ -205,6 +236,15 @@ export default async function CoachDashboard() {
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.card}</span>
             Billing · your plan and card
+          </span>
+          <span>›</span>
+        </Link>
+      ) : null}
+      {isAdmin === true ? (
+        <Link href="/coach/admin" className="shop-link">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.shield}</span>
+            Admin · your coaches
           </span>
           <span>›</span>
         </Link>

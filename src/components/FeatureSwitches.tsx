@@ -11,7 +11,7 @@ function Status({ pending, ok, error }: { pending: boolean; ok: boolean; error: 
 }
 
 /** Everyone: one switch per feature. Saves on each tap. */
-export function CoachFeatureSwitches({ initial }: { initial: Features }) {
+export function CoachFeatureSwitches({ initial, locked = [] }: { initial: Features; locked?: FeatureKey[] }) {
   const [f, setF] = useState(initial);
   const [pending, start] = useTransition();
   const [ok, setOk] = useState(false);
@@ -47,7 +47,7 @@ export function CoachFeatureSwitches({ initial }: { initial: Features }) {
                 <b className="small">{i.label}</b>
                 {"hint" in i ? <span className="muted small" style={{ display: "block" }}>{i.hint}</span> : null}
               </span>
-              <button type="button" className={`sw${f[i.key] ? "" : " off"}`} role="switch" aria-checked={f[i.key]} aria-label={i.label} onClick={() => flip(i.key)} />
+              <button type="button" className={`sw${f[i.key] ? "" : " off"}`} role="switch" aria-checked={f[i.key]} aria-label={i.label} disabled={locked.includes(i.key)} onClick={() => flip(i.key)} />
             </div>
           ))}
         </section>

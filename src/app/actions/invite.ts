@@ -20,7 +20,11 @@ const addSchema = z.object({
 
 /** Adam adds a client himself. Makes their account (no password yet) and gives him a link to send them. */
 export async function addClient(_prev: AddClientResult, form: FormData): Promise<AddClientResult> {
-  const { profile } = await requireCoach();
+  const { supabase, profile } = await requireCoach();
+  // The client cap the platform admin set for this business (0081). Before that SQL, no cap.
+  const { data: room } = await supabase.rpc("my_client_room");
+  const r = Array.isArray(room) ? (room[0] as { clients: number; cap: number } | undefined) : undefined;
+  if (r && r.clients >= r.cap) return { error: `You're at your limit of ${r.cap} clients. Get in touch to raise it.` };
   const parsed = addSchema.safeParse({ full_name: form.get("full_name"), email: form.get("email") });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const admin = adminClient();
