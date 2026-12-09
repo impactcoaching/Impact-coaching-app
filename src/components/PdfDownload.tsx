@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/Icons";
-import { BRAND_SHORT } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 type Theme = "light" | "dark";
 type Format = "pdf" | "png";
 type State = { step: "pick" } | { step: "making" } | { step: "ready"; files: File[] } | { step: "error"; message: string };
 
 /** The file name the server gave, from Content-Disposition. */
-function fileName(res: Response) {
+function fileName(res: Response, short: string) {
   const cd = res.headers.get("Content-Disposition") ?? "";
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
   if (star) {
@@ -18,7 +18,7 @@ function fileName(res: Response) {
       return decodeURIComponent(star[1]);
     } catch {}
   }
-  return /filename="([^"]+)"/i.exec(cd)?.[1] ?? `${BRAND_SHORT} plan.pdf`;
+  return /filename="([^"]+)"/i.exec(cd)?.[1] ?? `${short} plan.pdf`;
 }
 
 /** Phones and tablets get the share sheet (Save to Files or Photos, Print, WhatsApp...). Computers download the file. */
@@ -76,6 +76,7 @@ async function pdfToPngs(pdf: Blob, pdfName: string): Promise<File[]> {
  * can't download files from a link: they show an empty "Zero KB" file.
  */
 export function PdfDownload({ href, label = "Download", title, text, primary }: { href: string; label?: string; title?: string; text?: boolean; primary?: boolean }) {
+  const { BRAND_SHORT } = useBrand();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<State>({ step: "pick" });
   const [format, setFormat] = useState<Format>("pdf");
@@ -114,7 +115,7 @@ export function PdfDownload({ href, label = "Download", title, text, primary }: 
       setState({ step: "error", message: "The file came back empty. Please try again." });
       return;
     }
-    const name = fileName(res);
+    const name = fileName(res, BRAND_SHORT);
     let files: File[];
     if (format === "png") {
       try {

@@ -11,8 +11,8 @@ export function newInvite(userId: string) {
   return { token: `${userId}.${secret}`, meta: { invite_hash: hash(secret), invite_expires_at: expires } };
 }
 
-export function inviteUrl(token: string) {
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+/** site: the coach's web address (siteOrigin() in lib/brand-server.ts). */
+export function inviteUrl(token: string, site: string) {
   return `${site}/invite/${token}`;
 }
 

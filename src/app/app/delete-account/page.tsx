@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { requestAccountDeletion } from "@/app/actions/account";
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { getBrand } from "@/lib/brand-server";
 
-const ERRORS: Record<string, string> = {
+const errors = (CONTACT_EMAIL: string): Record<string, string> => ({
   confirm: "Please tick the box to confirm.",
   save: `That didn't send. Please try again, or email ${CONTACT_EMAIL} from the address you signed up with.`,
-};
+});
 
 /** Delete my account, from inside the app. Google Play requires it. Sends Adam a request; he deletes within 30 days. */
 export default async function DeleteAccountPage({ searchParams }: { searchParams: Promise<{ sent?: string; error?: string }> }) {
+  const { CONTACT_EMAIL } = await getBrand();
   const { supabase, user, profile, mode } = await requireClientView();
   const sp = await searchParams;
   const { data: sub } = profile.status === "self_guided" ? await supabase.from("subscriptions").select("status, cancel_at_period_end").eq("client_id", user.id).maybeSingle() : { data: null };
@@ -56,9 +57,9 @@ export default async function DeleteAccountPage({ searchParams }: { searchParams
           You still have a self-guided subscription running. Deleting your account cancels it, and I&apos;ll make sure you&apos;re not charged again.
         </p>
       ) : null}
-      {sp.error && ERRORS[sp.error] ? (
+      {sp.error && errors(CONTACT_EMAIL)[sp.error] ? (
         <p className="alert error small" role="alert" style={{ margin: 0 }}>
-          {ERRORS[sp.error]}
+          {errors(CONTACT_EMAIL)[sp.error]}
         </p>
       ) : null}
       {mode === "client" ? (

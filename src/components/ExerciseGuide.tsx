@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { getExerciseGuide } from "@/app/actions/guides";
 import { BodyMap } from "@/components/BodyMap";
 import { DemoPlayer } from "@/components/DemoPlayer";
-import { animFor, phase } from "@/lib/exercise-anim";
+import { animFor, phase, tint } from "@/lib/exercise-anim";
 import { MUSCLE_LABEL, hasGuide, type GuideData, type MuscleKey } from "@/lib/muscles";
-import { COACH_NAME, HIM } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /** Main muscles in pink, the others in grey. */
 export function MuscleChips({ main, also, max = 4 }: { main: MuscleKey[]; also: MuscleKey[]; max?: number }) {
@@ -47,6 +47,7 @@ export function InfoButton({ exerciseId, name, small }: { exerciseId: string; na
 
 /** A looping placeholder animation, until Adam films his own demo. */
 function Animation({ name }: { name: string }) {
+  const { ACCENT, ACCENT_RGB } = useBrand();
   const a = animFor(name);
   const [t, setT] = useState(0);
   useEffect(() => {
@@ -69,7 +70,7 @@ function Animation({ name }: { name: string }) {
   return (
     <div className="exanim">
       {/* The SVG is drawn by our own code from numbers only, never from user text. */}
-      <svg viewBox={a.vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true" dangerouslySetInnerHTML={{ __html: a.fn(k) }} />
+      <svg viewBox={a.vb} preserveAspectRatio="xMidYMid meet" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tint(a.fn(k), ACCENT, ACCENT_RGB) }} />
       <div className="exanim-foot">
         <span className="exanim-ph">{a.labels[ph]}</span>
         <span>{a.cue}</span>
@@ -80,6 +81,7 @@ function Animation({ name }: { name: string }) {
 
 /** Bottom sheet (side panel on bigger screens) with the written guide and muscles worked. */
 export function GuideSheet({ exerciseId, name, onClose }: { exerciseId: string; name: string; onClose: () => void }) {
+  const { COACH_NAME, HIM } = useBrand();
   const [g, setG] = useState<GuideData | null | "error">(null);
   const [video, setVideo] = useState(false);
 

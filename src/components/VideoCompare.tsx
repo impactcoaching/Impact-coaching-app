@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CompareClip } from "@/lib/set-videos-server";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 type Props = {
   now: CompareClip;
@@ -20,6 +20,7 @@ const load = (c: CompareClip) => `${c.kg ?? "BW"} kg × ${c.reps ?? "–"}`.repl
  * and a shared scrubber. "Line up" lets you nudge each clip so the first rep starts together.
  */
 export function VideoCompare({ now, earlier, keepAction }: Props) {
+  const { COACH_NAME } = useBrand();
   const heaviest = useMemo(() => [...earlier].sort((a, b) => (b.kg ?? 0) - (a.kg ?? 0))[0], [earlier]);
   const firstClip = earlier[earlier.length - 1];
   const [thenPath, setThenPath] = useState(earlier[0]?.path ?? "");

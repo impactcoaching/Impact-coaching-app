@@ -20,7 +20,7 @@ import { swapOptions } from "@/lib/exercise-swap";
 import { WarmBlock, type BlockKind } from "./WarmBlock";
 import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups";
 import { type Intensifier, effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
-import { COACH_NAME, HE } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 export type TrackerExercise = PlanExercise & {
   id: string;
@@ -99,6 +99,7 @@ export function Tracker({
   /** Small button beside the workout name (the download arrow). */
   action?: ReactNode;
 }) {
+  const { COACH_NAME, HE } = useBrand();
   // Everything typed is kept on the phone (see workout-draft.ts), so leaving the page or closing the app doesn't lose it.
   const draft = useDraft(userId, workoutId);
   const rows = draft?.rows ?? {};
@@ -773,6 +774,7 @@ function IntensifierSheet({ ex, set: n, row: r, onSave, onClose }: { ex: Tracker
  * (or the last working set if none are ticked yet), so Adam sees it beside that set.
  */
 function SendVideo({ e, rows, row, onPick }: { e: TrackerExercise; rows: Record<string, Row>; row: (k: string) => Row; onPick: (k: string) => void }) {
+  const { COACH_NAME } = useBrand();
   const sets = Array.from({ length: e.work_sets }, (_, j) => j + 1);
   const withVideo = sets.filter((n) => row(key(e.id, "work", n)).video || row(key(e.id, "work", n)).uploading);
   const ticked = sets.filter((n) => rows[key(e.id, "work", n)]?.done);

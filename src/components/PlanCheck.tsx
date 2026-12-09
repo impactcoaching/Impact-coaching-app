@@ -16,7 +16,7 @@ import {
   undoChange,
   type ChangeResult,
 } from "@/app/actions/plan-feedback";
-import { COACH_NAME, HE } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 export type PlanCheckData = {
   changes: { id: string; area: "training" | "nutrition"; kind: string; summary: string; undone_at: string | null; created_at: string }[];
@@ -37,6 +37,7 @@ const when = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "nume
  * Every choice changes the plan straight away by a set rule, and the latest change in each section can be undone.
  */
 export function PlanCheck({ data, readOnly }: { data: PlanCheckData; readOnly?: boolean }) {
+  const { COACH_NAME, HE } = useBrand();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ area: string; r: ChangeResult } | null>(null);
   const act = (area: string, fn: () => Promise<ChangeResult>, after?: () => void) =>

@@ -7,7 +7,7 @@ import { coachArticles } from "@/lib/coach-help-view";
 export default async function CoachHelpArticle({ params }: { params: Promise<{ slug: string }> }) {
   await requireCoach();
   const { slug } = await params;
-  const all = coachArticles();
+  const all = await coachArticles();
   const a = all.find((x) => x.slug === slug);
   if (!a) notFound();
   const cat = COACH_CATEGORIES.find((c) => c.key === a.category);

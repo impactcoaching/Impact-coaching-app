@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { PLANS, bookingUrl } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { cancelCoachingRequest, requestCoaching } from "@/app/actions/upgrade";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const ASK_NOTE: Record<string, string> = {
   sql: "This isn't switched on yet. Please try again soon.",
@@ -18,6 +18,7 @@ type Req = { plan: string; status: string; created_at: string; decided_at: strin
 
 /** Coaching page for self-guided clients: ask to join, no payment here. Never opens Messages (that's coaching only). */
 export async function SelfGuidedUpgrade({ supabase, profile, ask, readOnly }: { supabase: SupabaseClient; profile: { id: string; full_name: string | null }; ask?: string; readOnly: boolean }) {
+  const { COACH_NAME } = await getBrand();
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
   const { data } = await supabase.from("coaching_requests").select("plan, status, created_at, decided_at").eq("client_id", profile.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const last = data as Req | null;

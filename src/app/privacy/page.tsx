@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
-import { CONTACT_EMAIL } from "@/lib/contact";
-import { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, DATA_CITY, DATA_COUNTRY } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
-export const metadata = { title: `Privacy policy · ${BRAND_NAME}` };
+export async function generateMetadata() {
+  const { BRAND_NAME } = await getBrand();
+  return { title: `Privacy policy · ${BRAND_NAME}` };
+}
 
 // Approved by Adam on 27 Nov 2026 (NZ), from the Claude Doc "Impact Coaching Privacy Policy".
 const UPDATED = "1 December 2026";
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, CONTACT_EMAIL, DATA_CITY, DATA_COUNTRY } = await getBrand();
   return (
     <main className="narrow policy">
       <Brand sub="COACHING" />

@@ -2,10 +2,11 @@ import { requireClientView } from "@/lib/auth";
 import { loadConversation } from "@/lib/messages-server";
 import Link from "next/link";
 import { Chat } from "@/components/Chat";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { loadClientGroups, loadGroupPeople } from "@/lib/groups-server";
 
 export default async function MessagesPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, mode, readOnly } = await requireClientView();
   if (mode === "me")
     return (

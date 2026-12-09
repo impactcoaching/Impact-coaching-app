@@ -26,11 +26,13 @@ import {
   programmeClass,
   type EquipmentKey,
 } from "@/lib/options";
-import { BRAND_NAME, COACH_NAME, HIM, HIS } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
+import { withCoach } from "@/lib/brand";
 
 const STEPS = ["About you", "Your goal", "Training", "Where you train", "Food", "Health", "Your consent"];
 
 export function IntakeForm({ firstName, start = "apply" }: { firstName: string; start?: "trial" | "apply" | "self" }) {
+  const { BRAND_NAME, COACH_NAME, HIM, HIS } = useBrand();
   const trial = start === "trial";
   // Trials and self-guided both get plans sized from their height and weight straight away.
   const sized = start !== "apply";
@@ -396,7 +398,7 @@ export function IntakeForm({ firstName, start = "apply" }: { firstName: string; 
               {NUTRITION_STYLES.map((n) => (
                 <label key={n.value} className="choice">
                   <input type="radio" name="nutrition_style" value={n.value} required />
-                  {n.label}
+                  {withCoach(n.label, COACH_NAME)}
                 </label>
               ))}
             </div>

@@ -6,9 +6,10 @@ import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
 import { TRIAL_DAYS } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
-import { COACH_NAME, HIM, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ start?: string; from?: string; offer?: string }> }) {
+  const { COACH_NAME, HIM, IS_IMPACT, SITE_DOMAIN } = await getBrand();
   const { start, from, offer: offerRaw } = await searchParams;
   // From a fixed-term package's join page (0077): they apply, then pay for their spot after the questions.
   const offer = offerRaw && /^[a-z0-9][a-z0-9-]{1,39}$/.test(offerRaw) ? offerRaw : null;

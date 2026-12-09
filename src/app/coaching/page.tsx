@@ -6,17 +6,21 @@ import { Brand } from "@/components/Brand";
 import { PLANS, TRIAL_DAYS, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { RESULTS } from "@/lib/results";
-import { BRAND_NAME, COACH_NAME, CONTACT_EMAIL, IS_IMPACT, SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { OptionPicker, type PickPlan } from "./OptionPicker";
 
-export const metadata: Metadata = {
-  title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
-  description: `Training, food and habits, with plans written by ${COACH_NAME}. Two quick questions to find the right option, then try it free.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { BRAND_NAME, COACH_NAME } = await getBrand();
+  return {
+    title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
+    description: `Training, food and habits, with plans written by ${COACH_NAME}. Two quick questions to find the right option, then try it free.`,
+  };
+}
 
 // The link-in-bio page. impactcoachingapp.com/ig lands here with ?from=ig, and that tag rides along to sign-up
 // so the coach can see which clients came from Instagram.
 export default async function CoachingPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  const { COACH_NAME, CONTACT_EMAIL, IS_IMPACT, SITE_DOMAIN } = await getBrand();
   if (!IS_IMPACT) notFound(); // Impact only: prices, self-guided terms and the HubFit move guide
   const { from } = await searchParams;
   const tag = from === "ig" ? "&from=ig" : "";

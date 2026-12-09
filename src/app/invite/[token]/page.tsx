@@ -3,11 +3,15 @@ import { Brand } from "@/components/Brand";
 import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, splitToken } from "@/lib/invite";
 import { InviteForm } from "./InviteForm";
-import { BRAND_NAME, COACH_NAME, HE } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
-export const metadata = { title: `Your ${BRAND_NAME} app`, robots: { index: false, follow: false } };
+export async function generateMetadata() {
+  const { BRAND_NAME } = await getBrand();
+  return { title: `Your ${BRAND_NAME} app`, robots: { index: false, follow: false } };
+}
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
+  const { COACH_NAME, HE } = await getBrand();
   const { token } = await params;
   const parts = splitToken(decodeURIComponent(token));
   const admin = adminClient();

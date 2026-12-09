@@ -7,9 +7,10 @@ import { GOALS, programmeClass } from "@/lib/options";
 import { dayList } from "@/lib/training-days";
 import { rankNutrition, rankProgrammes, targetKcal, nutritionStyle, wantDays, type Pick, type RepickIntake, type Tpl } from "@/lib/repick";
 import { templatePath } from "@/lib/templates";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function RepickPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ done?: string; err?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { id } = await params;
   const sp = await searchParams;
   const { supabase } = await requireCoach();

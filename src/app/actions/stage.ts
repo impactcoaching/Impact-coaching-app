@@ -7,7 +7,7 @@ import { requireCoach, requireProfile } from "@/lib/auth";
 import { addDays, isDate, todayIn } from "@/lib/nutrition";
 import type { PrepTask } from "@/lib/stage";
 import { seedPrepTasks } from "@/lib/stage-server";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 type Result = { error?: string; ok?: string };
 const uuid = z.string().uuid();
@@ -44,6 +44,7 @@ export async function deletePosingLog(id: string): Promise<Result> {
 }
 
 export async function sendPosingRound(input: { video_path: string; note: string }): Promise<Result> {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user } = await requireProfile();
   const p = z.object({ video_path: z.string().min(3).max(300), note: z.string().trim().max(1000) }).safeParse(input);
   if (!p.success || !inFolder(p.data.video_path, user.id)) return { error: "That video didn't upload properly. Please try again." };

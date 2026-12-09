@@ -2,9 +2,10 @@ import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { loadHome } from "@/lib/home-server";
 import { HabitsToday } from "@/components/home/HabitsToday";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export default async function HabitsPage() {
+  const { COACH_NAME } = await getBrand();
   const { supabase, profile, readOnly } = await requireClientView();
   const h = await loadHome(supabase, profile);
   return (

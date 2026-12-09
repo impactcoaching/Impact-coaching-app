@@ -9,7 +9,7 @@ const START = ["first-steps", "two-step", "add-client", "features"];
 /** Coach help (9 Dec 2026 NZ): how everything works, for any coach on the app. */
 export default async function CoachHelpPage({ searchParams }: { searchParams: Promise<{ cat?: string }> }) {
   await requireCoach();
-  const all = coachArticles();
+  const all = await coachArticles();
   const catKey = (await searchParams).cat;
   const cat = COACH_CATEGORIES.find((c) => c.key === catKey);
 

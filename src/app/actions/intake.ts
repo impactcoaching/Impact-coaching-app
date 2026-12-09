@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireProfile } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
 import { ALLERGIES, ALL_EQUIPMENT, CLASS_FOCUS, EATS, FOCUS_AREAS, INJURY_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
-import { COACH_NAME, IS_IMPACT } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export type IntakeState = { error?: string } | undefined;
 
@@ -55,7 +55,7 @@ const schema = z.object({
   cycle_tracking: z.enum(["on"]).optional(),
   screening_details: optText(),
   consent_privacy: z.literal("on", { message: "Please agree to the privacy policy to carry on" }),
-  consent_health: z.literal("on", { message: `${COACH_NAME} needs your consent to use your health details for coaching` }),
+  consent_health: z.literal("on", { message: `Your coach needs your consent to use your health details for coaching` }),
   consent_photos: z.enum(["on"]).optional(),
   consent_marketing: z.enum(["on"]).optional(),
   consent_contact: z.enum(["on"]).optional(),
@@ -64,6 +64,7 @@ const schema = z.object({
 });
 
 export async function saveIntake(_: IntakeState, form: FormData): Promise<IntakeState> {
+  const { IS_IMPACT } = await getBrand();
   const { supabase, user, profile } = await requireProfile();
   if (profile.role !== "client") return { error: "Only clients fill in this form." };
 

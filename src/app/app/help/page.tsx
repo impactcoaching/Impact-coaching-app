@@ -5,10 +5,11 @@ import { loadExtraArticles } from "@/lib/support-server";
 import { HelpSearch } from "./HelpSearch";
 import { StillStuck } from "@/components/StillStuck";
 import { loadClientVault } from "@/lib/vault-server";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 /** Help centre (Adam, 1 Dec 2026 NZ). Every plan sees it, with articles for their plan. */
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ cat?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { supabase, user, profile } = await requireClientView();
   const plan = helpPlanFor(profile.status);
   const all = articlesFor(plan, await loadExtraArticles(supabase));

@@ -9,6 +9,7 @@ import { ReplyForm } from "./ReplyForm";
 import { SaveButton } from "@/components/SaveButton";
 import { addDays } from "@/lib/nutrition";
 import { countedMinutes } from "@/lib/cardio";
+import { withCoach } from "@/lib/brand";
 
 type Answers = Record<string, string | number>;
 
@@ -42,7 +43,7 @@ function AnswerRows({ qs, now, before }: { qs: readonly Question[]; now: Answers
       {qs.map((q) =>
         now[q.key] === undefined || now[q.key] === "" ? null : (
           <div key={q.key} style={{ display: "contents" }}>
-            <dt>{q.label}</dt>
+            <dt>{withCoach(q.label, "you")}</dt>
             <dd style={{ whiteSpace: "pre-wrap" }}>
               {q.kind === "scale" ? `${now[q.key]}/${SCALE_MAX}` : q.kind === "number" ? `${Number(now[q.key]).toLocaleString("en-GB")}${"unit" in q && q.unit ? ` ${q.unit.split(",")[0]}` : ""}` : String(now[q.key])}
               {q.kind === "scale" || q.kind === "number" ? delta(now[q.key] as number, before?.[q.key] as number | undefined) : null}

@@ -1322,3 +1322,12 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .results-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .results-strip figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .results-strip img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; }
+
+/* Coach Settings > Branding: form with a live phone preview beside it (below it on a phone). */
+.brandset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (min-width: 900px) { .brandset { grid-template-columns: minmax(0, 1fr) 300px; } .brandset-preview { position: sticky; top: 20px; } }
+.brandset-preview { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.brandset-phone { width: 100%; max-width: 280px; border: 1px solid var(--line); border-radius: 32px; padding: 22px 16px 24px; background: radial-gradient(120% 60% at 50% 0%, var(--pink-soft), transparent 60%), var(--bg, #060607); display: flex; flex-direction: column; gap: 10px; }
+.brandset-home { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.brandset-home img { border-radius: 14px; }
+.brandset-home small { font-size: 11px; color: var(--fg); }

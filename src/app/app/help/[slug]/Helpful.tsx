@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { COACH_NAME } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 
 /** "Did this help?" Nothing is saved: a No just offers the next step. */
 export function Helpful({ form }: { form: boolean }) {
+  const { COACH_NAME } = useBrand();
   const [said, setSaid] = useState<"y" | "n" | null>(null);
   if (said === "y") return <p className="card small" style={{ margin: 0 }}>Glad that helped.</p>;
   if (said === "n")

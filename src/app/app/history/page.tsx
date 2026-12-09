@@ -6,7 +6,7 @@ import { classTypeLabel } from "@/lib/classes";
 import { dateIn, partsText } from "@/lib/training";
 import { average, habitOnTrack, readHabits, weightText, type WeightUnit } from "@/lib/home";
 import { loadWorkoutLogs, type LoggedSet } from "@/lib/workout-logs-server";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 type FoodRow = { log_date: string; meal: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number; eating_out: boolean };
 type DayRow = DayType & { plan_meals: { name: string; position: number }[] };
@@ -20,6 +20,7 @@ const setText = (s: LoggedSet) => {
 
 /** Everything a client logged, a day at a time: weight, steps, water, habits, food, workouts, cardio and classes. Read only. */
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const sp = await searchParams;
   const { supabase, user, profile } = await requireClientView();
   const id = user.id;

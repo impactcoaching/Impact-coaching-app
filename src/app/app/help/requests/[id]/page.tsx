@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
 import { STATUS_LABEL, niceDate, replyByDate, topicLabel } from "@/lib/help";
 import { closeOwnRequest, sendSupportFollowUp } from "@/app/actions/support";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 const when = (s: string, tz: string | null) =>
   new Date(s).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz || "Europe/London" });
 
 export default async function RequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; closed?: string; error?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, user, profile, mode } = await requireClientView();

@@ -5,7 +5,7 @@ import { Brand } from "@/components/Brand";
 import { PlayNote } from "@/components/PlayNote";
 import { createClient } from "@/lib/supabase/server";
 import { fixedEnds, longDay, money } from "@/lib/payments";
-import { BRAND_NAME, COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { todayIn } from "@/lib/nutrition";
 
 type Offer = {
@@ -34,7 +34,7 @@ async function loadOffer(slug: string): Promise<Offer | null> {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const offer = await loadOffer((await params).slug);
+  const [offer, { BRAND_NAME, COACH_NAME }] = await Promise.all([loadOffer((await params).slug), getBrand()]);
   return offer
     ? { title: `${offer.name} | ${BRAND_NAME}`, description: `${offer.weeks} weeks coached by ${COACH_NAME}. Starts ${longDay(offer.starts_on)}.` }
     : { title: BRAND_NAME };
@@ -54,7 +54,7 @@ async function claimSignedIn(form: FormData) {
 export default async function OfferPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string; sorry?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const offer = await loadOffer(slug);
+  const [offer, { COACH_NAME }] = await Promise.all([loadOffer(slug), getBrand()]);
   if (!offer) notFound();
   const supabase = await createClient();
   const {

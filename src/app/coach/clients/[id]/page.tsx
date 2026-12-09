@@ -24,6 +24,7 @@ import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
 import { fmtDay, fmtWeekday } from "@/lib/roadmap";
 import { todayIn } from "@/lib/nutrition";
 import { ALLERGIES, COUNTRIES, EATS, EQUIPMENT, EXPERIENCE, FOCUS_AREAS, GOALS, INJURY_AREAS, NUTRITION_STYLES, SCREENING, type EquipmentKey } from "@/lib/options";
+import { withCoach } from "@/lib/brand";
 
 const label = <T extends { value: string; label: string }>(list: readonly T[], v: string | null) => list.find((x) => x.value === v)?.label ?? v ?? "–";
 const fmtDate = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "–");
@@ -260,11 +261,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               id="ov-foodprefs"
               title="Food preferences"
               open={!live}
-              sum={[label(NUTRITION_STYLES, intake.nutrition_style), (intake.allergies as string[] | null)?.length ? `${(intake.allergies as string[]).length} allergies` : "no allergies"].join(" · ")}
+              sum={[withCoach(label(NUTRITION_STYLES, intake.nutrition_style), "you"), (intake.allergies as string[] | null)?.length ? `${(intake.allergies as string[]).length} allergies` : "no allergies"].join(" · ")}
             >
               <dl className="facts">
                 <dt>Prefers</dt>
-                <dd>{label(NUTRITION_STYLES, intake.nutrition_style)}</dd>
+                <dd>{withCoach(label(NUTRITION_STYLES, intake.nutrition_style), "you")}</dd>
                 <dt>Eats</dt>
                 <dd>{EATS.find((e) => e.value === intake.eats)?.label ?? "Not said"}</dd>
                 <dt>Allergies</dt>

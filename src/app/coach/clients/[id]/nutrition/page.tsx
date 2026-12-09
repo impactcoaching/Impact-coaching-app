@@ -15,6 +15,7 @@ import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
 import { copyTargets, templateChoices } from "@/lib/templates-server";
+import { withCoach } from "@/lib/brand";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -132,7 +133,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
 
       {intake ? (
         <p className="muted small" style={{ margin: 0 }}>
-          At sign-up {first} asked for: <b>{intakeStyle?.label ?? "no preference"}</b>
+          At sign-up {first} asked for: <b>{intakeStyle ? withCoach(intakeStyle.label, "you") : "no preference"}</b>
           {intake.eats && intake.eats !== "everything" ? (
             <>
               {" "}

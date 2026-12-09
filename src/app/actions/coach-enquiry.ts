@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminClient } from "@/lib/supabase/admin";
 import { emailReady, sendEmail } from "@/lib/email";
-import { CONTACT_EMAIL, IS_IMPACT } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { CLIENT_BANDS } from "@/lib/coach-offer";
 
 // A coach asks for a look at the app from /coaches. No one is signed in, so the enquiry is saved with the
@@ -20,6 +20,7 @@ const Enquiry = z.object({
 });
 
 export async function sendCoachEnquiry(form: FormData) {
+  const { CONTACT_EMAIL, IS_IMPACT } = await getBrand();
   if (!IS_IMPACT) redirect("/");
   // Bots fill every box; people never see this one.
   if (String(form.get("website") ?? "").trim()) redirect("/coaches?sent=1#ask");

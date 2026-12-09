@@ -7,10 +7,11 @@ import { addMembers, deleteGroup, removeMember, setMemberMuted, updateGroup } fr
 import { GroupChat } from "@/components/GroupChat";
 import { MemberPicker } from "@/components/MemberPicker";
 import { SaveButton } from "@/components/SaveButton";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 /** One group: the chat, its members (mute, remove, add) and its settings. */
 export default async function CoachGroup({ params, searchParams }: { params: Promise<{ gid: string }>; searchParams: Promise<{ err?: string; del?: string }> }) {
+  const { COACH_NAME } = await getBrand();
   const { gid } = await params;
   const sp = await searchParams;
   const { supabase, user } = await requireCoach();

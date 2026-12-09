@@ -5,7 +5,7 @@ import { loadPaymentRows } from "@/lib/payments-server";
 import { CURRENCIES, describePackage, stateChip, type Package } from "@/lib/payments";
 import { savePackage } from "@/app/actions/payments";
 import { SaveButton } from "@/components/SaveButton";
-import { CURRENCY } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import { stripeKeyReady } from "@/lib/stripe";
 
 const ERR: Record<string, string> = {
@@ -19,7 +19,8 @@ const ERR: Record<string, string> = {
 
 const TONE = { ok: "pink", warn: "warn", bad: "warn", dim: "" } as const;
 
-function PackageForm({ p }: { p?: Package }) {
+async function PackageForm({ p }: { p?: Package }) {
+  const { CURRENCY } = await getBrand();
   const cur = p?.currency ?? CURRENCY;
   return (
     <form action={savePackage} className="stack" style={{ gap: 10 }}>
@@ -74,7 +75,8 @@ function PackageForm({ p }: { p?: Package }) {
 }
 
 /** A fixed-term package (0077): one payment, a set number of weeks, a start date, spots and its own join page. */
-function FixedPackageForm({ p }: { p?: Package }) {
+async function FixedPackageForm({ p }: { p?: Package }) {
+  const { CURRENCY, SITE_DOMAIN } = await getBrand();
   const cur = p?.currency ?? CURRENCY;
   return (
     <form action={savePackage} className="stack" style={{ gap: 10 }}>
@@ -149,15 +151,13 @@ function FixedPackageForm({ p }: { p?: Package }) {
       <SaveButton label={p ? "Save package" : "Add package"} />
       {p?.slug ? (
         <span className="muted small">
-          Join page: <a href={`/offer/${p.slug}`} target="_blank" rel="noreferrer">{`${siteHost()}/offer/${p.slug}`}</a>
-          {p.slug === "shred" ? <> (also {siteHost()}/shred)</> : null}
+          Join page: <a href={`/offer/${p.slug}`} target="_blank" rel="noreferrer">{`${SITE_DOMAIN}/offer/${p.slug}`}</a>
+          {p.slug === "shred" ? <> (also {SITE_DOMAIN}/shred)</> : null}
         </span>
       ) : null}
     </form>
   );
 }
-
-const siteHost = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "your site";
 
 /** The coach's packages, and every coached client's payment state (0068). */
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

@@ -4,10 +4,10 @@ import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadClientPayment } from "@/lib/payments-server";
 import { fixedEnds, fixedWeek, longDay, type Package } from "@/lib/payments";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 export async function FixedTermCard({ supabase, clientId, today, pending }: { supabase: SupabaseClient; clientId: string; today: string; pending: boolean }) {
-  const pay = await loadClientPayment(supabase, clientId, today);
+  const [pay, { COACH_NAME }] = await Promise.all([loadClientPayment(supabase, clientId, today), getBrand()]);
   const pkg = pay.pkg as Package | null;
   if (!pkg || pkg.kind !== "fixed" || !pay.billing) return null;
   // Carried on to a monthly package already: nothing to show.

@@ -1,12 +1,11 @@
 import { PlayNote } from "@/components/PlayNote";
-import { SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { todayIn } from "@/lib/nutrition";
 import { loadClientPayment } from "@/lib/payments-server";
 import { daysBetween, fixedEnds, longDay, money, priceLine, upfrontSaving, type Package } from "@/lib/payments";
 import { openCoachingBilling, payNow, startCarryOn, startCoachingCheckout } from "@/app/actions/payments";
-import { COACH_NAME, IS_IMPACT } from "@/lib/brand";
 import { syncReason } from "@/lib/subscription-sync";
 
 const ERRORS: Record<string, string> = {
@@ -29,6 +28,7 @@ async function PayPageInner({
     carry?: string;
   }>;
 }) {
+  const { COACH_NAME, IS_IMPACT } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   const sp = await searchParams;
   const today = todayIn(profile.time_zone);
@@ -403,6 +403,7 @@ async function PayPageInner({
 
 /** In the Google Play app nothing can be paid for (Play rules), so the page only says where to go. */
 export default async function PayPage(props: Parameters<typeof PayPageInner>[0]) {
+  const { SITE_DOMAIN } = await getBrand();
   return (
     <>
       <PlayNote>

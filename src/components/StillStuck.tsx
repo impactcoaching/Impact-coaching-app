@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { COACH_NAME } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 /** Bottom of the help pages: the contact form for self-guided and trial, Messages for coached clients. */
-export function StillStuck({ form }: { form: boolean }) {
+export async function StillStuck({ form }: { form: boolean }) {
+  const { COACH_NAME } = await getBrand();
   return (
     <div className="card stack" style={{ gap: 8 }}>
       <b>Still stuck?</b>

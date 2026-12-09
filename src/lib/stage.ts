@@ -3,7 +3,7 @@
 import { addDays } from "@/lib/nutrition";
 import { GYM_PRESETS, missingKit, type EquipmentKey } from "@/lib/options";
 import { posesFor } from "@/lib/checkins";
-import { COACH_NAME } from "@/lib/brand";
+import { withCoach } from "@/lib/brand";
 
 /* ---------- posing ---------- */
 
@@ -40,8 +40,8 @@ const COMMON_START: Starter[] = [
 const COMMON_END: Starter[] = [
   { title: "Book your tan", detail: "Use the show's official tan if there is one", weeks_out: 14 },
   { title: "Book hotel and travel", detail: "Stay close to the venue the night before", weeks_out: 12 },
-  { title: `Book a posing session with ${COACH_NAME} or a posing coach`, weeks_out: 8 },
-  { title: `Plan your show-day food and timings with ${COACH_NAME}`, weeks_out: 2 },
+  { title: "Book a posing session with {coach} or a posing coach", weeks_out: 8 },
+  { title: "Plan your show-day food and timings with {coach}", weeks_out: 2 },
   { title: "Pack your show-day bag", weeks_out: 1 },
 ];
 const WOMEN: Starter[] = [
@@ -57,9 +57,11 @@ const MEN: Starter[] = [
 ];
 
 /** Starter checklist for a class. Women's classes get suit, heels and fitting; men's get shorts and music. */
-export function starterTasks(division: string | null, sex: string | null): Starter[] {
+export function starterTasks(division: string | null, sex: string | null, coachName: string): Starter[] {
   const womens = ["Bikini", "Wellness", "Figure", "Fitness", "Women's physique"].includes(division ?? "") || (division === "Bodybuilding" && sex === "female") || (!division && sex === "female");
-  return [...COMMON_START, ...(womens ? WOMEN : MEN), ...COMMON_END].sort((a, b) => b.weeks_out - a.weeks_out);
+  return [...COMMON_START, ...(womens ? WOMEN : MEN), ...COMMON_END]
+    .map((t) => ({ ...t, title: withCoach(t.title, coachName) }))
+    .sort((a, b) => b.weeks_out - a.weeks_out);
 }
 
 export function sortTasks(tasks: PrepTask[]) {

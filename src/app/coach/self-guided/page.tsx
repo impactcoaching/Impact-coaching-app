@@ -5,7 +5,7 @@ import { INJURY_AREAS, SCREENING } from "@/lib/options";
 import { approveSelfGuided, offerCoachingInstead } from "@/app/actions/coach";
 import { acceptCoaching, declineCoaching } from "@/app/actions/upgrade";
 import { PLANS } from "@/lib/trial";
-import { SITE_DOMAIN } from "@/lib/brand";
+import { getBrand } from "@/lib/brand-server";
 
 type Row = {
   id: string;
@@ -47,6 +47,7 @@ const short = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "num
 
 /** Adam's view of the self-guided tier. Nothing here needs a reply: flags are for information only. */
 export default async function SelfGuidedPage({ searchParams }: { searchParams: Promise<{ hold?: string; ask?: string }> }) {
+  const { SITE_DOMAIN } = await getBrand();
   const { supabase } = await requireCoach();
   const { hold: holdNote, ask: askNote } = await searchParams;
   // Asked to join coaching (0052; nobody before that SQL).

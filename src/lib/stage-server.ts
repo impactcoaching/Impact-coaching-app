@@ -1,5 +1,6 @@
 import type { requireProfile } from "@/lib/auth";
 import { onHoliday, showDateFor, starterTasks, type Holiday, type RecoveryPlan } from "@/lib/stage";
+import { getBrand } from "@/lib/brand-server";
 
 type Supa = Awaited<ReturnType<typeof requireProfile>>["supabase"];
 
@@ -30,6 +31,7 @@ export async function stageBasics(supabase: Supa, clientId: string) {
 export async function seedPrepTasks(supabase: Supa, clientId: string, division: string | null, sex: string | null) {
   const { count } = await supabase.from("prep_tasks").select("id", { count: "exact", head: true }).eq("client_id", clientId);
   if (count) return;
-  const rows = starterTasks(division, sex).map((t, i) => ({ client_id: clientId, title: t.title, detail: t.detail ?? null, weeks_out: t.weeks_out, position: i, source: "template" }));
+  const { COACH_NAME } = await getBrand();
+  const rows = starterTasks(division, sex, COACH_NAME).map((t, i) => ({ client_id: clientId, title: t.title, detail: t.detail ?? null, weeks_out: t.weeks_out, position: i, source: "template" }));
   await supabase.from("prep_tasks").insert(rows);
 }
