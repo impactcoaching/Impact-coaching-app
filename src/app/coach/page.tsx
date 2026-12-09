@@ -195,6 +195,13 @@ export default async function CoachDashboard() {
         </span>
         <span>›</span>
       </Link>
+      <Link href="/coach/help" className="shop-link">
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <span style={{ width: 18, height: 18, display: "inline-flex" }}>{Icon.guide}</span>
+          Help · how everything works
+        </span>
+        <span>›</span>
+      </Link>
     </>
   );
 }

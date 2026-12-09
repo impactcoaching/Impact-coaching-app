@@ -1,0 +1,265 @@
+// Coach help (Adam, 9 Dec 2026 NZ): short how-to articles for coaches, shown at /coach/help.
+// Written for any coach on the platform, so no coach or business names in here.
+//
+// KEEPING THEM TRUE
+// Each article lists the files it describes (covers) and the date someone last checked it
+// against the app (checked). `npm run help:check` flags any article whose files changed after
+// that date. When a change touches a covered file: update the article, then set checked to today.
+//
+// No imports, so scripts/help-check.mjs can load this file directly.
+// {SITE} in any text is swapped for the app's web address when shown.
+
+export type CoachHelpCategory = "start" | "clients" | "training" | "food" | "checkins" | "money" | "extras";
+
+export type CoachArticle = {
+  slug: string;
+  title: string;
+  category: CoachHelpCategory;
+  /** Extra words people might search with. */
+  keywords: string;
+  /** One or two short lines: what it is and why you'd use it. */
+  intro: string[];
+  /** Numbered steps, one action each. */
+  steps?: string[];
+  /** Short extras worth knowing. */
+  tips?: string[];
+  /** Where to go to do it. */
+  link?: { href: string; label: string };
+  /** Only on the original app (free trials, self-guided). Hidden for other coaches. */
+  originalOnly?: boolean;
+  /** Files this article describes, from the repo root. */
+  covers: string[];
+  /** YYYY-MM-DD the article was last checked against those files. */
+  checked: string;
+};
+
+export const COACH_CATEGORIES: { key: CoachHelpCategory; label: string }[] = [
+  { key: "start", label: "Getting started" },
+  { key: "clients", label: "Your clients" },
+  { key: "training", label: "Training" },
+  { key: "food", label: "Nutrition" },
+  { key: "checkins", label: "Check-ins and messages" },
+  { key: "money", label: "Payments" },
+  { key: "extras", label: "Tasks, Vault and more" },
+];
+
+export const COACH_ARTICLES: CoachArticle[] = [
+  // Getting started
+  {
+    slug: "first-steps",
+    title: "Your first 10 minutes",
+    category: "start",
+    keywords: "start begin new setup set up first day welcome checklist onboarding",
+    intro: ["Five quick jobs and you're ready for your first client."],
+    steps: [
+      "Turn on two-step sign-in in Settings. It keeps your clients' data safe if your password ever leaks.",
+      "Put the app on your phone's home screen.",
+      "Have a look at Settings > Features and switch off anything you won't use. You can turn it back on any time.",
+      "Add yourself a test client, or add your first real one, from Clients > Add client.",
+      "Open that client and tap View as client to see exactly what they'll see.",
+    ],
+    link: { href: "/coach/settings#two-step", label: "Start with two-step sign-in" },
+    covers: ["src/app/coach/settings/page.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/modes.ts"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "dashboard",
+    title: "Your dashboard at a glance",
+    category: "start",
+    keywords: "dashboard home overview numbers cards today",
+    intro: ["The dashboard shows what needs you today. Tap any card to go straight there."],
+    tips: [
+      "To do today lists tasks due now or overdue.",
+      "New sign-ups to review and Check-ins to reply to are the ones to clear first.",
+      "Cards for switched-off features (Tasks, Vault, Sessions) disappear.",
+      "On a phone, the bottom bar holds Dashboard, Clients, Check-ins and Messages. Everything else is on the dashboard.",
+    ],
+    covers: ["src/app/coach/page.tsx", "src/app/coach/layout.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "two-step",
+    title: "Turn on two-step sign-in",
+    category: "start",
+    keywords: "two step 2fa mfa authenticator security code password safe backup codes lost phone",
+    intro: [
+      "On top of your password, you'll type a 6-digit code from an authenticator app on a new device or after signing out. Strongly recommended: you hold all your clients' data.",
+    ],
+    steps: [
+      "Go to Settings and scroll to Two-step sign-in.",
+      "Tap Turn on two-step sign-in.",
+      "On your phone, tap Open in authenticator app. On a computer, scan the QR code with your phone. iPhone Passwords, Google Authenticator and 1Password all work.",
+      "Type the 6-digit code from the app and tap Turn on.",
+      "Save the backup codes somewhere safe, away from your phone. You won't see them again.",
+    ],
+    tips: [
+      "Lost your phone? On the code screen, tap Use backup code. Each one works once. Then set two-step up again on your new phone.",
+      "Code not accepted? Codes change every 30 seconds, so use the newest one.",
+    ],
+    link: { href: "/coach/settings#two-step", label: "Open Settings" },
+    covers: ["src/components/TwoStep.tsx", "src/app/login/verify/page.tsx", "src/app/coach/settings/page.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "install-app",
+    title: "Put the app on your phone",
+    category: "start",
+    keywords: "install home screen icon iphone android phone app store download",
+    intro: ["It's a web app, so there's nothing to download from an app store. Your clients do the same."],
+    steps: [
+      "iPhone: open {SITE} in Safari, tap the Share button, then Add to Home Screen.",
+      "Android: open {SITE} in Chrome, tap the three dots, then Add to Home screen.",
+    ],
+    tips: ["It then opens full screen, like any other app."],
+    covers: ["src/app/manifest.ts"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "features",
+    title: "Turn features on or off",
+    category: "start",
+    keywords: "features switch switches hide turn off on settings simplify tempo rpe cardio habits peak",
+    intro: ["Use only what suits how you coach. Off hides it for you and your clients. Nothing is ever deleted, so switching back on brings it all back."],
+    steps: ["Go to Settings.", "Tap a switch. It saves straight away."],
+    tips: [
+      "Workout builder boxes (tempo, RIR / RPE, warm-up sets and so on) only change what you see when writing workouts. Exercise, sets, reps and rest are always on.",
+      "New features arrive switched on.",
+      "To set one client differently, see Features for one client.",
+    ],
+    link: { href: "/coach/settings", label: "Open Settings" },
+    covers: ["src/lib/features.ts", "src/components/FeatureSwitches.tsx", "src/app/coach/settings/page.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "features-one-client",
+    title: "Features for one client",
+    category: "start",
+    keywords: "features one client per client different switch hide competitor peak week stage",
+    intro: ["Say only your competitors need Peak week, or one client finds Habits too much. You can set any client-facing feature differently for one person."],
+    steps: [
+      "Open the client and stay on Overview.",
+      "Open the Features card.",
+      "Pick On or Off for anything you want different from everyone else. Same follows your Settings.",
+    ],
+    tips: ["The card's summary shows how many are set differently, so you can spot it later.", "Switched-off tabs disappear from that client's page too."],
+    covers: ["src/components/FeatureSwitches.tsx", "src/app/coach/clients/[id]/page.tsx", "src/components/ClientTabs.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "view-as-client",
+    title: "See the app as your client",
+    category: "start",
+    keywords: "view as client preview see what client sees read only test",
+    intro: ["Check what a client sees before you tell them it's there. It's read only, so you can't change anything by accident."],
+    steps: [
+      "Open the client.",
+      "Tap View as client at the top.",
+      "Tap Back to coaching when you're done.",
+    ],
+    tips: ["The one thing you can do in there is log a workout with them in person: tap Start on a session in Train.", "It switches off by itself after 4 hours."],
+    covers: ["src/app/actions/modes.ts", "src/app/app/layout.tsx", "src/app/coach/clients/[id]/page.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "my-training",
+    title: "Use the app for your own training",
+    category: "start",
+    keywords: "my training own workouts myself coach train log personal mode switch",
+    intro: ["You can log your own workouts and food in the client side of the app, as your own client."],
+    steps: ["Tap My training at the top of the menu.", "Use it like a client would.", "Tap Back to coaching to return."],
+    tips: ["Your own plan is written from Clients, like anyone else's."],
+    covers: ["src/app/actions/modes.ts", "src/app/coach/layout.tsx"],
+    checked: "2026-12-09",
+  },
+
+  // Your clients
+  {
+    slug: "add-client",
+    title: "Add a client yourself",
+    category: "clients",
+    keywords: "add client new invite link email set up existing move over transfer",
+    intro: ["Best for clients you already coach elsewhere. You add them, then send them a link to pick a password and fill in their details."],
+    steps: [
+      "Go to Clients and tap Add client.",
+      "Type their name and email, then tap Add client.",
+      "Copy the link, or the ready-written message, and send it to them however you normally talk.",
+      "When they've filled in their details, they go straight to Active. There's no review step, as you've already said yes.",
+    ],
+    tips: [
+      "The link works once, for 7 days. If it runs out, open their profile and tap New invite link.",
+      "Their profile shows whether they've opened the link and started the sign-up form.",
+    ],
+    link: { href: "/coach/clients/new", label: "Add a client" },
+    covers: ["src/app/coach/clients/new/AddClientForm.tsx", "src/app/actions/invite.ts", "src/components/InviteLink.tsx", "src/components/NewInviteLink.tsx", "src/lib/invite-days.ts", "src/app/actions/intake.ts"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "sign-up-link",
+    title: "Let clients sign up themselves",
+    category: "clients",
+    keywords: "sign up link join share instagram bio website apply new client signup",
+    intro: ["Share one link and new clients create their own account and answer your sign-up questions. It takes them about 10 minutes."],
+    steps: [
+      "Share {SITE}/join, for example in your Instagram bio or emails.",
+      "They answer 7 quick steps: about them, goals, gym, health questions and consent.",
+      "They show on your dashboard under New sign-ups to review.",
+    ],
+    tips: ["Nobody gets a plan until you accept them, so there's no rush and no risk."],
+    covers: ["src/app/join/page.tsx", "src/app/welcome/IntakeForm.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "review-sign-up",
+    title: "Review and accept a new sign-up",
+    category: "clients",
+    keywords: "review accept pending new sign up answers health approve start coaching",
+    intro: ["New sign-ups wait for you to read their answers before you take them on."],
+    steps: [
+      "Tap New sign-ups to review on the dashboard, then the client.",
+      "Read the cards on Overview. Health check opens by itself if they answered yes to anything.",
+      "Tap Accept as a client at the top. They're now Active.",
+      "Write their programme on Training and their plan on Nutrition.",
+    ],
+    tips: ["A yes on the health questions isn't a no. It's a nudge to ask before you programme around it."],
+    covers: ["src/components/StatusControl.tsx", "src/app/coach/clients/[id]/page.tsx", "src/app/coach/page.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "client-statuses",
+    title: "What the client labels mean",
+    category: "clients",
+    keywords: "status statuses label active paused ended pending signing up trial self guided meaning",
+    intro: ["Every client has one label in your client list."],
+    tips: [
+      "Filling in sign-up: they've an account but haven't finished the questions.",
+      "To review: they've finished and are waiting for you to accept them.",
+      "Active: you're coaching them.",
+      "Paused: a break, for example a holiday month. Their app still works.",
+      "Ended: coaching has stopped and their app is locked. Everything is kept.",
+    ],
+    covers: ["src/app/coach/clients/page.tsx", "src/components/StatusControl.tsx", "src/components/ManageClient.tsx"],
+    checked: "2026-12-09",
+  },
+  {
+    slug: "pause-end-delete",
+    title: "Pause, end or delete a client",
+    category: "clients",
+    keywords: "pause end stop delete remove leave cancel restart data gdpr erase",
+    intro: ["Pause and End can both be undone. Delete can't."],
+    steps: [
+      "Pause: tap Pause at the top of the client's page. Restart brings them back.",
+      "End: open Manage client at the bottom of Overview and tap End coaching. It locks their app and keeps everything. Restart coaching at the top undoes it.",
+      "Delete: in Manage client, open Delete permanently, type their name and tap Delete everything.",
+    ],
+    tips: [
+      "Only delete when someone asks for their data to be deleted, or 12 months after they leave, as the privacy policy says.",
+      "Delete removes their account, answers, plans, logs, check-ins, messages, photos and videos for good.",
+      "Clients can ask from Help > Delete my account. It arrives in Support as \"Please delete my account\". Cancel any card subscription first, then delete them within 30 days.",
+    ],
+    covers: ["src/components/ManageClient.tsx", "src/components/StatusControl.tsx", "src/app/actions/coach.ts", "src/app/app/delete-account/page.tsx", "src/app/actions/account.ts"],
+    checked: "2026-12-09",
+  },
+];
+
+/** Words to search on for an article: everything a coach can read in it. */
+export const coachArticleText = (a: CoachArticle) => [...a.intro, ...(a.steps ?? []), ...(a.tips ?? [])];

@@ -886,6 +886,9 @@ button.chip:disabled { opacity: 0.45; cursor: default; }
 .help-cats > a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; color: var(--fg); text-decoration: none; }
 .help-cats > a:hover { border-color: var(--pink); }
 .help-article p { margin: 0 0 10px; }
+.help-steps, .help-tips { margin: 0 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.help-steps li::marker { color: var(--pink-hi); font-weight: 700; }
+.help-tips { color: var(--muted); }
 .sup-bubble { border-radius: 14px; padding: 11px 13px; overflow-wrap: anywhere; }
 .sup-bubble small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
 .sup-bubble.me { background: rgba(255, 255, 255, 0.06); margin-left: 28px; }

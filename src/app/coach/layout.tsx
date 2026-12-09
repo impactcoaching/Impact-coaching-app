@@ -37,6 +37,7 @@ const NAV = [
   { href: "/coach/library", label: "Library", icon: Icon.library },
   { href: "/coach/vault", label: "Vault", icon: Icon.vault },
   { href: "/coach/settings", label: "Settings", icon: Icon.settings },
+  { href: "/coach/help", label: "Help", icon: Icon.guide },
 ];
 // Coach pages that a feature switch can hide (0075).
 // Check-ins and Messages stay: a client can have them switched on even when everyone else is off.
@@ -92,7 +93,7 @@ export default async function CoachLayout({
         </div>
         <div className="tabbar coach-tabbar">
           <nav aria-label="Coach menu">
-            {/* Five fit on a phone; Self-guided, Tasks, Sessions, Payments, Support, Vault and Settings are on the Dashboard there. */}
+            {/* Five fit on a phone; Self-guided, Tasks, Sessions, Payments, Support, Vault, Settings and Help are on the Dashboard there. */}
             {nav
               .filter(
                 (n) =>
@@ -104,6 +105,7 @@ export default async function CoachLayout({
                     "/coach/support",
                     "/coach/vault",
                     "/coach/settings",
+                    "/coach/help",
                   ].includes(n.href),
               )
               .map((n) => (
