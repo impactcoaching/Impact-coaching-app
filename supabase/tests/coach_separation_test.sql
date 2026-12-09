@@ -184,6 +184,10 @@ begin
   if (select count(*) from public.coach_settings where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'coach_settings '; end if;
   if (select count(*) from public.coach_tasks where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'coach_tasks '; end if;
   if (select count(*) from public.templates where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'templates '; end if;
+  if to_regclass('public.plan_imports') is not null then
+    execute format('select count(*) from public.plan_imports where coach_id = %L', pg_temp.id('coach_a')) into n;
+    if n > 0 then fails := fails || 'plan_imports '; end if;
+  end if;
   if (select count(*) from public.packages where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'packages '; end if;
   if (select count(*) from public.coaches where id = pg_temp.id('coach_a')) > 0 then fails := fails || 'coaches '; end if;
   begin
