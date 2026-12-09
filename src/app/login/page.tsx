@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const reset = sp.reset === "1";
   return (
     <main className="narrow">
-      <Brand sub="COACHING" />
+      <Brand sub="COACHING" text />
       <BrandLogo />
       <h1>
         {reset ? "Reset" : "Welcome"}

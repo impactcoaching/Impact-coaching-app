@@ -18,7 +18,7 @@ export default async function Home() {
   }
   return (
     <main className="narrow" style={{ minHeight: "100dvh", justifyContent: "center" }}>
-      <Brand sub="COACHING" />
+      <Brand sub="COACHING" text />
       <BrandLogo />
       <h1>
         {IS_IMPACT ? "Make an impact." : "Your coaching."}

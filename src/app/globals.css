@@ -59,6 +59,8 @@ h3 { font-size: 19px; font-weight: 800; line-height: 1.05; }
 .small { font-size: 13px; }
 .brand { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 26px; letter-spacing: 0.02em; line-height: 1; color: var(--fg); text-decoration: none; }
 .brand b { color: var(--pink); text-shadow: 0 0 18px var(--pink-glow); }
+.brand-logo { display: inline-flex; align-items: center; }
+.brand-logo img { display: block; height: 30px; width: auto; max-width: 170px; object-fit: contain; }
 .brand small { font-style: normal; font-weight: 600; font-size: 12px; letter-spacing: 0.3em; color: var(--muted); margin-left: 8px; }
 
 /* Cards and controls */

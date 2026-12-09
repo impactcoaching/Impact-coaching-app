@@ -98,7 +98,8 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Type your business name, the short name for under the app icon, and your first name as clients should see it.",
       "Pick your colour. The preview on the right (below, on a phone) changes as you go.",
       "Under App icon, pick the background, then choose a square picture. The app makes every icon size for you.",
-      "Add a logo for the sign-in screen if you have one, then tap Save branding.",
+      "Add a logo if you have one. It shows top left on every screen for you and your clients, and on the sign-in screen. If you haven't chosen an app icon, the app makes one from your logo too.",
+      "Tap Save branding.",
     ],
     tips: [
       "Leave a box blank to keep the default.",
@@ -107,7 +108,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "The contact email is public: it's on your privacy page and is where replies to app emails go.",
     ],
     link: { href: "/coach/settings/branding", label: "Open Branding" },
-    covers: ["src/app/coach/settings/branding/page.tsx", "src/app/coach/settings/branding/BrandingForm.tsx", "src/app/actions/branding.ts"],
+    covers: ["src/app/coach/settings/branding/page.tsx", "src/app/coach/settings/branding/BrandingForm.tsx", "src/app/actions/branding.ts", "src/components/Brand.tsx"],
     checked: "2026-12-09",
   },
   {

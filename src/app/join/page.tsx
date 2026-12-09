@@ -19,7 +19,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   if (!choice) {
     return (
       <main className="narrow">
-        <Brand sub="COACHING" />
+        <Brand sub="COACHING" text />
         <BrandLogo />
         <span className="eyebrow">Welcome</span>
         <h1>
@@ -61,7 +61,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   const self = choice === "self";
   return (
     <main className="narrow">
-      <Brand sub="COACHING" />
+      <Brand sub="COACHING" text />
       <BrandLogo />
       {IS_IMPACT ? (
         <Link href={tag ? "/join?from=ig" : "/join"} className="small">
