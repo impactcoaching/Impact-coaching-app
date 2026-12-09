@@ -47,6 +47,29 @@ export const COACH_CATEGORIES: { key: CoachHelpCategory; label: string }[] = [
 
 export const COACH_ARTICLES: CoachArticle[] = [
   {
+    slug: "import-programme",
+    title: "Bring a programme over from another app",
+    category: "training",
+    keywords: "import move switch transfer kahunas hubfit trainerize truecoach everfit sheets excel pdf screenshot copy programme template",
+    intro: ["Turn a programme from your old app, a PDF, screenshots or a spreadsheet into a template. Nothing to type out again."],
+    steps: [
+      "Go to Library, Programmes and tap Import a programme.",
+      "Add PDFs or screenshots of one programme, or paste the text. A CSV works too.",
+      "Tap Read it and wait up to a minute or two.",
+      "Check each exercise: tap Yes on a best guess, Pick another, or Add to my library.",
+      "Tap Save as template. Change sets, reps and days there, or copy it onto a client.",
+    ],
+    tips: [
+      "Most apps have no export button. Print each programme to PDF or screenshot it. Where do I find my programmes? on the import page lists how for each app.",
+      "Take client names off first. Files are deleted as soon as they've been read.",
+      "Fixing one exercise fixes the same name on every day.",
+      "There's a monthly limit on imports, shown on the page. Get in touch if you need more.",
+    ],
+    link: { href: "/coach/library/programmes/import", label: "Import a programme" },
+    covers: ["src/app/coach/library/programmes/import/page.tsx", "src/app/coach/library/programmes/import/ImportProgramme.tsx", "src/app/actions/plan-import.ts", "src/lib/plan-import.ts"],
+    checked: "2026-12-10",
+  },
+  {
     slug: "your-plan",
     title: "Your plan, card and invoices",
     category: "money",

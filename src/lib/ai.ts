@@ -45,26 +45,36 @@ export async function draftWithAi<S extends z.ZodType>(opts: {
   schema: S;
   prompt: string;
   image?: { mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; base64: string };
+  /** Several images and/or PDFs, sent before the prompt (plan import). */
+  files?: { mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "application/pdf"; base64: string }[];
   effort?: "low" | "medium" | "high";
+  maxTokens?: number;
+  timeoutMs?: number;
 }): Promise<AiResult<z.infer<S>>> {
   if (!aiEnabled()) return { error: "AI isn't switched on yet. Add ANTHROPIC_API_KEY in Vercel to turn it on." };
   // The platform admin can switch AI off for a business (0081).
   if (!(await aiAllowedHere())) return { error: "AI drafting is switched off for this account." };
   const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   if (opts.image) content.push({ type: "image", source: { type: "base64", media_type: opts.image.mediaType, data: opts.image.base64 } });
+  for (const f of opts.files ?? [])
+    content.push(
+      f.mediaType === "application/pdf"
+        ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: f.base64 } }
+        : { type: "image", source: { type: "base64", media_type: f.mediaType, data: f.base64 } },
+    );
   content.push({ type: "text", text: opts.prompt });
   try {
     const res = await getClient().beta.messages.parse(
       {
         model: AI_MODEL,
-        max_tokens: 16000,
+        max_tokens: opts.maxTokens ?? 16000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         system: aiRules(await getBrand()),
         output_config: { effort: opts.effort ?? "medium", format: betaZodOutputFormat(opts.schema) },
         messages: [{ role: "user", content }],
       },
-      { timeout: 120_000 },
+      { timeout: opts.timeoutMs ?? 120_000 },
     );
     if (res.stop_reason === "refusal") return { error: "The AI wouldn't draft this one. Try rewording the brief." };
     if (res.stop_reason === "max_tokens") return { error: "The draft was too long to finish. Try asking for fewer days or meals." };
