@@ -7,6 +7,8 @@ import { z } from "zod";
 import { requireClientView, requireCoach, requireProfile } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
 import { planExercise } from "@/lib/schemas";
+import { canProgress, kgText, readProgression } from "@/lib/progression";
+import { earliestSince, loadProgHistory, targetFor } from "@/lib/progression-server";
 
 const uuid = z.string().uuid();
 
@@ -127,15 +129,26 @@ export async function saveWorkout(input: z.input<typeof saveSchema>): Promise<{ 
   const { error: delError } = await supabase.from("workout_exercises").delete().eq("workout_id", workoutId);
   if (delError) return { error: "Couldn't save. Please try again." };
   if (exercises.length) {
-    const rows = exercises.map((e, i) => ({
-      ...e,
-      linked_to_previous: i === 0 ? false : e.linked_to_previous,
-      film_set: e.film_set && e.film_set <= e.work_sets ? e.film_set : null,
-      workout_id: workoutId,
-      client_id: w.client_id,
-      position: i,
-    }));
+    const rows = exercises.map(({ progression, ...e }, i) => {
+      // Only sent when set, so saving still works before 0090_progression.sql is run.
+      const prog = progression && canProgress(e.reps_type) ? readProgression(progression) : null;
+      return {
+        ...e,
+        ...(prog ? { progression: prog } : {}),
+        linked_to_previous: i === 0 ? false : e.linked_to_previous,
+        film_set: e.film_set && e.film_set <= e.work_sets ? e.film_set : null,
+        workout_id: workoutId,
+        client_id: w.client_id,
+        position: i,
+      };
+    });
     const { error } = await supabase.from("workout_exercises").insert(rows);
+    if (error && rows.some((r) => "progression" in r) && (error.code === "PGRST204" || error.code === "42703")) {
+      // The column isn't there yet: save without progression so nothing else is lost.
+      await supabase.from("workout_exercises").insert(rows.map(({ progression: _p, ...r }) => (void _p, r)));
+      revalidatePath(trainingPath(w.client_id));
+      return { error: "Saved, but progression needs the 0090_progression.sql update run on the database first." };
+    }
     if (error) return { error: "Couldn't save. Please try again." };
   }
   revalidatePath(trainingPath(w.client_id));
@@ -245,7 +258,36 @@ export async function finishWorkout(input: z.input<typeof finishSchema>): Promis
   revalidatePath("/app/train");
   // A self-guided client's empty workout: ask if they want to keep it.
   if (w.draft) redirect(`/app/train/keep/${workoutId}`);
-  redirect(`/app/train?done=${encodeURIComponent(w.name)}`);
+  const next = await nextTimeLine(supabase, user.id, workoutId);
+  redirect(`/app/train?done=${encodeURIComponent(w.name)}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
+}
+
+/** After a workout with auto progression (0090): "Next time: Back squat 105 kg (up 7.5 kg)." */
+async function nextTimeLine(supabase: NonNullable<ReturnType<typeof adminClient>>, clientId: string, workoutId: string): Promise<string | null> {
+  try {
+    const { data: rows, error } = await supabase
+      .from("workout_exercises")
+      .select("progression, work_sets, reps_type, reps_min, reps_max, effort_type, effort_value, exercise:exercises!workout_exercises_exercise_id_fkey(name)")
+      .eq("workout_id", workoutId)
+      .not("progression", "is", null)
+      .order("position");
+    if (error || !rows?.length) return null;
+    const named = rows.map((r) => ({ ...r, name: (r.exercise as unknown as { name: string } | null)?.name ?? "" })).filter((r) => r.name);
+    const hist = await loadProgHistory(supabase, clientId, named.map((r) => r.name), earliestSince(named));
+    const bits = named.flatMap((r) => {
+      const t = targetFor(r, hist.sessions[r.name]);
+      if (!t) return [];
+      const { target } = t;
+      if (target.kind === "retest") return [`${r.name}: re-test day`];
+      if (target.kind === "done") return [`${r.name}: block done`];
+      if (target.kg === null) return [];
+      const how = target.kind === "deload" ? "deload" : target.change && target.change > 0 ? `up ${kgText(target.change)} kg` : "same again";
+      return [`${r.name} ${kgText(target.kg)} kg (${how})`];
+    });
+    return bits.length ? bits.join(", ").slice(0, 400) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ---------- client: fixing a finished workout ----------

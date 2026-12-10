@@ -247,10 +247,11 @@ export const ARTICLES: HelpArticle[] = [
     slug: "logging-sets",
     title: "Logging sets and drop sets",
     category: "train",
-    keywords: "log sets reps weight drop set intensifier rir rpe",
+    keywords: "log sets reps weight drop set intensifier rir rpe progression target weight this week deload re-test",
     body: [
       "Tap each set to log your weight and reps. For drop sets, mini-sets and clusters, tap the panel beside the set and log each part.",
       "Got a set wrong after you finished? Open the workout under Recent workouts on Train and fix it.",
+      "A pink box with a weight on an exercise is the weight to lift today. Tap the tick on an empty set to fill it in. Get every rep and it moves on next time. If you can't get the reps, log what you did: it waits for you.",
     ],
   },
   {

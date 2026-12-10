@@ -394,7 +394,7 @@ async function programmeBody(supabase: Supa, progId: string, clientId: string, w
       weekdays: w.weekdays ?? [],
       exercises: [...(w.workout_exercises ?? [])]
         .sort((a, b) => a.position - b.position)
-        .map((e) => ({ ...e, exercise: (e.exercises as { name: string } | null)?.name, id: undefined, workout_id: undefined, client_id: undefined, position: undefined, exercises: undefined })),
+        .map((e) => ({ ...e, exercise: (e.exercises as { name: string } | null)?.name, id: undefined, workout_id: undefined, client_id: undefined, position: undefined, exercises: undefined, progression: undefined })),
     })),
     cardio: withCardio && (cp || cs?.length) ? { ...(cp ?? { weekly_minutes: 0, daily_steps: null, extra_counts: true }), sessions: cs ?? [] } : null,
   });

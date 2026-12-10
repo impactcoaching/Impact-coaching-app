@@ -1,3 +1,4 @@
+import { earliestSince, loadProgHistory } from "@/lib/progression-server";
 import Link from "next/link";
 import { exercisesFor } from "@/lib/exercise-scope";
 import { notFound } from "next/navigation";
@@ -199,6 +200,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                 gymKit={gym?.equipment ?? null}
                 clientFirst={first}
                 boxes={boxesFrom(await loadFeatures(supabase, id))}
+                progHist={await loadProgHistory(supabase, id, (plan ?? []).map((p) => libById.get(p.exercise_id as string)?.name as string), earliestSince(plan ?? []))}
               />
               {(workouts ?? []).length > 1 ? (
                 <form action={deleteWorkout}>

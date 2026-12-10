@@ -21,6 +21,7 @@ import { WarmBlock, type BlockKind } from "./WarmBlock";
 import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups";
 import { type Intensifier, effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 import { useBrand } from "@/components/BrandProvider";
+import { kgText, type ProgTarget } from "@/lib/progression";
 
 export type TrackerExercise = PlanExercise & {
   id: string;
@@ -45,6 +46,9 @@ export type TrackerExercise = PlanExercise & {
   added?: boolean;
   /** Build-up sets added automatically: show "about half your working weight" hints. */
   rampHints?: boolean;
+  /** Auto progression (0090): this session's weight, worked out on the server. */
+  target?: ProgTarget | null;
+  progType?: "pct" | "topup";
 };
 
 /** The exercise library, for adding an exercise mid-session. */
@@ -142,7 +146,7 @@ export function Tracker({
         const sw = swapList?.[e.id];
         // A swap keeps Adam's sets, reps and notes; only the exercise changes.
         const shown = sw
-          ? { ...e, exercise_id: sw.exercise_id, name: sw.name, muscle: sw.muscle, equipment: sw.equipment, has_demo: sw.has_demo, cues: sw.cues, last: sw.last ?? {}, lastParts: {}, main: undefined, also: undefined, swappedFrom: e.name, clientSwap: true }
+          ? { ...e, exercise_id: sw.exercise_id, name: sw.name, muscle: sw.muscle, equipment: sw.equipment, has_demo: sw.has_demo, cues: sw.cues, last: sw.last ?? {}, lastParts: {}, main: undefined, also: undefined, swappedFrom: e.name, clientSwap: true, target: null }
           : e;
         return { ...shown, planned: e.work_sets, work_sets: e.work_sets + more(e.id) };
       }),
@@ -283,10 +287,21 @@ export function Tracker({
 
   const done = Object.values(rows).filter((r) => r.done).length;
 
+  /** With auto progression: the weight and reps to aim for on this set. */
+  function aimFor(e: TrackerExercise, kind: "warmup" | "work", n: number): { kg: string; reps: string } | null {
+    const t = e.target;
+    if (!t || t.kg === null) return null;
+    if (kind === "work") return { kg: kgText(t.kg), reps: t.reps === null ? "" : String(t.reps) };
+    // Build-up sets: about half, then three quarters, then 85% of today's weight.
+    const share = [0.5, 0.75, 0.85][Math.min(n - 1, 2)];
+    return { kg: kgText(Math.max(0, Math.round((t.kg * share) / 2.5) * 2.5)), reps: n === 1 ? "5" : "3" };
+  }
+
   function tick(e: TrackerExercise, i: number, kind: "warmup" | "work", n: number) {
     const k = key(e.id, kind, n);
     const r = row(k);
-    const prevNums = e.last[`${kind}${n}`]?.split(" × ");
+    const aim = aimFor(e, kind, n);
+    const prevNums = aim ? [aim.kg, aim.reps] : e.last[`${kind}${n}`]?.split(" × ");
     // Ticking an empty row copies last time's numbers, so a repeat set is one tap.
     const patch: Partial<Row> = { done: !r.done };
     if (!r.done && !r.weight && !r.reps && prevNums) {
@@ -481,6 +496,7 @@ export function Tracker({
               ) : null}
             </div>
             {e.notes ? <p className="small" style={{ margin: 0 }}><b>{COACH_NAME}:</b> {e.notes}</p> : null}
+            {e.target ? <TargetBox t={e.target} type={e.progType ?? "topup"} /> : null}
 
             <div className="srow small muted" aria-hidden="true">
               <span className="n">Set</span>
@@ -494,6 +510,8 @@ export function Tracker({
                 const k = key(e.id, kind, n);
                 const r = row(k);
                 const prev = e.last[`${kind}${n}`];
+                const aim = aimFor(e, kind, n);
+                const repsAim = aim && kind === "work" && e.target?.repsMin && e.target.repsMin !== e.target.reps ? `${e.target.repsMin}–${e.target.reps}` : aim?.reps;
                 const film = videos && kind === "work" && e.film_set === n;
                 const hasInt = kind === "work" && intOn(e, n);
                 // Own workouts: "+ Intensifier" (or Change) beside the last planned set.
@@ -502,8 +520,8 @@ export function Tracker({
                 return (
                   <div key={k} className="srow" data-tour="set">
                     <span className={`n${kind === "warmup" ? " w" : ""}`}>{kind === "warmup" ? `W${n}` : n}</span>
-                    <input className="ctl num" inputMode="decimal" placeholder={prev?.split(" × ")[0] ?? "kg"} value={r.weight} onChange={(v) => set(k, { weight: v.target.value })} aria-label={`Set ${n} weight`} />
-                    <input className="ctl num" inputMode="numeric" placeholder={prev?.split(" × ")[1] ?? "reps"} value={r.reps} onChange={(v) => set(k, { reps: v.target.value })} aria-label={`Set ${n} reps`} />
+                    <input className="ctl num" inputMode="decimal" placeholder={aim?.kg ?? prev?.split(" × ")[0] ?? "kg"} value={r.weight} onChange={(v) => set(k, { weight: v.target.value })} aria-label={`Set ${n} weight`} />
+                    <input className="ctl num" inputMode="numeric" placeholder={repsAim || (prev?.split(" × ")[1] ?? "reps")} value={r.reps} onChange={(v) => set(k, { reps: v.target.value })} aria-label={`Set ${n} reps`} />
                     <button className="tick" data-tour="tick" aria-pressed={r.done} onClick={() => tick(e, i, kind, n)} aria-label={`Set ${n} done`}>
                       ✓
                     </button>
@@ -862,4 +880,41 @@ function addedExercise(a: AddedExercise, more: number): TrackerExercise {
     film_set: null,
     notes: null,
   };
+}
+
+/** Auto progression: this session's weight, big, with a short line on why. */
+function TargetBox({ t, type }: { t: ProgTarget; type: "pct" | "topup" }) {
+  const { COACH_NAME } = useBrand();
+  if (t.kind === "retest")
+    return (
+      <div className="prog-target">
+        <div>
+          <span className="eyebrow">Re-test day</span>
+          <div className="small">Build up in jumps. Stop at a heavy 3 that feels like you had 1 more in you. Your new max sets the next block.</div>
+        </div>
+      </div>
+    );
+  if (t.kg === null) return null;
+  const up = t.change !== null && t.change > 0;
+  const line =
+    t.kind === "deload"
+      ? "Deload. Lighter on purpose, so you come back stronger."
+      : type === "pct"
+        ? t.held > 0
+          ? "Same as last time. Get every rep and you move on."
+          : up
+            ? `Up ${kgText(t.change!)} kg on last time.`
+            : `Set by ${COACH_NAME}'s plan.`
+        : up
+          ? `Up ${kgText(t.change!)} kg. You earned it.`
+          : `Get ${t.reps} on every set and it goes up${t.step ? ` ${kgText(t.step)} kg` : ""}.`;
+  return (
+    <div className={`prog-target${t.kind === "deload" ? " dl" : ""}`}>
+      <div>
+        <span className="eyebrow">{type === "pct" && t.week ? `Week ${t.week} of ${t.weeks}` : "Today's weight"}</span>
+        <div className="small">{line}</div>
+      </div>
+      <b className="big num">{kgText(t.kg)} kg</b>
+    </div>
+  );
 }
