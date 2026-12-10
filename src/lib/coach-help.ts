@@ -201,7 +201,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/settings/branding", label: "Open Branding" },
     covers: ["src/app/coach/settings/branding/page.tsx", "src/app/coach/settings/branding/BrandingForm.tsx", "src/app/actions/branding.ts", "src/components/Brand.tsx"],
-    checked: "2026-12-09",
+    checked: "2026-12-10",
   },
   {
     slug: "dashboard",

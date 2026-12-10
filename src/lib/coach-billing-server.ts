@@ -1,7 +1,7 @@
 // Coach businesses: setting one up after sign-up, keeping its Stripe subscription in step, and adding its
 // web address in Vercel. Server only: uses the service key (lib/supabase/admin.ts) and Stripe's secret key.
 import { adminClient } from "@/lib/supabase/admin";
-import { PLATFORM_DOMAIN } from "@/lib/brand";
+import { OWNER_SLUG, PLATFORM_DOMAIN } from "@/lib/brand";
 import { AGREEMENT_VERSION, RESERVED_SLUGS, SLUG_RE, statusFromStripe, type CoachBillingRow } from "@/lib/coach-billing";
 import { stripe, type StripeSubscription } from "@/lib/stripe";
 
@@ -160,6 +160,7 @@ export async function businessAddress(coachId: string): Promise<string | null> {
   const { data } = await db.from("coaches").select("is_owner, slug, custom_domain").eq("id", coachId).maybeSingle<{ is_owner: boolean; slug: string | null; custom_domain: string | null }>();
   if (!data) return null;
   if (data.custom_domain) return `https://${data.custom_domain}`;
+  if (data.is_owner && (data.slug ?? OWNER_SLUG)) return `https://${data.slug ?? OWNER_SLUG}.${PLATFORM_DOMAIN}`;
   if (data.is_owner || !data.slug) return (process.env.NEXT_PUBLIC_SITE_URL ?? `https://${PLATFORM_DOMAIN}`).replace(/\/+$/, "");
   return `https://${data.slug}.${PLATFORM_DOMAIN}`;
 }

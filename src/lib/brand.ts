@@ -88,6 +88,13 @@ export const PLATFORM_DOMAIN = pick(
   "impactcoachingapp.com",
 ).toLowerCase();
 
+/**
+ * The platform owner's own coaching address: Adam's business lives at impactcoaching.impactcoachingapp.com, the
+ * same way every coach gets <slug>.<platform domain>, and the bare domain is the platform's home (the coach site).
+ * Only Adam's app (no copy settings) has one. RESERVED_SLUGS keeps it from other coaches.
+ */
+export const OWNER_SLUG = ENV_IS_IMPACT ? pick(process.env.NEXT_PUBLIC_OWNER_SLUG, "impactcoaching").toLowerCase() : null;
+
 /** The brand from build settings alone (Impact, or a copy's NEXT_PUBLIC_* values). */
 const ENV = {
   coachName: pick(process.env.NEXT_PUBLIC_COACH_NAME, "Adam"),
@@ -119,7 +126,14 @@ export function makeBrand(row?: Partial<BrandRow> | null): Brand {
   const accentHi = usesEnvAccent ? hex(ENV.accentHi, isImpact && !ENV.accent ? "#ff5ca3" : mix(accent, "#ffffff", 0.22)) : mix(accent, "#ffffff", 0.22);
   const coachName = pick(r.coach_first_name, ENV.coachName);
   const she = r.pronoun ? r.pronoun === "she" : ENV.she;
-  const site = r.custom_domain ? r.custom_domain : r.slug && !r.is_owner ? `${r.slug}.${PLATFORM_DOMAIN}` : ENV.site;
+  const ownerSlug = (r.is_owner ?? true) ? (r.slug ?? OWNER_SLUG) : null;
+  const site = r.custom_domain
+    ? r.custom_domain
+    : r.slug && !r.is_owner
+      ? `${r.slug}.${PLATFORM_DOMAIN}`
+      : isImpact && ownerSlug
+        ? `${ownerSlug}.${PLATFORM_DOMAIN}`
+        : ENV.site;
   return {
     COACH_ID: r.id ?? null,
     IS_IMPACT: isImpact,
@@ -179,6 +193,11 @@ export function coachFromHost(host: string | null | undefined): { slug: string |
     return { slug: /^[a-z0-9-]{1,40}$/.test(slug) && slug !== "www" ? slug : null, domain: null };
   }
   return { slug: null, domain: h };
+}
+
+/** The bare platform address (impactcoachingapp.com or www.): the coach website, not any one coach's app. */
+export function isPlatformHost(host: string | null | undefined) {
+  return (host ?? "").toLowerCase().split(":")[0].replace(/^www\./, "") === PLATFORM_DOMAIN;
 }
 
 /** Shared lists (check-in questions, home cards, sign-up options) say "{coach}"; this puts the coach's name in. */

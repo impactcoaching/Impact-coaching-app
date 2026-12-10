@@ -1344,6 +1344,16 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .cw-nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 15px; font-weight: 600; }
 .cw-nav-links a { color: var(--fg); text-decoration: none; }
 .cw-nav-links a.btn { color: #fff; }
+.cw-nav-login { display: inline-flex; gap: 6px; }
+.cw-nav-login a { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; font-size: 14px; }
+.cw-nav-login a:hover { border-color: var(--pink); }
+@media (max-width: 640px) {
+  .cw-nav { position: relative; }
+  .cw-nav-login { position: absolute; top: 8px; right: 0; }
+  .cw-nav-login a { padding: 5px 10px; font-size: 13px; }
+  .cw-nav .brand small { display: none; }
+  .cw-nav-links { width: 100%; }
+}
 .cw-lead { font-size: 18px; line-height: 1.55; color: #d9d2d7; margin: 16px 0 0; max-width: 560px; }
 .cw-sub { color: var(--muted); margin: 8px 0 24px; }
 .cw-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }

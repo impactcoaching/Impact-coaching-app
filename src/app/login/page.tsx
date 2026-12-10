@@ -3,11 +3,14 @@ import { Brand } from "@/components/Brand";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AuthForm } from "@/components/AuthForm";
 import { signIn, sendReset } from "@/app/actions/auth";
-import { getBrand } from "@/lib/brand-server";
+import { getBrand, requestHost } from "@/lib/brand-server";
+import { isPlatformHost } from "@/lib/brand";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; reset?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; reset?: string; as?: string }> }) {
   const { COACH_NAME, HE } = await getBrand();
   const sp = await searchParams;
+  // On the bare platform address there's no one coach, so new clients are pointed to their own coach's link.
+  const platform = isPlatformHost(await requestHost());
   const reset = sp.reset === "1";
   return (
     <main className="narrow">
@@ -39,7 +42,17 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         )}
         <div className="row small" style={{ justifyContent: "space-between" }}>
           {reset ? <Link href="/login">Back to sign in</Link> : <Link href="/login?reset=1">Forgotten your password?</Link>}
-          <Link href="/join">New client? Join here</Link>
+          {platform ? (
+            sp.as === "coach" ? (
+              <Link href="/coaches/start" className="no-play">
+                New coach? Start here
+              </Link>
+            ) : (
+              <span className="muted">New client? Use your coach&apos;s sign-up link</span>
+            )
+          ) : (
+            <Link href="/join">New client? Join here</Link>
+          )}
         </div>
       </div>
       <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
