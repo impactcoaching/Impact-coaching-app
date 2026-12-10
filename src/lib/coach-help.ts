@@ -78,15 +78,16 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: [
       "Go to Library, Exercises.",
       "Tap Match stock demos to find a stock clip for your own exercises that don't have one.",
-      "Filter by To check, open each one, watch it and tap Looks right or pick another.",
+      "Tap Review matches. Watch each clip and tap Looks right, pick a close one, or None fit.",
       "To use your own video instead, open the exercise and tap Upload my video.",
     ],
     tips: [
       "The shared library already has stock clips set, so you only need to match exercises you or your clients added.",
       "Clients see the female or male version of a stock clip to match them, where there's both.",
+      "Lots of wrong matches? Tap Redo unchecked matches. Ones you've checked stay as they are.",
     ],
     link: { href: "/coach/library", label: "Open the Library" },
-    covers: ["src/app/coach/library/page.tsx", "src/app/coach/library/LibraryList.tsx", "src/app/coach/library/[id]/ExerciseEditor.tsx", "src/app/actions/demos.ts"],
+    covers: ["src/app/coach/library/page.tsx", "src/app/coach/library/LibraryList.tsx", "src/app/coach/library/[id]/ExerciseEditor.tsx", "src/app/coach/library/review/ReviewMatches.tsx", "src/app/actions/demos.ts"],
     checked: "2026-12-10",
   },
   {

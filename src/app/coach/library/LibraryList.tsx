@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { autoMatchStock, createExercise } from "@/app/actions/demos";
+import { autoMatchStock, clearAutoMatches, createExercise } from "@/app/actions/demos";
 import { exerciseMatches } from "@/lib/exercise-search";
 import { DEMO_LABEL, type DemoSource } from "@/lib/demos";
 import { EQUIPMENT, type EquipmentKey } from "@/lib/options";
@@ -20,6 +20,7 @@ export function LibraryList({ exercises, muscles, stockReady }: { exercises: Lib
   const [addState, addAction, addPending] = useActionState(createExercise, null);
   const [matching, setMatching] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [redoSure, setRedoSure] = useState(false);
 
   const missing = exercises.filter((e) => e.source === "none").length;
   const toCheck = exercises.filter((e) => e.auto).length;
@@ -42,8 +43,8 @@ export function LibraryList({ exercises, muscles, stockReady }: { exercises: Lib
     let total = 0;
     const missed: string[] = [];
     try {
-      // 5 a round, so this covers a library of well over a thousand in one press.
-      for (let round = 0; round < 300; round++) {
+      // 100 a round, so this covers any library in one press.
+      for (let round = 0; round < 100; round++) {
         setMatching(`Matching… ${total} matched so far. Keep this page open.`);
         const r = await autoMatchStock(skip);
         total += r.matched;
@@ -62,13 +63,23 @@ export function LibraryList({ exercises, muscles, stockReady }: { exercises: Lib
         }
       }
       const list = missed.length > 12 ? `${missed.slice(0, 12).join(", ")} and ${missed.length - 12} more` : missed.join(", ");
-      setMatching(`Done. ${total} matched${missed.length ? `. No match for ${list}. Tap No demo to see them, then pick by hand or add your own video.` : "."} Check the ones marked "check it".`);
+      setMatching(`Done. ${total} matched${missed.length ? `. No match for ${list}. Tap No demo to see them.` : "."} Then tap Review matches.`);
     } catch {
       setMatching(`That stopped part way (${total} matched). Check your signal and tap again to carry on.`);
     } finally {
       setBusy(false);
       router.refresh();
     }
+  }
+
+  async function redo() {
+    setRedoSure(false);
+    setBusy(true);
+    setMatching("Clearing unchecked matches…");
+    const r = await clearAutoMatches();
+    setBusy(false);
+    if (r.error) return setMatching(r.error);
+    await matchAll();
   }
 
   return (
@@ -94,11 +105,33 @@ export function LibraryList({ exercises, muscles, stockReady }: { exercises: Lib
               </button>
             </>
           ) : null
-        ) : (
+        ) : null}
+        {stockReady && toCheck > 0 ? (
+          <div className="row" style={{ gap: 8 }}>
+            <Link className="btn" href="/coach/library/review">
+              Review matches
+            </Link>
+            {redoSure ? (
+              <>
+                <button className="btn danger" onClick={redo} disabled={busy}>
+                  Clear {toCheck} and match again
+                </button>
+                <button className="link small" onClick={() => setRedoSure(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button className="link small" onClick={() => setRedoSure(true)} disabled={busy}>
+                Redo unchecked matches
+              </button>
+            )}
+          </div>
+        ) : null}
+        {!stockReady ? (
           <p className="small muted" style={{ margin: 0 }}>
             Open an exercise to upload your own video or add a YouTube link.
           </p>
-        )}
+        ) : null}
         {matching ? (
           <p className="alert ok" role="status" style={{ margin: 0 }}>
             {matching}
