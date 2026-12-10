@@ -314,6 +314,13 @@ export default async function ClientCheckins({ params, searchParams }: { params:
               ))}
             </select>
           </label>
+          {"checkin_nudge" in (settings ?? {}) ? (
+            <label className="check">
+              <input type="hidden" name="has_nudge" value="1" />
+              <input type="checkbox" name="checkin_nudge" defaultChecked={settings?.checkin_nudge !== false} />
+              Check-in nudge on their check-in day (set it up in Messages, Scheduled)
+            </label>
+          ) : null}
           <label className="field">
             <span>
               Your own questions for {first}, one per line <span className="hint">(added after the goal module)</span>

@@ -37,11 +37,7 @@ export function niceDate(d: string) {
 }
 
 /** Today's date and the time now ("YYYY-MM-DD", "HH:MM") in a time zone. */
-export function nowIn(tz: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
-}
+export const nowIn = (tz: string) => nowInAt(new Date(), tz);
 
 /** The moment "date at time" happens in a time zone, as a Date. */
 export function zonedMoment(date: string, time: string, tz: string) {

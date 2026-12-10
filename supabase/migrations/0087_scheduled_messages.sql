@@ -308,7 +308,7 @@ begin
   if emails > 0 and exists (select 1 from pg_extension where extname = 'pg_net') then
     url := coalesce(
       (select nullif(trim(value), '') from public.platform_settings where key = 'scheduled_email_url'),
-      'https://www.impactcoachingapp.com/api/scheduled-email');
+      'https://www.impactcoachingapp.com/api/cron/scheduled-email');
     begin
       execute 'select net.http_get($1)' using url;
     exception when others then

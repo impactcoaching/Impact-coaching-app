@@ -155,7 +155,9 @@ export async function saveClientSettings(form: FormData) {
       .filter(Boolean),
   });
   if (!parsed.success) return;
-  await supabase.from("client_settings").upsert(parsed.data, { onConflict: "client_id" });
+  // Only sent by the form once 0087 is run (the column exists), so older databases still save.
+  const nudge = form.get("has_nudge") === "1" ? { checkin_nudge: form.get("checkin_nudge") === "on" } : {};
+  await supabase.from("client_settings").upsert({ ...parsed.data, ...nudge }, { onConflict: "client_id" });
   revalidatePath(`/coach/clients/${parsed.data.client_id}/checkins`);
 }
 
