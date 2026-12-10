@@ -157,7 +157,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     link: { href: "/coach/billing", label: "Open Billing" },
     paidOnly: true,
     covers: ["src/app/coach/billing/page.tsx", "src/app/actions/coach-signup.ts", "src/lib/coach-billing.ts"],
-    checked: "2026-12-09",
+    checked: "2026-12-11",
   },
   // Getting started
   {
