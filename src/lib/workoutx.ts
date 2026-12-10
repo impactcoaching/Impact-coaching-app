@@ -24,6 +24,7 @@ export type WxExercise = {
   counterpartId: string | null;
   equipment: string | null;
   target: string | null;
+  bodyPart: string | null;
   poster: string | null;
 };
 
@@ -97,6 +98,7 @@ function toExercise(r: Raw): WxExercise | null {
     counterpartId: counterpart && WX_ID.test(counterpart) ? counterpart : null,
     equipment: str(r.equipment),
     target: str(r.target),
+    bodyPart: str(r.bodyPart),
     poster: first(media, ["poster", "thumbnail"]) ?? first(r, ["poster", "thumbnail"]),
   };
 }
@@ -126,13 +128,71 @@ export async function workoutxMedia(id: string): Promise<WxMedia | null> {
   return cachedMedia(id);
 }
 
+const CATALOGUE_CACHE_SECONDS = 7 * 24 * 60 * 60;
+const PAGE = 100; // the most WorkoutX gives per request on paid plans
+const MAX_CATALOGUE_REQUESTS = 150;
+
+/** Names of a filter list (/bodyParts, /equipment), whether WorkoutX sends strings or objects. */
+async function filterValues(path: string): Promise<string[]> {
+  const json = await wx(path);
+  const o = obj(json);
+  const list = Array.isArray(json) ? json : (["results", "data", "items", "bodyParts", "equipment"].map((k) => o?.[k]).find(Array.isArray) as unknown[] | undefined) ?? [];
+  return list.map((x) => (typeof x === "string" ? x : first(obj(x), ["name", "id", "slug", "value"]))).filter((x): x is string => Boolean(x));
+}
+
+/**
+ * Every WorkoutX exercise (names, models, kit; no links), fetched a page at a time by body part and
+ * cached for everyone for a week. About 20 to 40 requests, instead of several per exercise when
+ * matching name by name. If WorkoutX ignores offset, a full body part is split by equipment instead.
+ */
+const cachedCatalogue = unstable_cache(async () => {
+  const seen = new Map<string, WxExercise>();
+  let used = 0;
+  const pages = async (params: Record<string, string>): Promise<boolean> => {
+    // true when the whole list came back; false when it looks capped at one page.
+    for (let offset = 0; used < MAX_CATALOGUE_REQUESTS; offset += PAGE) {
+      used++;
+      const rows = listOf(await wx(`/exercises?${new URLSearchParams({ ...params, limit: String(PAGE), offset: String(offset) })}`))
+        .map(toExercise)
+        .filter((x): x is WxExercise => x !== null);
+      const fresh = rows.filter((r) => !seen.has(r.id));
+      rows.forEach((r) => seen.set(r.id, { ...r, poster: null }));
+      if (rows.length < PAGE) return true;
+      if (offset > 0 && fresh.length === 0) return false; // offset ignored: same page again
+    }
+    return false;
+  };
+  const parts = await filterValues("/bodyParts").catch(() => [] as string[]);
+  used++;
+  if (!parts.length) await pages({});
+  let kit: string[] | null = null;
+  for (const part of parts) {
+    if (await pages({ bodyPart: part })) continue;
+    kit ??= await filterValues("/equipment").catch(() => []);
+    for (const k of kit) await pages({ bodyPart: part, equipment: k });
+  }
+  return [...seen.values()];
+}, ["workoutx-catalogue-v1"], { revalidate: CATALOGUE_CACHE_SECONDS });
+
+export async function workoutxCatalogue(): Promise<WxExercise[]> {
+  return cachedCatalogue();
+}
+
 /** For the platform owner's test button: what WorkoutX sends back, with links shortened. No caching. */
 export async function probeWorkoutX(): Promise<string> {
   const short = (v: unknown): unknown =>
     typeof v === "string" ? (v.length > 60 ? `${v.slice(0, 60)}…` : v) : Array.isArray(v) ? v.slice(0, 2).map(short) : obj(v) ? Object.fromEntries(Object.entries(v as Raw).map(([k, x]) => [k, short(x)])) : v;
   const out: string[] = [];
   try {
-    const json = await wx(`/exercises?${new URLSearchParams({ name: "squat", limit: "2" })}`);
+    const res = await fetch(`${BASE}/exercises?${new URLSearchParams({ name: "squat", limit: "2" })}`, {
+      headers: { "X-WorkoutX-Key": process.env.WORKOUTX_API_KEY ?? "", Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!res.ok) throw new WorkoutXError(res.status === 401 ? "WorkoutX didn't accept the key." : `WorkoutX answered ${res.status}.`, res.status);
+    const json = await res.json();
+    const left = res.headers.get("X-Quota-Remaining");
+    const limit = res.headers.get("X-Quota-Limit");
+    if (left) out.push(`Requests left this month: ${left}${limit ? ` of ${limit}` : ""}`);
     out.push("Search for squat: OK", JSON.stringify(short(json), null, 1));
     const hit = listOf(json).map(toExercise).find(Boolean);
     if (!hit) out.push("Couldn't read an exercise from that answer.");
@@ -144,71 +204,4 @@ export async function probeWorkoutX(): Promise<string> {
     out.push(e instanceof WorkoutXError ? `Failed (${e.status}): ${e.message}` : "Failed: no answer from WorkoutX.");
   }
   return out.join("\n");
-}
-
-// Our names and WorkoutX's often differ in small ways. These turn ours into the more common wording.
-const SYNONYMS: [RegExp, string][] = [
-  [/\bsingle[- ]arm\b/gi, "one arm"],
-  [/\bsingle[- ]leg\b/gi, "one leg"],
-  [/\bez[- ]bar\b/gi, "ez barbell"],
-  [/\bdb\b/gi, "dumbbell"],
-  [/\bbb\b/gi, "barbell"],
-  [/\brdl\b/gi, "romanian deadlift"],
-  [/\bskull ?crushers?\b/gi, "lying triceps extension"],
-  [/\bpushdown\b/gi, "triceps pushdown"],
-  [/\bkickback\b/gi, "triceps kickback"],
-  [/\bhip thrusts?\b/gi, "hip thrust"],
-  [/\bpull[- ]?ups?\b/gi, "pull up"],
-  [/\bchin[- ]?ups?\b/gi, "chin up"],
-  [/\bpush[- ]?ups?\b/gi, "push up"],
-  [/\bsit[- ]?ups?\b/gi, "sit up"],
-  [/\bdips\b/gi, "dip"],
-  [/\bflyes\b/gi, "fly"],
-];
-const KIT = /\b(machine|dumbbells?|barbell|cable|seated|standing|lying|smith|banded|band|kettlebell|weighted|bodyweight)\b/gi;
-
-/** Words of a name, lower case, singular, for comparing ours with theirs. */
-function words(name: string) {
-  return name
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, " ")
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length > 1)
-    .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
-}
-
-/** Pick the best match for one of our exercise names, trying simpler names if the full one finds nothing. */
-export async function bestWorkoutXMatch(name: string): Promise<{ female: string | null; male: string | null; name: string } | null> {
-  const plain = name.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
-  let swapped = plain;
-  for (const [re, to] of SYNONYMS) swapped = swapped.replace(re, to);
-  const noKit = swapped.replace(KIT, "").replace(/\s+/g, " ").trim();
-  const w = plain.split(/[\s-]+/).filter(Boolean);
-  const tries = [plain, plain.replace(/-/g, " "), swapped, noKit];
-  if (w.length > 2) tries.push(w.slice(-2).join(" "));
-
-  const wanted = new Set([...words(plain), ...words(swapped)]);
-  const core = words(plain).at(-1) ?? "";
-  // Shared words count; a missing main word (squat, row, curl) or extra words count against.
-  const score = (x: WxExercise) => {
-    const theirs = words(x.name);
-    const shared = theirs.filter((t) => wanted.has(t)).length;
-    return shared + (theirs.includes(core) ? 1 : -2) - (theirs.length - shared) * 0.3;
-  };
-  const pick = (found: WxExercise[], min: number) => {
-    const best = [...found].sort((a, b) => score(b) - score(a))[0];
-    return best && score(best) >= min ? best : null;
-  };
-
-  let best: WxExercise | null = null;
-  for (const t of [...new Set(tries.map((t) => t.toLowerCase()))].filter((t) => t.length >= 3)) {
-    best = pick(await searchWorkoutX(t, 20), 1);
-    if (best) break;
-  }
-  // Last go: everything with the main movement word, and only take a close one.
-  if (!best && core.length >= 3) best = pick(await searchWorkoutX(core, 50), Math.min(3, wanted.size + 1));
-  if (!best) return null;
-  const female = best.model === "female" ? best.id : best.model === "male" ? best.counterpartId : null;
-  const male = best.model === "male" ? best.id : best.model === "female" ? best.counterpartId : best.id;
-  return { female, male, name: best.name };
 }
