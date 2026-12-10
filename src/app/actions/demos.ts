@@ -8,10 +8,11 @@ import { youtubeEmbed, type Demo } from "@/lib/demos";
 import { ALL_EQUIPMENT } from "@/lib/options";
 import { inFolder } from "@/lib/paths";
 import type { Exercise } from "@/lib/training";
-import { bestWorkoutXMatch, searchWorkoutX, workoutxMedia, workoutxReady, WorkoutXError, type WxExercise } from "@/lib/workoutx";
+import { probeWorkoutX, searchWorkoutX, workoutxCatalogue, workoutxMedia, workoutxReady, WorkoutXError, WX_ID, type WxExercise } from "@/lib/workoutx";
+import { AUTO_SCORE, rankMatches } from "@/lib/wx-match";
 
 const uuid = z.string().uuid();
-const wxId = z.string().regex(/^ex_[A-Za-z0-9]{3,20}$/).nullable();
+const wxId = z.string().regex(WX_ID).nullable();
 const BUCKET = "exercise-demos";
 
 // ---------- anyone signed in: play a demo ----------
@@ -171,44 +172,113 @@ export async function setStock(exerciseId: string, female: string | null, male: 
   const f = wxId.safeParse(female);
   const m = wxId.safeParse(male);
   if (!id.success || !f.success || !m.success) return { error: "That clip wasn't recognised." };
-  const { error } = await supabase.from("exercises").update({ wx_female: f.data, wx_male: m.data, wx_auto: false }).eq("id", id.data);
+  const { data, error } = await supabase.from("exercises").update({ wx_female: f.data, wx_male: m.data, wx_auto: false }).eq("id", id.data).select("id");
   if (error) return { error: "That didn't save. Try again." };
+  if (!data?.length) return { error: "This one's in the shared library, so its stock demo is set for you. Add your own video instead if you like." };
   revalidatePath("/coach/library");
   revalidatePath(`/coach/library/${id.data}`);
   return { ok: true };
 }
 
+type MatchRow = { id: string; name: string; muscle: string | null; equipment: string[] | null };
+
 /**
- * Find stock clips for a few exercises that have none (the free WorkoutX plan allows 30 requests a minute,
- * so the Library page calls this in small batches and waits when asked to).
+ * Find stock clips for exercises that have none, against WorkoutX's whole list (fetched once and
+ * cached for everyone, so a press costs a handful of requests at most). Strict: unsure ones are
+ * left blank for the coach. Skips exercises with the coach's own video, since that plays first.
+ * Works through 100 a call; the Library page calls again until remaining is 0.
  */
 export async function autoMatchStock(skipIds: string[]): Promise<{ matched: number; missed: { id: string; name: string }[]; remaining: number; wait?: boolean; error?: string }> {
   const { supabase } = await requireCoach();
   const none = { matched: 0, missed: [], remaining: 0 };
   if (!workoutxReady()) return { ...none, error: "WorkoutX isn't set up yet. Add WORKOUTX_API_KEY in Vercel first." };
   const skip = new Set(skipIds.filter((x) => uuid.safeParse(x).success));
-  const { data } = await supabase.from("exercises").select("id, name").is("wx_female", null).is("wx_male", null).order("name");
-  const todo = (data ?? []).filter((e) => !skip.has(e.id));
+  let catalogue;
+  try {
+    catalogue = await workoutxCatalogue();
+  } catch (err) {
+    if (err instanceof WorkoutXError && err.status === 429) return { ...none, remaining: 1, wait: true };
+    return { ...none, error: err instanceof WorkoutXError ? err.message : "WorkoutX didn't answer. Try again in a minute." };
+  }
+  if (!catalogue.length) return { ...none, error: "WorkoutX sent back an empty list. Try again in a minute." };
+  // The platform owner does the shared library for everyone; other coaches their own rows and their clients'.
+  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
+  let query = supabase.from("exercises").select("id, name, muscle, equipment").is("demo_path", null).is("wx_female", null).is("wx_male", null);
+  if (isAdmin !== true) query = query.or("coach_id.not.is.null,owner_id.not.is.null");
+  const { data } = await query.order("name");
+  const todo = ((data ?? []) as unknown as MatchRow[]).filter((e) => !skip.has(e.id));
   let matched = 0;
   const missed: { id: string; name: string }[] = [];
-  const batch = todo.slice(0, 5);
-  for (const [i, e] of batch.entries()) {
-    try {
-      const m = await bestWorkoutXMatch(e.name);
-      if (!m || (!m.female && !m.male)) missed.push(e);
-      else {
-        await supabase.from("exercises").update({ wx_female: m.female, wx_male: m.male, wx_auto: true }).eq("id", e.id);
-        matched++;
-      }
-    } catch (err) {
-      revalidatePath("/coach/library");
-      const remaining = todo.length - i;
-      if (err instanceof WorkoutXError && err.status === 429) return { matched, missed, remaining, wait: true };
-      return { matched, missed, remaining, error: err instanceof WorkoutXError ? err.message : "WorkoutX stopped answering. Try again in a minute." };
+  const batch = todo.slice(0, 100);
+  for (const e of batch) {
+    const [best] = rankMatches(e, catalogue, 1);
+    if (!best || best.score < AUTO_SCORE || (!best.female && !best.male)) {
+      missed.push({ id: e.id, name: e.name });
+      continue;
     }
+    const { data: saved } = await supabase.from("exercises").update({ wx_female: best.female, wx_male: best.male, wx_auto: true }).eq("id", e.id).select("id");
+    if (saved?.length) matched++;
+    else missed.push({ id: e.id, name: e.name });
   }
   revalidatePath("/coach/library");
   return { matched, missed, remaining: todo.length - batch.length };
+}
+
+/** Clear the stock matches made automatically that the coach hasn't checked yet, so Match can run again. */
+export async function clearAutoMatches(): Promise<{ cleared: number; error?: string }> {
+  const { supabase } = await requireCoach();
+  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
+  let query = supabase.from("exercises").update({ wx_female: null, wx_male: null, wx_auto: false }).eq("wx_auto", true);
+  if (isAdmin !== true) query = query.or("coach_id.not.is.null,owner_id.not.is.null");
+  const { data, error } = await query.select("id");
+  if (error) return { cleared: 0, error: "That didn't work. Try again." };
+  revalidatePath("/coach/library");
+  return { cleared: data?.length ?? 0 };
+}
+
+export type StockOption = { female: string | null; male: string | null; name: string };
+
+/** For the review screen: the clip set now, and up to 3 other close ones. No requests once the list is cached. */
+export async function stockOptions(exerciseId: string): Promise<{ current: StockOption | null; others: StockOption[]; error?: string }> {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(exerciseId);
+  if (!id.success) return { current: null, others: [], error: "That exercise wasn't found." };
+  const { data: e } = await supabase.from("exercises").select("name, muscle, equipment, wx_female, wx_male").eq("id", id.data).maybeSingle();
+  if (!e) return { current: null, others: [], error: "That exercise wasn't found." };
+  try {
+    const catalogue = await workoutxCatalogue();
+    const byId = new Map(catalogue.map((c) => [c.id, c]));
+    const cur = byId.get(e.wx_female ?? "") ?? byId.get(e.wx_male ?? "");
+    const current = e.wx_female || e.wx_male ? { female: e.wx_female, male: e.wx_male, name: cur?.name ?? "Current clip" } : null;
+    const others = rankMatches({ name: e.name, muscle: e.muscle, equipment: e.equipment }, catalogue, 4)
+      .filter((o) => !current || (o.female !== current.female && o.male !== current.male))
+      .slice(0, 3)
+      .map(({ female, male, name }) => ({ female, male, name }));
+    return { current, others };
+  } catch (err) {
+    return { current: null, others: [], error: err instanceof WorkoutXError ? err.message : "WorkoutX didn't answer. Try again in a minute." };
+  }
+}
+
+/** A playable link for one stock clip, for the coach to preview. */
+export async function stockClip(wxClipId: string): Promise<{ src?: string; poster?: string | null; error?: string }> {
+  await requireCoach();
+  if (!WX_ID.test(wxClipId)) return { error: "That clip wasn't recognised." };
+  try {
+    const m = await workoutxMedia(wxClipId);
+    return m ? { src: m.mp4, poster: m.poster } : { error: "That clip isn't available." };
+  } catch (err) {
+    return { error: err instanceof WorkoutXError ? err.message : "WorkoutX didn't answer. Try again in a minute." };
+  }
+}
+
+/** Platform owner only: try the WorkoutX key and show what comes back (2 requests). */
+export async function testWorkoutX(): Promise<string> {
+  const { supabase } = await requireCoach();
+  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
+  if (isAdmin !== true) return "Only the platform owner can run this.";
+  if (!workoutxReady()) return "No key yet. Add WORKOUTX_API_KEY in Vercel, then redeploy.";
+  return probeWorkoutX();
 }
 
 /** A client's own exercise (0063_own_exercises.sql) goes into the library, for everyone. */

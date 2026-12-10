@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { quickAddExercise } from "@/app/actions/demos";
 import { saveWorkout } from "@/app/actions/training";
 import { NumField } from "@/components/NumField";
+import { ProgressionPanel } from "./ProgressionPanel";
+import { HELD_FLAG, canProgress, coachLine, progress, readProgression, rirOf, type ProgSession } from "@/lib/progression";
 import { IntensifierPanel } from "@/components/IntensifierPanel";
 import { InfoButton } from "@/components/ExerciseGuide";
 import { exerciseMatches } from "@/lib/exercise-search";
@@ -40,7 +42,10 @@ const pick = (e: PlanExercise): PlanExercise => ({
   intensifier_on: e.intensifier_on,
   film_set: e.film_set,
   notes: e.notes,
+  progression: readProgression(e.progression),
 });
+
+const planOf = (e: PlanExercise) => ({ work_sets: e.work_sets, reps_type: e.reps_type, reps_min: e.reps_min, reps_max: e.reps_max, rir: rirOf(e.effort_type, e.effort_value) });
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
@@ -61,7 +66,10 @@ export function Builder({
   clientFirst,
   onSave,
   boxes = ALL_BOXES,
+  progHist,
 }: {
+  /** The client's logged sets by exercise name, for auto progression (client sessions only, not templates). */
+  progHist?: { sessions: Record<string, ProgSession[]>; best: Record<string, { w: number; r: number }> };
   /** Which optional boxes to show (from Settings > Features). */
   boxes?: BuilderBoxes;
   /** Saves the session. Defaults to the client's workout; templates pass their own. */
@@ -78,6 +86,7 @@ export function Builder({
   const [list, setList] = useState<PlanExercise[]>(() => initial.map(pick));
   const fields = boxes;
   const [panel, setPanel] = useState<number | null>(null);
+  const [progPanel, setProgPanel] = useState<number | null>(null);
   const [picker, setPicker] = useState(false);
   const [q, setQ] = useState("");
   const [onlyKit, setOnlyKit] = useState(true);
@@ -312,12 +321,34 @@ export function Builder({
                 {e.tempo ? ` · tempo ${e.tempo}` : ""}
                 {e.rest_seconds ? ` · ${e.rest_seconds} s rest` : ""}
               </div>
-              {show.intensifier ? (
-                <button className={`inttab${e.intensifier ? " on" : ""}`} onClick={() => setPanel(i)}>
-                  {e.intensifier ? `⚡ ${INTENSIFIERS[e.intensifier.type].label}` : "+ Intensifier"}
-                </button>
-              ) : null}
+              <div className="row" style={{ gap: 6 }}>
+                {show.intensifier ? (
+                  <button className={`inttab${e.intensifier ? " on" : ""}`} onClick={() => setPanel(i)}>
+                    {e.intensifier ? `⚡ ${INTENSIFIERS[e.intensifier.type].label}` : "+ Intensifier"}
+                  </button>
+                ) : null}
+                {progHist && canProgress(e.reps_type) ? (
+                  <button className={`inttab${e.progression ? " on" : ""}`} onClick={() => setProgPanel(i)}>
+                    {e.progression ? `↗ ${e.progression.type === "pct" ? "% block" : "Top-up"}` : "+ Progression"}
+                  </button>
+                ) : null}
+              </div>
             </div>
+            {e.progression && progHist && ex ? (
+              <span className="small muted">
+                <b style={{ color: "var(--fg)" }}>Progression:</b>{" "}
+                {(() => {
+                  const t = progress(e.progression, planOf(e), progHist.sessions[ex.name] ?? []);
+                  return (
+                    <>
+                      {coachLine(e.progression, t)}
+                      {e.progression.type === "pct" ? ". Sets and reps follow the block." : ""}
+                      {t.held >= HELD_FLAG ? <span className="chip warn" style={{ marginLeft: 6 }}>Stuck {t.held} sessions</span> : null}
+                    </>
+                  );
+                })()}
+              </span>
+            ) : null}
 
             {show.notes ? (
               <label className="field">
@@ -353,6 +384,24 @@ export function Builder({
           seesLabel={`${clientFirst} sees`}
         />
       ) : null}
+
+      {/* Auto progression side panel (0090) */}
+      {progPanel !== null && list[progPanel] && progHist ? (() => {
+        const e = list[progPanel];
+        const nm = byId.get(e.exercise_id)?.name ?? "Exercise";
+        return (
+          <ProgressionPanel
+            exerciseName={nm}
+            clientFirst={clientFirst}
+            plan={planOf(e)}
+            value={e.progression ?? null}
+            sessions={progHist.sessions[nm] ?? []}
+            best={progHist.best[nm] ?? null}
+            onChange={(progression) => update(progPanel, { progression })}
+            onClose={() => setProgPanel(null)}
+          />
+        );
+      })() : null}
 
       {/* Exercise picker */}
       {picker ? createPortal(

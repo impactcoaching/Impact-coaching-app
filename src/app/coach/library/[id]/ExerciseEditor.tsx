@@ -166,7 +166,7 @@ export function ExerciseEditor({ exercise: e, muscles, stockReady, usedCount }: 
               {e.wx_female || e.wx_male
                 ? `Set${e.wx_female && e.wx_male ? ", with a female and male version. Clients see the one that matches them." : "."}`
                 : "None set yet."}{" "}
-              Search to change it. Each search uses one WorkoutX request.
+              Search to change it.
             </p>
             <div className="row" style={{ flexWrap: "nowrap" }}>
               <input className="ctl" value={q} onChange={(ev) => setQ(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && search()} aria-label="Search WorkoutX" />

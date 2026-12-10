@@ -8,7 +8,7 @@ export async function generateMetadata() {
 }
 
 // Approved by Adam on 27 Nov 2026 (NZ), from the Claude Doc "Impact Coaching Privacy Policy".
-const UPDATED = "1 December 2026";
+const UPDATED = "10 December 2026";
 
 export default async function PrivacyPage() {
   const { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, CONTACT_EMAIL, DATA_CITY, DATA_COUNTRY } = await getBrand();
@@ -134,8 +134,9 @@ export default async function PrivacyPage() {
         </ul>
         <p>The app only fetches content from these services; it sends them nothing about you.</p>
         <p>
-          <b>Exercise demo videos</b> are filmed by your coach and stored with Supabase. A few may play from YouTube, which, like any website, can see your device&apos;s
-          internet address when the video plays. We use YouTube&apos;s privacy-enhanced mode, so it doesn&apos;t set tracking cookies before you press play.
+          <b>Exercise demo videos</b> are filmed by your coach and stored with Supabase, or are stock clips from WorkoutX. Some may play from YouTube. WorkoutX and
+          YouTube, like any website, can see your device&apos;s internet address when a video plays, but we send them nothing about you. We use YouTube&apos;s
+          privacy-enhanced mode, so it doesn&apos;t set tracking cookies before you press play.
         </p>
         <p>
           <b>Payments</b> are made by bank transfer, outside the app. The app never sees your bank details.

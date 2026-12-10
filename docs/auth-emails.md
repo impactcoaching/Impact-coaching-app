@@ -24,6 +24,7 @@ Every address must be on Supabase **Authentication > URL Configuration > Redirec
 2. **Authentication > Emails > Templates**:
    - Confirm signup: subject `Confirm your email{{ if .Data.brand }} for {{ .Data.brand }}{{ end }}`, body = `confirm-signup.html`.
    - Reset password: subject `Reset your password{{ if .Data.brand }} for {{ .Data.brand }}{{ end }}`, body = `reset-password.html`.
+   Or, without a computer: save a short-lived Supabase access token as the GitHub secret `SUPABASE_ACCESS_TOKEN`, then run the **Set Supabase email templates** action (`.github/workflows/auth-email-templates.yml`). It sets both subjects and bodies from these files. Delete the token afterwards.
 3. **Authentication > Rate Limits**: once custom SMTP is on, raise "emails sent per hour" from 2 to about 30.
 
 ## Resend domain
