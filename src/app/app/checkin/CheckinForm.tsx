@@ -10,6 +10,8 @@ import { uploadFile } from "@/lib/upload";
 import { NumField } from "@/components/NumField";
 import { useBrand } from "@/components/BrandProvider";
 import { withCoach } from "@/lib/brand";
+import { FormFields } from "@/components/forms/FormFields";
+import type { Answers, FormQuestion } from "@/lib/forms";
 
 type Vals = Record<string, string | number>;
 
@@ -89,6 +91,7 @@ export function CheckinForm({
   lastWeight,
   weekAverage,
   selfGuided = false,
+  forms = [],
 }: {
   userId: string;
   module: ModuleKey;
@@ -101,6 +104,8 @@ export function CheckinForm({
   weekAverage?: number | null;
   /** Self-guided: no Adam, an "ill or injured" tick, and the review result straight after sending. */
   selfGuided?: boolean;
+  /** The coach's own forms asked at every check-in (0088). */
+  forms?: { id: string; title: string; questions: FormQuestion[] }[];
 }) {
   const { COACH_NAME } = useBrand();
   const [unwell, setUnwell] = useState(false);
@@ -111,6 +116,8 @@ export function CheckinForm({
   const [phase, setPhase] = useState<string>("");
   const [period, setPeriod] = useState<string>("");
   const [extra, setExtra] = useState<Record<number, string>>({});
+  const [formAns, setFormAns] = useState<Record<string, Answers>>({});
+  const [formUploads, setFormUploads] = useState(0);
   const [cycleDay, setCycleDay] = useState("");
   const [cycleNote, setCycleNote] = useState("");
   const [photos, setPhotos] = useState<Record<string, { path?: string; preview: string; uploading: boolean }>>({});
@@ -140,7 +147,7 @@ export function CheckinForm({
     setMsg(null);
     // Close the iPhone keyboard first, or the home-screen app can leave the bottom tabs off screen.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    if (Object.values(photos).some((p) => p.uploading)) return setMsg({ error: "Wait for the photos to finish uploading." });
+    if (formUploads > 0 || Object.values(photos).some((p) => p.uploading)) return setMsg({ error: "Wait for the photos to finish uploading." });
     const w = weight.trim() ? Number(weight.replace(",", ".")) : null;
     if (w != null && (Number.isNaN(w) || w < 25 || w > 400)) return setMsg({ error: "Check your weight. It's in kg." });
     const m = Object.fromEntries(Object.entries(meas).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, Number(v.replace(",", "."))]));
@@ -164,6 +171,7 @@ export function CheckinForm({
           .filter(([, p]) => p.path)
           .map(([pose, p]) => ({ pose, path: p.path! })),
         ...(selfGuided ? { unwell } : {}),
+        ...(forms.length ? { forms: forms.map((f) => ({ form_id: f.id, answers: formAns[f.id] ?? {} })) } : {}),
       });
       if (r.error) setMsg({ error: r.error });
       else {
@@ -176,6 +184,7 @@ export function CheckinForm({
         setPhase("");
         setPeriod("");
         setExtra({});
+        setFormAns({});
         setCycleDay("");
         setCycleNote("");
         setPhotos({});
@@ -250,6 +259,21 @@ export function CheckinForm({
           ))}
         </div>
       ) : null}
+
+      {forms.map((f) => (
+        <div key={f.id} className="card">
+          <span className="eyebrow">From {COACH_NAME}</span>
+          <h2>{f.title}</h2>
+          <FormFields
+            questions={f.questions}
+            answers={formAns[f.id] ?? {}}
+            setAnswers={(fn) => setFormAns((a) => ({ ...a, [f.id]: fn(a[f.id] ?? {}) }))}
+            userId={userId}
+            onError={(m) => setMsg({ error: m })}
+            onUploading={(b) => setFormUploads((n) => Math.max(0, n + (b ? 1 : -1)))}
+          />
+        </div>
+      ))}
 
       {measurements ? (
         <div className="card" data-tour="ci-measure">

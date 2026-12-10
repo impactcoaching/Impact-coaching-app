@@ -147,6 +147,17 @@ export const ARTICLES: HelpArticle[] = [
     link: { href: "/app/checkin", label: "Go to Check-in" },
   },
   {
+    slug: "forms",
+    title: "Forms to fill in",
+    category: "plan",
+    keywords: "form forms questionnaire questions survey review fill in due reminder photos",
+    body: [
+      "Now and then I'll send you a form, like a welcome questionnaire or an end of block review. It shows as a card on Home.",
+      "Your answers save as you go, so you can stop and finish later. Once you tap Send they come to me, and you can look back at them any time in Forms.",
+    ],
+    link: { href: "/app/forms", label: "Go to Forms" },
+  },
+  {
     slug: "calories-didnt-change",
     title: "Why didn't my calories change?",
     category: "plan",

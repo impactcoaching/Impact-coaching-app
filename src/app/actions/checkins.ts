@@ -9,6 +9,8 @@ import { hasConsent, moduleFor } from "@/lib/checkins-server";
 import { todayIn } from "@/lib/nutrition";
 import { POLICY_VERSION } from "@/lib/options";
 import { runSelfGuidedReview, type SgReview } from "@/lib/self-guided-server";
+import { checkinFormsFor } from "@/lib/forms-server";
+import { cleanAnswers, type Answers } from "@/lib/forms";
 
 const uuid = z.string().uuid();
 // ---------- client ----------
@@ -26,6 +28,8 @@ const checkinInput = z.object({
   custom_answers: z.array(z.object({ q: z.string().max(300), a: z.string().max(2000) })).max(20).optional(),
   /** Self-guided only: "I've been ill or injured this fortnight", which holds their targets. */
   unwell: z.boolean().optional(),
+  /** Answers to the coach's forms that are part of this client's check-in (0088). */
+  forms: z.array(z.object({ form_id: uuid, answers: z.record(z.string().max(20), z.unknown()) })).max(10).optional(),
 });
 
 export type CheckinResult = { error?: string; ok?: boolean; review?: SgReview; nextOn?: string; note?: string };
@@ -50,6 +54,17 @@ export async function submitCheckin(input: z.input<typeof checkinInput>): Promis
   const moduleKeys = MODULES[module].questions.map((q) => q.key);
   const asked: string[] = (settings as { custom_questions?: string[] } | null)?.custom_questions ?? [];
   const custom = (d.custom_answers ?? []).filter((x) => asked.includes(x.q) && x.a.trim());
+  // The coach's forms in this check-in: only ones really set for this client, answers tidied to their questions.
+  const formAnswers: { form_id: string; answers: Answers }[] = [];
+  if (d.forms?.length) {
+    const mine = await checkinFormsFor(supabase, user.id);
+    for (const f of mine) {
+      const given = d.forms.find((x) => x.form_id === f.id);
+      const { answers, missing } = cleanAnswers(f.questions, given?.answers ?? {}, user.id);
+      if (missing) return { error: `Please answer: ${missing.label}` };
+      if (Object.keys(answers).length) formAnswers.push({ form_id: f.id, answers });
+    }
+  }
 
   const { data: row, error } = await supabase
     .from("checkins")
@@ -70,6 +85,10 @@ export async function submitCheckin(input: z.input<typeof checkinInput>): Promis
     return { error: profile.status === "self_guided" ? "Your subscription isn't active, so new check-ins can't be added. Sort it in Account." : "Your free trial has finished, so new check-ins can't be added." };
   if (error || !row) return { error: "Couldn't send your check-in. Please try again." };
 
+  for (const f of formAnswers) {
+    const { error: fErr } = await supabase.rpc("answer_checkin_form", { p_form: f.form_id, p_checkin: row.id, p_answers: f.answers });
+    if (fErr) console.error("[checkin forms]", fErr.message);
+  }
   if (d.photos.length) {
     const taken_on = todayIn(profile.time_zone);
     const { error: pErr } = await supabase.from("progress_photos").insert(d.photos.map((p) => ({ ...p, client_id: user.id, checkin_id: row.id, taken_on })));

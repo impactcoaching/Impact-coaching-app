@@ -14,6 +14,7 @@ import { nextCheckinOn } from "@/lib/self-guided";
 import { PlanCheck } from "@/components/PlanCheck";
 import { loadPlanCheck } from "@/lib/plan-feedback-server";
 import { getBrand } from "@/lib/brand-server";
+import { checkinFormsFor } from "@/lib/forms-server";
 
 export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ break?: string }> }) {
   const { COACH_NAME } = await getBrand();
@@ -21,7 +22,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const selfGuided = profile.status === "self_guided";
   const today = todayIn(profile.time_zone);
-  const [module, { data: settings }, { data: intake }, photosAllowed, cycleConsent, { data: past }, { data: weighIns }] = await Promise.all([
+  const [module, { data: settings }, { data: intake }, photosAllowed, cycleConsent, { data: past }, { data: weighIns }, forms] = await Promise.all([
     moduleFor(supabase, user.id),
     supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle(),
     supabase.from("client_intake").select("competes, federation, division, sex, cycle_tracking").eq("client_id", user.id).maybeSingle(),
@@ -29,6 +30,8 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     hasConsent(supabase, user.id, "cycle_data"),
     supabase.from("checkins").select("id, created_at, weight_kg, coach_reply, reply_video_path, replied_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(8),
     supabase.from("weight_logs").select("weight_kg").eq("client_id", user.id).gte("log_date", addDays(today, -6)).lte("log_date", today),
+    // The coach's forms asked at every check-in (0088).
+    checkinFormsFor(supabase, user.id),
   ]);
   // The weight box starts with their 7 day average from Home weigh-ins, when they have some.
   const avg7 = average((weighIns ?? []).map((w) => Number(w.weight_kg)));
@@ -41,7 +44,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
   }
   const poses = posesFor(settings?.poses, !!intake?.competes, intake?.division ?? null, intake?.federation ?? null);
   const custom: string[] = (settings as { custom_questions?: string[] } | null)?.custom_questions ?? [];
-  const mins = minutesFor(GENERAL.length + MODULES[module].questions.length + custom.length, photosAllowed ? poses.length : 0);
+  const mins = minutesFor(GENERAL.length + MODULES[module].questions.length + custom.length + forms.reduce((n, f) => n + f.questions.length, 0), photosAllowed ? poses.length : 0);
   const cycle = intake?.sex === "female" && !!intake?.cycle_tracking && cycleConsent;
   const { holiday, away } = await nextHoliday(supabase, user.id, today);
   const sg = selfGuided
@@ -90,6 +93,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
             photosAllowed={photosAllowed}
             lastWeight={past?.find((c) => c.weight_kg != null)?.weight_kg ?? null}
             weekAverage={avg7 != null ? Math.round(avg7 * 10) / 10 : null}
+            forms={forms}
             selfGuided
           />
         )}
@@ -105,7 +109,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         Check-in<span>how&apos;s the week?</span>
       </h1>
       <p className="muted small" style={{ margin: 0 }}>
-        Check in any day{settings?.checkin_day ? `. ${COACH_NAME} suggests ${WEEKDAY_NAMES[settings.checkin_day - 1]}s` : ""}. Be honest, it helps more than a perfect week does. Takes about {mins} minutes. <Link href="/app/progress">Your progress photos →</Link>
+        Check in any day{settings?.checkin_day ? `. ${COACH_NAME} suggests ${WEEKDAY_NAMES[settings.checkin_day - 1]}s` : ""}. Be honest, it helps more than a perfect week does. Takes about {mins} minutes. <Link href="/app/progress">Your progress photos →</Link> <Link href="/app/forms">Forms →</Link>
       </p>
 
       {away && holiday ? (
@@ -142,6 +146,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         photosAllowed={photosAllowed}
         lastWeight={past?.find((c) => c.weight_kg != null)?.weight_kg ?? null}
         weekAverage={avg7 != null ? Math.round(avg7 * 10) / 10 : null}
+            forms={forms}
       />
       )}
 
