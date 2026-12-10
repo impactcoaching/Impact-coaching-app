@@ -10,6 +10,8 @@ import type { Profile } from "@/lib/auth";
 import { PLANS, TRIAL_DAYS, bookingUrl, deleteDate, longDate, noteFor, tenPercentOff, trialDay, trialOver } from "@/lib/trial";
 import { getBrand } from "@/lib/brand-server";
 import { loadClientVault } from "@/lib/vault-server";
+import { openFormsFor } from "@/lib/forms-server";
+import { FormCards } from "@/components/home/FormCards";
 
 async function trialStats(supabase: SupabaseClient, id: string) {
   const [{ count: sessions }, { data: foodDays }, { data: checkins }] = await Promise.all([
@@ -44,10 +46,11 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
   if (trialOver(profile)) return <TrialEnd supabase={supabase} profile={profile} />;
   const day = trialDay(profile) ?? 1;
   const first = (profile.full_name ?? "").split(" ")[0] || "there";
-  const [stats, { data: prog }, h] = await Promise.all([
+  const [stats, { data: prog }, h, forms] = await Promise.all([
     trialStats(supabase, profile.id),
     supabase.from("programmes").select("id, workouts(id, name, position)").eq("client_id", profile.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     loadHome(supabase as Parameters<typeof loadHome>[0], profile),
+    openFormsFor(supabase, profile.id),
   ]);
   const workouts = [...((prog?.workouts as { id: string; name: string; position: number }[] | undefined) ?? [])].sort((a, b) => a.position - b.position);
   const next = workouts.length ? workouts[stats.sessions % workouts.length] : null;
@@ -65,6 +68,7 @@ export async function TrialHome({ supabase, profile, welcome, readOnly = false }
         <span>let&apos;s go</span>
       </h1>
       {welcome === "trial" ? <p className="alert ok">You&apos;re in. Your {TRIAL_DAYS} day trial has started.</p> : null}
+      <FormCards forms={forms} coachName={COACH_NAME} />
 
       <div className="card" style={{ gap: 8 }}>
         <div className="row" style={{ justifyContent: "space-between" }}>

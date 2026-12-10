@@ -37,6 +37,7 @@ export default async function CoachDashboard() {
     limits,
     news,
     { data: isAdmin },
+    { count: newAnswers },
   ] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id, profiles!checkins_client_id_fkey!inner(status)", { count: "exact", head: true }).is("replied_at", null).neq("profiles.status", "self_guided"),
@@ -68,6 +69,8 @@ export default async function CoachDashboard() {
       .limit(3)
       .then((r) => (r.data ?? []) as { id: string; body: string; link: string | null }[]),
     supabase.rpc("is_platform_admin"),
+    // Form answers not read yet (0088; none before that SQL).
+    supabase.from("form_sends").select("id", { count: "exact", head: true }).eq("status", "done").is("seen_at", null),
   ]);
   const billed = !!billing && !billing.is_owner;
   // New coaches: the "Get set up" list (0082) until they've done it all or hidden it.
@@ -221,6 +224,10 @@ export default async function CoachDashboard() {
             <h2 className="num" style={{ fontSize: 44 }}>{sessionsMonth ?? 0}</h2>
           </Link>
         ) : null}
+        <Link href="/coach/forms" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+          <span className="eyebrow">New form answers</span>
+          <h2 className="num" style={{ fontSize: 44 }}>{newAnswers ?? 0}</h2>
+        </Link>
         {f.vault ? (
           <Link href="/coach/vault" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
             <span className="eyebrow">Vault folders</span>

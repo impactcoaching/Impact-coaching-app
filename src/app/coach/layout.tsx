@@ -33,6 +33,7 @@ const NAV = [
   { href: "/coach", label: "Dashboard", icon: Icon.dash, exact: true },
   { href: "/coach/clients", label: "Clients", icon: Icon.clients },
   { href: "/coach/checkins", label: "Check-ins", icon: Icon.checkin },
+  { href: "/coach/forms", label: "Forms", icon: Icon.tasks },
   { href: "/coach/self-guided", label: "Self-guided", icon: Icon.me },
   { href: "/coach/messages", label: "Messages", icon: Icon.chat },
   { href: "/coach/tasks", label: "Tasks", icon: Icon.tasks },
@@ -125,12 +126,13 @@ export default async function CoachLayout({
         </div>
         <div className="tabbar coach-tabbar">
           <nav aria-label="Coach menu">
-            {/* Five fit on a phone; Self-guided, Tasks, Sessions, Payments, Support, Vault, Settings and Help are on the Dashboard there. */}
+            {/* Five fit on a phone; Self-guided, Forms, Tasks, Sessions, Payments, Support, Vault, Settings and Help are on the Dashboard there. */}
             {nav
               .filter(
                 (n) =>
                   ![
                     "/coach/self-guided",
+                    "/coach/forms",
                     "/coach/tasks",
                     "/coach/sessions",
                     "/coach/payments",

@@ -144,8 +144,22 @@ insert into public.meal_options (meal_id, client_id, option_no, name)
   from unnest(array['client_a', 'client_b']) k where exists (select 1 from public.plan_meals m where m.client_id = pg_temp.id(k));
 update t_tables set filled = true where t in ('coach_tasks', 'vault_folder_clients', 'recipe_clients', 'recipe_favourites', 'chat_group_members')
   or (t = 'meal_options' and exists (select 1 from public.meal_options where client_id = pg_temp.id('client_a')));
+-- Custom forms (0088): a form per business, sent to, repeating for and in the check-in of its own client.
+do $$
+begin
+  if to_regclass('public.forms') is null then return; end if;
+  insert into public.forms (title, coach_id, questions) values ('A form', pg_temp.id('coach_a'), '[{"id":"q1abcd","type":"short","label":"Q"}]'), ('B form', pg_temp.id('coach_b'), '[{"id":"q1abcd","type":"short","label":"Q"}]');
+  insert into public.form_sends (coach_id, client_id, form_id, title, questions)
+    select f.coach_id, pg_temp.id(case when f.coach_id = pg_temp.id('coach_a') then 'client_a' else 'client_b' end), f.id, f.title, f.questions from public.forms f where f.coach_id in (pg_temp.id('coach_a'), pg_temp.id('coach_b'));
+  insert into public.form_repeats (coach_id, client_id, form_id, every_weeks, next_on)
+    select f.coach_id, pg_temp.id(case when f.coach_id = pg_temp.id('coach_a') then 'client_a' else 'client_b' end), f.id, 4, current_date from public.forms f where f.coach_id in (pg_temp.id('coach_a'), pg_temp.id('coach_b'));
+  insert into public.form_checkin_clients (coach_id, client_id, form_id)
+    select f.coach_id, pg_temp.id(case when f.coach_id = pg_temp.id('coach_a') then 'client_a' else 'client_b' end), f.id from public.forms f where f.coach_id in (pg_temp.id('coach_a'), pg_temp.id('coach_b'));
+  update t_tables set filled = true where t in ('form_sends', 'form_repeats', 'form_checkin_clients');
+end $$;
+
 insert into storage.objects (bucket_id, name)
-  select b, pg_temp.id('client_a') || '/leak.jpg' from unnest(array['set-videos', 'menu-photos', 'progress-photos', 'checkin-replies', 'message-files']) b;
+  select b, pg_temp.id('client_a') || '/leak.jpg' from unnest(array['set-videos', 'menu-photos', 'progress-photos', 'checkin-replies', 'message-files', 'form-photos']) b;
 
 create temp table t_results (what text, n bigint);
 grant all on t_results to authenticated;
@@ -190,6 +204,15 @@ begin
   end if;
   if (select count(*) from public.packages where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'packages '; end if;
   if (select count(*) from public.coaches where id = pg_temp.id('coach_a')) > 0 then fails := fails || 'coaches '; end if;
+  if to_regclass('public.forms') is not null then
+    execute format('select count(*) from public.forms where coach_id = %L', pg_temp.id('coach_a')) into n;
+    if n > 0 then fails := fails || 'forms '; end if;
+    begin
+      execute format('insert into public.form_sends (coach_id, client_id, title, questions) values (%L, %L, %L, %L)', pg_temp.id('coach_b'), pg_temp.id('client_a'), 'x', '[]');
+      fails := fails || 'form_sends (adds) ';
+    exception when others then null;
+    end;
+  end if;
   begin
     perform public.delete_client(pg_temp.id('client_a'));
     fails := fails || 'delete_client ';
@@ -226,6 +249,20 @@ begin
   if (select count(*) from public.coach_settings where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'coach_settings '; end if;
   if (select count(*) from public.profiles where id <> pg_temp.id('client_b')) > 0 then fails := fails || 'profiles '; end if;
   if (select count(*) from public.messages where client_id <> pg_temp.id('client_b')) > 0 then fails := fails || 'messages '; end if;
+  if to_regclass('public.forms') is not null then
+    if (select count(*) from public.forms where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'forms '; end if;
+    if (select count(*) from public.form_sends where client_id <> pg_temp.id('client_b')) > 0 then fails := fails || 'form_sends '; end if;
+    -- Answering someone else's form does nothing.
+    if public.save_form_answers((select id from public.form_sends where client_id = pg_temp.id('client_a') limit 1), '{}', true) then fails := fails || 'save_form_answers '; end if;
+    -- Clients can't write sends directly (questions are the coach's).
+    begin
+      update public.form_sends set title = 'changed' where client_id = pg_temp.id('client_b');
+      if found then fails := fails || 'form_sends (client changes) '; end if;
+    exception when others then null;
+    end;
+    -- Their own check-in form: readable.
+    if (select count(*) from public.forms where coach_id = pg_temp.id('coach_b')) <> 1 then fails := fails || 'own check-in form hidden '; end if;
+  end if;
   begin
     update public.profiles set coach_id = pg_temp.id('coach_a') where id = pg_temp.id('client_b');
     fails := fails || 'moved own business ';
@@ -251,7 +288,7 @@ begin
     execute format('select count(*) from public.%I where client_id = %L', r.t, pg_temp.id('client_a')) into n;
     if n = 0 then fails := fails || r.t || ' '; end if;
   end loop;
-  if (select count(*) from storage.objects where name like pg_temp.id('client_a') || '/%') < 5 then fails := fails || 'files '; end if;
+  if (select count(*) from storage.objects where name like pg_temp.id('client_a') || '/%') < 6 then fails := fails || 'files '; end if;
   if (select count(*) from public.vault_folders where coach_id = pg_temp.id('coach_a')) = 0 then fails := fails || 'vault '; end if;
   if (select count(*) from public.coach_settings) <> 1 then fails := fails || 'coach_settings '; end if;
   reset role;
