@@ -14,6 +14,7 @@ import { HOLIDAY_TRAIN, holidayKit, holidaySwap } from "@/lib/stage";
 import Link from "next/link";
 import { AddExercise } from "./AddExercise";
 import { loadFeatures } from "@/lib/features-server";
+import { earliestSince, loadProgHistory, targetFor } from "@/lib/progression-server";
 import { RAMP_SETS, blockSetting, blocksFor, rampIndex, readWarmSettings } from "@/lib/warmups";
 
 export default async function WorkoutPage({ params }: { params: Promise<{ workoutId: string }> }) {
@@ -115,6 +116,25 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
     };
   });
   exercises.forEach((e) => Object.assign(e, muscles[e.exercise_id] ?? {}));
+  // Auto progression (0090): this week's weight, worked out from what they've logged since it was set.
+  const progRows = (plan ?? []).filter((p) => !swaps.has(p.id as string) && (p as { progression?: unknown }).progression);
+  if (progRows.length) {
+    const hist = await loadProgHistory(supabase, user.id, exercises.filter((e) => progRows.some((p) => p.id === e.id)).map((e) => e.name), earliestSince(progRows));
+    exercises.forEach((e, i) => {
+      const row = progRows.find((p) => p.id === e.id);
+      const t = row ? targetFor(row as unknown as Parameters<typeof targetFor>[0], hist.sessions[e.name]) : null;
+      if (!t || t.target.kind === "done") return;
+      const { target, prog } = t;
+      exercises[i] = {
+        ...e,
+        target,
+        progType: prog.type,
+        // A % week sets its own sets and reps.
+        ...(prog.type === "pct" ? { work_sets: target.sets, reps_type: "fixed" as const, reps_min: target.reps, reps_max: null, film_set: e.film_set && e.film_set <= target.sets ? e.film_set : null } : {}),
+        ...(target.rir !== null ? { effort_type: "RIR" as const, effort_value: String(target.rir) } : {}),
+      };
+    });
+  }
   // Warm-up, cool-down and extra mobility, built from this session's muscles.
   const warmSettings = readWarmSettings(cs as Record<string, unknown> | null);
   const session = exercises.map((e) => {

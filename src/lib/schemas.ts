@@ -33,6 +33,24 @@ export const planExercise = z.object({
   intensifier_on: z.enum(["last", "all"]),
   film_set: z.number().int().min(1).max(20).nullable(),
   notes: z.string().max(1000).nullable(),
+  /** Auto progression (0090). Checked again with readProgression before it's saved. */
+  progression: z
+    .discriminatedUnion("type", [
+      z.object({
+        type: z.literal("pct"),
+        max: z.number().positive().max(1000),
+        round: z.number().positive().max(10),
+        tpl: z.string().max(20),
+        weeks: z.array(z.object({ p: z.number().positive().max(110), s: z.number().int().min(1).max(20), r: z.number().int().min(1).max(50), deload: z.boolean().optional() })).min(1).max(12),
+        miss: z.enum(["repeat", "go"]),
+        end: z.enum(["retest", "add", "stop"]),
+        over: z.record(z.string().regex(/^\d{1,3}:\d{1,2}$/), z.number().positive().max(1000)).optional(),
+        since: z.string().datetime(),
+      }),
+      z.object({ type: z.literal("topup"), start: z.number().positive().max(1000), step: z.number().positive().max(20), deload: z.number().int().min(0).max(16), since: z.string().datetime() }),
+    ])
+    .nullable()
+    .optional(),
 });
 
 export const dayTypeInput = z.object({
