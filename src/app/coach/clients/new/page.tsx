@@ -14,6 +14,9 @@ export default async function AddClientPage() {
       </h1>
       <div style={{ maxWidth: 520 }}>
         <AddClientForm />
+        <p className="small muted">
+          Moving lots over? <Link href="/coach/clients/bulk">Add several at once</Link>.
+        </p>
       </div>
     </>
   );
