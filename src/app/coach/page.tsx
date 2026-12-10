@@ -203,7 +203,7 @@ export default async function CoachDashboard() {
           ) : null}
         </Link>
         ) : null}
-        {pay.ready ? (
+        {pay.ready && !billed ? (
           <Link href="/coach/payments" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
             <span className="eyebrow">Payments</span>
             <h2 className="num" style={{ fontSize: 44 }}>{payIn}</h2>

@@ -204,6 +204,15 @@ begin
   end if;
   if (select count(*) from public.packages where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'packages '; end if;
   if (select count(*) from public.coaches where id = pg_temp.id('coach_a')) > 0 then fails := fails || 'coaches '; end if;
+  if to_regclass('public.coach_stripe') is not null then
+    execute format('select count(*) from public.coach_stripe where coach_id = %L', pg_temp.id('coach_a')) into n;
+    if n > 0 then fails := fails || 'coach_stripe '; end if;
+    begin
+      execute format('insert into public.coach_stripe (coach_id, account_id) values (%L, %L)', pg_temp.id('coach_b'), 'acct_leaktest');
+      fails := fails || 'coach_stripe (adds own) ';
+    exception when others then null;
+    end;
+  end if;
   if to_regclass('public.forms') is not null then
     execute format('select count(*) from public.forms where coach_id = %L', pg_temp.id('coach_a')) into n;
     if n > 0 then fails := fails || 'forms '; end if;
