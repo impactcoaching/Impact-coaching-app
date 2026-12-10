@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
 import { LibraryTabs } from "@/components/LibraryTabs";
 import { createTemplate } from "@/app/actions/templates";
@@ -31,10 +32,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             <p className="muted small" style={{ margin: 0, flex: 1, minWidth: 220 }}>
               Copy one onto a client in one tap, then tweak it for them. Changing a template never changes a client&apos;s plan.
             </p>
-            <form action={createTemplate}>
-              <input type="hidden" name="kind" value="nutrition" />
-              <button className="btn primary">+ New nutrition template</button>
-            </form>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <Link href="/coach/library/nutrition/import" className="btn">
+                Import a meal plan
+              </Link>
+              <form action={createTemplate}>
+                <input type="hidden" name="kind" value="nutrition" />
+                <button className="btn primary">+ New nutrition template</button>
+              </form>
+            </div>
           </div>
           <TemplateList kind="nutrition" items={cards} />
         </>
