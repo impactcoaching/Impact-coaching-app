@@ -177,11 +177,10 @@ export async function syncCoachCheckout(sessionId: string, coachId: string) {
 }
 
 /**
- * Card payments from clients (packages, 0068) go through the platform owner's Stripe account, so for now only
- * the owner's business can take them. Other coaches keep taking payments their own way until each can connect
- * their own Stripe account (Stripe Connect). No coaches row (single-business app) counts as the owner.
+ * Can this business take card payments from its clients in the app? The owner's business pays into the platform's
+ * Stripe account; any other business once it has connected its own Stripe account (lib/stripe-connect.ts, 0089).
  */
 export async function cardPaymentsOn(coachId: string | null | undefined): Promise<boolean> {
-  const b = await loadCoachBilling(coachId);
-  return !b || b.is_owner;
+  const { coachPayAccount } = await import("@/lib/stripe-connect");
+  return (await coachPayAccount(coachId)).on;
 }
