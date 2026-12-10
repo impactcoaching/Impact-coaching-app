@@ -28,9 +28,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         <h1>
           Clients<span>{rows.length} current</span>
         </h1>
-        <Link href="/coach/clients/new" className="btn primary">
-          Add client
-        </Link>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <Link href="/coach/clients/bulk" className="btn">
+            Add several
+          </Link>
+          <Link href="/coach/clients/new" className="btn primary">
+            Add client
+          </Link>
+        </div>
       </div>
       {deleted ? (
         <div className="alert ok" role="status">
