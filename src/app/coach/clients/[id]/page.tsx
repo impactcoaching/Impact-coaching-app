@@ -12,6 +12,7 @@ import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
 import { PaymentFold } from "./PaymentFold";
+import { cardPaymentsOn } from "@/lib/coach-billing-server";
 import { ClientFeatureSwitches } from "@/components/FeatureSwitches";
 import { loadClientFeatureMap, loadCoachFeatures, loadFeatures } from "@/lib/features-server";
 import { addTask } from "@/app/actions/tasks";
@@ -139,7 +140,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           <ClientFeatureSwitches clientId={c.id} everyone={fs.everyone} initial={fs.mine} />
         </Fold>
       ) : null}
-      {c.status === "active" || c.status === "paused" ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}
+      {(c.status === "active" || c.status === "paused") && (await cardPaymentsOn(profile.coach_id)) ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}
       {rm?.ready && (rm.on || rm.spans.length) ? (
         <Fold id="ov-roadmap" title="Roadmap" open sum={[rmNow ? `${rmNow.name} · wk ${rmNow.week}${rmNow.weeks ? ` of ${rmNow.weeks}` : ""}` : rmNext ? `${rmNext.name} from ${fmtDay(rmNext.starts_on)}` : "No phases", rm.on ? null : "hidden"].filter(Boolean).join(" · ")}>
           <dl className="facts">

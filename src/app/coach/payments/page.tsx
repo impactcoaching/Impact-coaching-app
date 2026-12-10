@@ -7,6 +7,7 @@ import { savePackage } from "@/app/actions/payments";
 import { SaveButton } from "@/components/SaveButton";
 import { getBrand } from "@/lib/brand-server";
 import { stripeKeyReady } from "@/lib/stripe";
+import { cardPaymentsOn } from "@/lib/coach-billing-server";
 
 const ERR: Record<string, string> = {
   package: "Give the package a name and a monthly price (at least 1.00).",
@@ -75,6 +76,21 @@ async function PackageForm({ p }: { p?: Package }) {
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams;
   const { supabase, profile } = await requireCoach();
+  if (!(await cardPaymentsOn(profile.coach_id)))
+    return (
+      <>
+        <span className="eyebrow">Payments</span>
+        <h1>
+          Payments<span>coming soon</span>
+        </h1>
+        <div className="card">
+          <p style={{ margin: 0 }}>Card payments in the app are on the way. Each coach will connect their own Stripe account, so clients pay you directly.</p>
+          <p className="muted small" style={{ margin: "8px 0 0" }}>
+            For now, keep taking payments your usual way. Clients aren&apos;t asked to pay in the app.
+          </p>
+        </div>
+      </>
+    );
   const today = await coachToday(profile.time_zone);
   const { ready, rows, packages } = await loadPaymentRows(supabase, today);
   const inApp = rows.filter((r) => r.state.state !== "none");

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireCoach, requireProfile } from "@/lib/auth";
+import { cardPaymentsOn } from "@/lib/coach-billing-server";
 import { POLICY_VERSION } from "@/lib/options";
 import { returnOrigin, stripe, stripeKeyReady } from "@/lib/stripe";
 import { CURRENCIES, toMinor, type Package } from "@/lib/payments";
@@ -19,7 +20,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Add or change a package. Changing a price only affects people who start paying after the change. */
 export async function savePackage(form: FormData): Promise<void> {
-  const { supabase } = await requireCoach();
+  const { supabase, profile } = await requireCoach();
+  if (!(await cardPaymentsOn(profile.coach_id))) redirect("/coach/payments");
   const id = str(form.get("id"), 40);
   const name = str(form.get("name"), 60);
   const currency = str(form.get("currency"), 3);
@@ -71,6 +73,7 @@ export async function setClientBilling(form: FormData): Promise<void> {
   const back = `/coach/clients/${clientId}`;
   const method = str(form.get("method"), 4) as "card" | "bank" | "none";
   if (!["card", "bank", "none"].includes(method)) redirect(back);
+  if (!(await cardPaymentsOn(profile.coach_id))) redirect(back);
   const pkgId = str(form.get("package"), 40);
   const today = todayIn(profile.time_zone);
   const payBy = str(form.get("pay_by"), 10);
@@ -136,6 +139,7 @@ export async function setClientOverride(form: FormData): Promise<void> {
 export async function startCoachingCheckout(form: FormData): Promise<void> {
   const { supabase, user, profile } = await requireProfile();
   if (profile.role !== "client" || profile.status === "self_guided" || profile.status === "trial") redirect("/app");
+  if (!(await cardPaymentsOn(profile.coach_id))) redirect("/app");
   if (form.get("agree") !== "on") redirect("/app/pay?error=agree");
   if (!stripeKeyReady()) redirect("/app/pay?error=setup");
   const pay = await loadClientPayment(supabase, user.id, todayIn(profile.time_zone));
