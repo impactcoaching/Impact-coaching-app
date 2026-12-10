@@ -18,7 +18,7 @@ import { loadDaySessions, usualDays } from "@/lib/training-days-server";
 import { canSwapUpperLower } from "@/lib/training-days";
 import { getBrand } from "@/lib/brand-server";
 
-export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
+export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; next?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { COACH_NAME } = await getBrand();
   const { supabase, user, profile, mode } = await requireClientView();
   const sp = await searchParams;
@@ -198,6 +198,12 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       {sp.done ? (
         <p className="alert ok">
           {mode === "view" ? `${sp.done} is saved to ${profile.full_name ? `${profile.full_name.split(" ")[0]}'s` : "their"} Recent workouts.` : `Nice work. ${sp.done} is saved and ${COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.`}
+          {sp.next ? (
+            <>
+              <br />
+              <b>Next time:</b> {sp.next.slice(0, 400)}.
+            </>
+          ) : null}
         </p>
       ) : null}
       {sp.removed ? <p className="alert ok">That workout has been deleted.</p> : null}

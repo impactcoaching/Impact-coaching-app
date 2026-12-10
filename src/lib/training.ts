@@ -38,6 +38,8 @@ export type PlanExercise = {
   intensifier_on: "last" | "all";
   film_set: number | null;
   notes: string | null;
+  /** Auto progression (0090_progression.sql). Missing or null = the client logs their own weights. */
+  progression?: import("@/lib/progression").Progression | null;
 };
 
 export const blankPlanExercise = (exercise_id: string): PlanExercise => ({

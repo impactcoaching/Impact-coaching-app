@@ -70,6 +70,28 @@ export const COACH_ARTICLES: CoachArticle[] = [
     checked: "2026-12-10",
   },
   {
+    slug: "auto-progression",
+    title: "Auto progression: weights that move on by themselves",
+    category: "training",
+    keywords: "progression periodisation periodization percentage 1rm max block deload re-test retest top-up double progression strength weights each week linear",
+    intro: ["Set it on any exercise and the client sees the weight to lift each session. It moves on by itself from what they log."],
+    steps: [
+      "Open a client's Training and tap + Progression beside the exercise.",
+      "Pick % of max for a block of weeks with a deload and re-test, or Top-up to add weight when every set hits the top of the range.",
+      "For % of max, type their max or tap Use to estimate it from their best recent set. Tap any week's kg to type your own.",
+      "Tap Done, then Save.",
+    ],
+    tips: [
+      "% of max sets that week's sets and reps for them. Reps missed can repeat the week or carry on.",
+      "The re-test is a heavy 3 with about 1 rep left, not a true max. The new max sets the next block.",
+      "Top-up drops 5% after two sessions under the bottom of the range. A lift stuck for 3 sessions gets a Stuck chip in the builder.",
+      "Only sessions logged after you switch it on count. Start again resets it.",
+      "Works on fixed and range reps, not timed or as many as possible.",
+    ],
+    covers: ["src/app/coach/clients/[id]/training/ProgressionPanel.tsx", "src/lib/progression.ts"],
+    checked: "2026-12-10",
+  },
+  {
     slug: "exercise-demos",
     title: "Exercise demos",
     category: "training",
