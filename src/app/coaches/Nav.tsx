@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
+import { AccountLinks } from "@/components/AccountLinks";
 
 // The coach website's top bar. Both logins sit top right: coaches and clients use the same sign-in, and each
 // person lands in their own business's app (or is pointed to their coach's web address).
@@ -15,10 +16,12 @@ export function CoachNav() {
         <Link href="/#look" className="btn primary small">
           Book a look
         </Link>
-        <span className="cw-nav-login">
-          <Link href="/login?as=coach">Coach login</Link>
-          <Link href="/login">Client login</Link>
-        </span>
+        <AccountLinks className="cw-nav-login">
+          <span className="cw-nav-login">
+            <Link href="/login?as=coach">Coach login</Link>
+            <Link href="/login">Client login</Link>
+          </span>
+        </AccountLinks>
       </div>
     </nav>
   );

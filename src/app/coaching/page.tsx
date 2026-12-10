@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountLinks } from "@/components/AccountLinks";
 import { PlayNote } from "@/components/PlayNote";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
@@ -38,9 +39,11 @@ export default async function CoachingPage({ searchParams }: { searchParams: Pro
     <main className="narrow">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <Brand sub="COACHING" />
-        <Link href="/login" className="small">
-          Sign in
-        </Link>
+        <AccountLinks className="small">
+          <Link href="/login" className="small">
+            Sign in
+          </Link>
+        </AccountLinks>
       </div>
       <PlayNote>
         Coaching options and prices are on our website. Visit <b>{SITE_DOMAIN}/coaching</b> in your browser. Already a client? Sign in at the top.
