@@ -74,7 +74,7 @@ export default async function CoachLayout({
   const billed = !!billing && !billing.is_owner;
   // Signed up but no card added yet: Billing first (Settings and Help still open).
   if (billed && !billing.billing_status && !/^\/coach\/(billing|settings|help)(\/|$)/.test(path)) redirect("/coach/billing");
-  const nav = NAV.filter((n) => (!SWITCHED[n.href] || f[SWITCHED[n.href]]) && (n.href !== "/coach/billing" || billed) && (n.href !== "/coach/admin" || isAdmin === true));
+  const nav = NAV.filter((n) => (!SWITCHED[n.href] || f[SWITCHED[n.href]]) && (n.href !== "/coach/billing" || billed) && (n.href !== "/coach/payments" || !billed) && (n.href !== "/coach/admin" || isAdmin === true));
   const note =
     access === "locked"
       ? "Your app is read only: you and your clients can see everything, but nothing can be saved until billing is sorted."

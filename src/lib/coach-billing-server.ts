@@ -175,3 +175,13 @@ export async function syncCoachCheckout(sessionId: string, coachId: string) {
     console.error("[coach-checkout-sync]", err);
   }
 }
+
+/**
+ * Card payments from clients (packages, 0068) go through the platform owner's Stripe account, so for now only
+ * the owner's business can take them. Other coaches keep taking payments their own way until each can connect
+ * their own Stripe account (Stripe Connect). No coaches row (single-business app) counts as the owner.
+ */
+export async function cardPaymentsOn(coachId: string | null | undefined): Promise<boolean> {
+  const b = await loadCoachBilling(coachId);
+  return !b || b.is_owner;
+}
