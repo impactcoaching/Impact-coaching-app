@@ -4,7 +4,7 @@
 import { COACH_OFFER } from "@/lib/coach-offer";
 
 /** Bump this when the Coach Agreement text changes (src/lib/coach-agreement.ts). Saved against each coach. */
-export const AGREEMENT_VERSION = "2026-12-10";
+export const AGREEMENT_VERSION = "2026-12-11";
 
 export const COACH_PLAN = {
   monthlyNzd: COACH_OFFER.monthlyNzd,
