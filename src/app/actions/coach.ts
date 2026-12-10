@@ -32,7 +32,7 @@ export async function setClientStatus(_prev: StatusResult, form: FormData): Prom
   return {};
 }
 
-const BUCKETS = ["set-videos", "menu-photos", "progress-photos", "checkin-replies", "message-files"] as const;
+const BUCKETS = ["set-videos", "menu-photos", "progress-photos", "checkin-replies", "message-files", "form-photos"] as const;
 
 export type DeleteResult = { error?: string };
 

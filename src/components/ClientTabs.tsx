@@ -15,6 +15,7 @@ const TABS = [
   { key: "peak", label: "Peak week", href: (id: string) => `/coach/clients/${id}/peak` },
   { key: "stage", label: "Stage", href: (id: string) => `/coach/clients/${id}/stage` },
   { key: "checkins", label: "Check-ins", href: (id: string) => `/coach/clients/${id}/checkins` },
+  { key: "forms", label: "Forms", href: (id: string) => `/coach/clients/${id}/forms` },
   { key: "messages", label: "Messages", href: (id: string) => `/coach/messages/${id}` },
 ];
 // Tabs a feature switch hides for this client (0075).
@@ -27,7 +28,7 @@ export async function ClientTabs({ id, active, self }: { id: string; active: str
   const on = (key: string) => key === active || !SWITCH[key] || f[SWITCH[key]];
   return (
     <nav className="ptabs" aria-label="Client sections">
-      {TABS.filter((t) => (!self || (t.key !== "overview" && t.key !== "messages")) && on(t.key)).map((t) => (
+      {TABS.filter((t) => (!self || (t.key !== "overview" && t.key !== "messages" && t.key !== "forms")) && on(t.key)).map((t) => (
         <Link key={t.key} href={t.href(id)} aria-current={active === t.key ? "page" : undefined}>
           {t.label}
         </Link>

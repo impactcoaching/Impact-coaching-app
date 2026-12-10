@@ -109,7 +109,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         Check-in<span>how&apos;s the week?</span>
       </h1>
       <p className="muted small" style={{ margin: 0 }}>
-        Check in any day{settings?.checkin_day ? `. ${COACH_NAME} suggests ${WEEKDAY_NAMES[settings.checkin_day - 1]}s` : ""}. Be honest, it helps more than a perfect week does. Takes about {mins} minutes. <Link href="/app/progress">Your progress photos →</Link>
+        Check in any day{settings?.checkin_day ? `. ${COACH_NAME} suggests ${WEEKDAY_NAMES[settings.checkin_day - 1]}s` : ""}. Be honest, it helps more than a perfect week does. Takes about {mins} minutes. <Link href="/app/progress">Your progress photos →</Link> <Link href="/app/forms">Forms →</Link>
       </p>
 
       {away && holiday ? (

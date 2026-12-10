@@ -37,7 +37,7 @@ import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
 import { RoadmapCard } from "@/components/home/RoadmapCard";
 import { loadFeatures } from "@/lib/features-server";
 import { openFormsFor } from "@/lib/forms-server";
-import { minutesFor } from "@/lib/forms";
+import { FormCards } from "@/components/home/FormCards";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { COACH_NAME, HE, HIM } = await getBrand();
@@ -185,18 +185,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </Link>
       ) : null}
 
-      {forms.map((fm) => (
-        <Link key={fm.id} href={`/app/forms/${fm.id}`} className="card formcard">
-          <span className="eyebrow">New from {COACH_NAME}</span>
-          <h2>{fm.title}</h2>
-          <span className="muted small">
-            {fm.questions.length} question{fm.questions.length === 1 ? "" : "s"} · about {minutesFor(fm.questions)} min
-            {fm.due_on ? ` · due ${new Date(`${fm.due_on}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}` : ""}
-          </span>
-          {fm.message ? <span className="small" style={{ whiteSpace: "pre-wrap" }}>{fm.message}</span> : null}
-          <span className="small">{Object.keys(fm.answers ?? {}).length ? "Carry on where you left off →" : "Fill it in →"}</span>
-        </Link>
-      ))}
+      <FormCards forms={forms} coachName={COACH_NAME} />
 
       {showBanner ? <HolidayBanner holiday={holiday!} away={away} /> : null}
       {recovery && recWeek ? (

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { SendAnswers } from "@/components/forms/SendAnswers";
+import { SEND_COLS, signFormPhotos } from "@/lib/forms-server";
+import type { SendRow } from "@/lib/forms";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
@@ -113,6 +116,9 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   const flags = cur ? flagsFor((cur.answers ?? {}) as Answers, (cur.module_answers ?? {}) as Answers, (cur.cycle as { period?: string | null } | null) ?? null) : [];
   const customAnswers = ((cur as { custom_answers?: { q: string; a: string }[] } | undefined)?.custom_answers ?? []).filter((x) => x.a);
   const customQs: string[] = (settings as { custom_questions?: string[] } | null)?.custom_questions ?? [];
+  // The coach's own forms answered with this check-in (0088).
+  const formSends = cur ? (((await supabase.from("form_sends").select(SEND_COLS).eq("checkin_id", cur.id)).data ?? []) as SendRow[]) : [];
+  const formPhotos = formSends.length ? await signFormPhotos(supabase, formSends) : {};
 
   return (
     <>
@@ -203,6 +209,13 @@ export default async function ClientCheckins({ params, searchParams }: { params:
               </dl>
             </div>
           ) : null}
+
+          {formSends.map((fs) => (
+            <div key={fs.id} className="card">
+              <h2>{fs.title}</h2>
+              <SendAnswers send={fs} photos={formPhotos} />
+            </div>
+          ))}
 
           {cur.measurements ? (
             <div className="card">
@@ -319,6 +332,9 @@ export default async function ClientCheckins({ params, searchParams }: { params:
               Your own questions for {first}, one per line <span className="hint">(added after the goal module)</span>
             </span>
             <textarea name="custom_questions" className="ctl" rows={Math.min(8, customQs.length + 2)} defaultValue={customQs.join("\n")} placeholder="How did the new glute session feel?" />
+            <span className="muted small">
+              Need scores, ticks or photos? Build a form in <Link href="/coach/forms">Forms</Link> and add it to their check-in.
+            </span>
           </label>
           <label className="check">
             <input type="checkbox" name="measurements" defaultChecked={!!settings?.measurements} />
