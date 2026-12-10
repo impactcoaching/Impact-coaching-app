@@ -36,6 +36,8 @@ import { isNew } from "@/lib/vault";
 import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
 import { RoadmapCard } from "@/components/home/RoadmapCard";
 import { loadFeatures } from "@/lib/features-server";
+import { openFormsFor } from "@/lib/forms-server";
+import { minutesFor } from "@/lib/forms";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { COACH_NAME, HE, HIM } = await getBrand();
@@ -49,7 +51,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   const selfGuided = profile.status === "self_guided";
   // Speed: everything Home needs is fetched in one go rather than one after another.
   // Anything a feature switch hides is still dropped below; it just costs nothing extra to ask at the same time.
-  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap] = await Promise.all([
+  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap, forms] = await Promise.all([
     loadHome(supabase, profile),
     // Feature switches (0075).
     loadFeatures(supabase, user.id),
@@ -84,6 +86,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
     pending ? Promise.resolve(null) : loadClientVault(supabase, profile),
     // Only shown when Adam has turned it on.
     pending ? Promise.resolve(null) : loadRoadmap(supabase, user.id, today),
+    // Forms from the coach waiting to be filled in (0088). Before that SQL: none.
+    pending ? Promise.resolve([]) : openFormsFor(supabase, user.id),
   ]);
   // Cards whose feature is off aren't offered in Edit home either.
   const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps]] as const).filter(([, on]) => !on).map(([id]) => id);
@@ -180,6 +184,19 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           <span className="small">See today&apos;s plan from {COACH_NAME} →</span>
         </Link>
       ) : null}
+
+      {forms.map((fm) => (
+        <Link key={fm.id} href={`/app/forms/${fm.id}`} className="card formcard">
+          <span className="eyebrow">New from {COACH_NAME}</span>
+          <h2>{fm.title}</h2>
+          <span className="muted small">
+            {fm.questions.length} question{fm.questions.length === 1 ? "" : "s"} · about {minutesFor(fm.questions)} min
+            {fm.due_on ? ` · due ${new Date(`${fm.due_on}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}` : ""}
+          </span>
+          {fm.message ? <span className="small" style={{ whiteSpace: "pre-wrap" }}>{fm.message}</span> : null}
+          <span className="small">{Object.keys(fm.answers ?? {}).length ? "Carry on where you left off →" : "Fill it in →"}</span>
+        </Link>
+      ))}
 
       {showBanner ? <HolidayBanner holiday={holiday!} away={away} /> : null}
       {recovery && recWeek ? (
