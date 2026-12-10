@@ -10,12 +10,37 @@ export type Package = {
   name: string;
   description: string | null;
   currency: string;
-  monthly_amount: number;
+  /** Null on a fixed-term package. */
+  monthly_amount: number | null;
   upfront_months: number | null;
   upfront_amount: number | null;
   active: boolean;
   sort?: number;
+  // Fixed-term packages (0077). Before that SQL these are missing, and every package reads as ongoing.
+  kind?: "ongoing" | "fixed";
+  fixed_amount?: number | null;
+  weeks?: number | null;
+  starts_on?: string | null;
+  opens_on?: string | null;
+  closes_on?: string | null;
+  spots?: number | null;
+  slug?: string | null;
+  prize_consent?: boolean;
+  carry_on_week?: number | null;
 };
+
+export const isFixed = (p: Pick<Package, "kind"> | null | undefined): boolean => p?.kind === "fixed";
+
+/** The last day of a fixed-term block: 10 weeks from Monday 5 Jan ends on Sunday 15 Mar. */
+export function fixedEnds(p: Pick<Package, "starts_on" | "weeks">) {
+  return p.starts_on && p.weeks ? addDays(p.starts_on, p.weeks * 7 - 1) : null;
+}
+
+/** Which week of a fixed-term block today is (1 on the start day), or 0 before it starts. */
+export function fixedWeek(p: Pick<Package, "starts_on">, today: string) {
+  if (!p.starts_on || today < p.starts_on) return 0;
+  return Math.floor(daysBetween(p.starts_on, today) / 7) + 1;
+}
 
 export type Billing = {
   client_id: string;
@@ -83,7 +108,7 @@ export function toMinor(v: FormDataEntryValue | null) {
 
 /** What the upfront option saves against paying monthly, in minor units (0 if none). */
 export function upfrontSaving(p: Pick<Package, "monthly_amount" | "upfront_months" | "upfront_amount">) {
-  if (!p.upfront_months || !p.upfront_amount) return 0;
+  if (!p.upfront_months || !p.upfront_amount || !p.monthly_amount) return 0;
   return Math.max(0, p.monthly_amount * p.upfront_months - p.upfront_amount);
 }
 
@@ -96,7 +121,7 @@ const ENDED = new Set(["canceled", "incomplete_expired", "paused"]);
  * Where a coached client stands. `today` is their own date (YYYY-MM-DD). `sub` is their coaching subscription
  * (a row in subscriptions with a package_id), or null.
  */
-export function paymentState(b: Billing | null | undefined, sub: CoachingSub | null | undefined, today: string): PayState {
+export function paymentState(b: Billing | null | undefined, sub: CoachingSub | null | undefined, today: string, fixed = false): PayState {
   if (!b || b.method === "none") return { state: "none" };
   if (b.paused) return { state: "blocked", reason: "paused" };
   let s: PayState;
@@ -109,6 +134,11 @@ export function paymentState(b: Billing | null | undefined, sub: CoachingSub | n
       until: day(sub.current_period_end),
       ending: sub.cancel_at_period_end,
     };
+  } else if (fixed) {
+    // Fixed term (0077): open to the end of the block, then 7 days to carry on. Not paid yet: until pay_by.
+    if (b.paid_until) s = b.paid_until >= today ? { state: "ok", until: b.paid_until } : graceFrom(b.paid_until, "ended", today);
+    else if (b.pay_by && b.pay_by < today) s = { state: "blocked", reason: "unpaid" };
+    else s = { state: "due", payBy: b.pay_by };
   } else if (sub && FAILING.has(sub.status)) {
     s = graceFrom(day(sub.past_due_since) ?? today, "failed", today);
   } else if (sub && ENDED.has(sub.status) && sub.stripe_subscription_id) {
@@ -184,9 +214,15 @@ export const longDay = (d: string | null | undefined) =>
 
 /** "£150 a month" or "£405 every 3 months". */
 export function priceLine(p: Package, choice: "monthly" | "upfront") {
+  if (isFixed(p)) return fixedLine(p);
   return choice === "upfront" && p.upfront_months && p.upfront_amount
     ? `${money(p.upfront_amount, p.currency)} every ${p.upfront_months} months`
-    : `${money(p.monthly_amount, p.currency)} a month`;
+    : `${money(p.monthly_amount ?? 0, p.currency)} a month`;
+}
+
+/** "£249 for 10 weeks". */
+export function fixedLine(p: Package) {
+  return `${money(p.fixed_amount ?? 0, p.currency)} for ${p.weeks ?? 0} weeks`;
 }
 
 /** Pages a paused client can still open: Home (which shows the payment message), paying, and Help. */
@@ -196,7 +232,11 @@ export function allowedWhenBlocked(path: string) {
 
 /** For the coach's package list: "£150 a month · or £405 for 3 months". */
 export function describePackage(p: Package) {
+  if (isFixed(p)) {
+    const bits = [fixedLine(p), p.starts_on ? `starts ${shortDay(p.starts_on)}` : null, p.spots ? `${p.spots} spots` : null];
+    return bits.filter(Boolean).join(" · ");
+  }
   return p.upfront_months && p.upfront_amount
-    ? `${money(p.monthly_amount, p.currency)} a month · or ${money(p.upfront_amount, p.currency)} for ${p.upfront_months} months`
-    : `${money(p.monthly_amount, p.currency)} a month`;
+    ? `${money(p.monthly_amount ?? 0, p.currency)} a month · or ${money(p.upfront_amount, p.currency)} for ${p.upfront_months} months`
+    : `${money(p.monthly_amount ?? 0, p.currency)} a month`;
 }

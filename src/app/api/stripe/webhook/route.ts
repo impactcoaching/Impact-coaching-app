@@ -1,8 +1,8 @@
-// Stripe tells the app when a self-guided subscription starts, renews, fails or is cancelled.
+// Stripe tells the app when a fixed-term package is paid, or a subscription starts, renews, fails or is cancelled.
 // Each message is checked against STRIPE_WEBHOOK_SECRET before anything is saved.
 import { NextResponse } from "next/server";
 import { stripe, verifyStripeSignature, type StripeSubscription } from "@/lib/stripe";
-import { saveSubscription, syncReason } from "@/lib/subscription-sync";
+import { saveFixedPayment, saveSubscription, syncReason, type CheckoutSession } from "@/lib/subscription-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +25,9 @@ export async function POST(req: Request) {
       // Fetch the subscription itself, so what's saved is Stripe's current state.
       const sub = await stripe<StripeSubscription>("GET", `subscriptions/${obj.subscription}`);
       await saveSubscription(sub, typeof obj.client_reference_id === "string" ? obj.client_reference_id : null);
+    } else if ((event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") && obj.mode === "payment") {
+      // A fixed-term package paid once (0077).
+      await saveFixedPayment(obj as unknown as CheckoutSession);
     } else if (event.type.startsWith("customer.subscription.")) {
       await saveSubscription(obj as unknown as StripeSubscription);
     } else if (event.type === "invoice.payment_failed" || event.type === "invoice.paid") {

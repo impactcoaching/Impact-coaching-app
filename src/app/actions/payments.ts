@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireCoach, requireProfile } from "@/lib/auth";
 import { POLICY_VERSION } from "@/lib/options";
 import { returnOrigin, stripe, stripeKeyReady } from "@/lib/stripe";
-import { CURRENCIES, toMinor, type Package } from "@/lib/payments";
+import { CURRENCIES, fixedEnds, toMinor, type Package } from "@/lib/payments";
 import { loadClientPayment, openInvoiceUrl, renameStripeProduct, stripePriceFor } from "@/lib/payments-server";
 import { addDays, isDate, todayIn } from "@/lib/nutrition";
 
@@ -19,6 +19,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Add or change a package. Changing a price only affects people who start paying after the change. */
 export async function savePackage(form: FormData): Promise<void> {
+  if (form.get("kind") === "fixed") return saveFixedPackage(form);
   const { supabase } = await requireCoach();
   const id = str(form.get("id"), 40);
   const name = str(form.get("name"), 60);
@@ -57,6 +58,52 @@ export async function savePackage(form: FormData): Promise<void> {
   revalidatePath(back);
 }
 
+const whole = (v: FormDataEntryValue | null, min: number, max: number) => {
+  const n = Number(String(v ?? "").trim());
+  return String(v ?? "").trim() && Number.isInteger(n) && n >= min && n <= max ? n : null;
+};
+
+/** A fixed-term package (0077): one payment for a set number of weeks, with a start date, spots and a join link. */
+async function saveFixedPackage(form: FormData): Promise<void> {
+  const { supabase } = await requireCoach();
+  const back = "/coach/payments";
+  const id = str(form.get("id"), 40);
+  const name = str(form.get("name"), 60);
+  const currency = str(form.get("currency"), 3);
+  const amount = toMinor(form.get("fixed"));
+  const weeks = whole(form.get("weeks"), 1, 52);
+  const startsOn = str(form.get("starts_on"), 10);
+  const slug = str(form.get("slug"), 40).toLowerCase();
+  const date = (k: string) => (isDate(str(form.get(k), 10)) ? str(form.get(k), 10) : null);
+  if (!name || !amount || !weeks || !isDate(startsOn) || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug) || !CURRENCIES.some((c) => c.value === currency))
+    redirect(`${back}?error=fixed`);
+  const row = {
+    kind: "fixed",
+    name,
+    description: str(form.get("description"), 500) || null,
+    currency,
+    monthly_amount: null,
+    upfront_months: null,
+    upfront_amount: null,
+    fixed_amount: amount,
+    weeks,
+    starts_on: startsOn,
+    opens_on: date("opens_on"),
+    closes_on: date("closes_on"),
+    spots: whole(form.get("spots"), 1, 500),
+    slug,
+    prize_consent: form.get("prize_consent") === "on",
+    carry_on_week: whole(form.get("carry_on_week"), 1, 52),
+    active: form.get("active") !== "off",
+  };
+  const { error } = id && UUID.test(id) ? await supabase.from("packages").update(row).eq("id", id) : await supabase.from("packages").insert(row);
+  if (error) {
+    console.error("saveFixedPackage", error);
+    redirect(`${back}?error=${error.code === "23505" ? "slug" : error.code === "42703" || error.code === "PGRST204" ? "sql" : "save"}`);
+  }
+  revalidatePath(back);
+}
+
 // ---------- coach: a client's payment set-up ----------
 
 async function logEvent(supabase: Awaited<ReturnType<typeof requireCoach>>["supabase"], clientId: string, what: string) {
@@ -84,7 +131,8 @@ export async function setClientBilling(form: FormData): Promise<void> {
       package_id: pkg ? pkgId : null,
       method,
       pay_by: method === "card" ? (isDate(payBy) ? payBy : (before?.pay_by ?? addDays(today, 7))) : null,
-      paid_until: method === "bank" ? (isDate(paidUntil) ? paidUntil : null) : null,
+      // A fixed-term package already paid by card (0077) keeps its end date when the coach re-saves.
+      paid_until: method === "bank" ? (isDate(paidUntil) ? paidUntil : null) : before?.package_id === pkgId ? (before?.paid_until ?? null) : null,
     },
     { onConflict: "client_id" },
   );
@@ -142,6 +190,7 @@ export async function startCoachingCheckout(form: FormData): Promise<void> {
   if (!pay.billing || pay.billing.method !== "card" || !pay.pkg) redirect("/app/pay");
   if (pay.state.state === "ok") redirect("/app/pay");
   const pkg = pay.pkg as Package;
+  if (pkg.kind === "fixed") return startFixedCheckout(form, pkg, user.id, user.email ?? null, supabase);
   const choice = form.get("choice") === "upfront" && pkg.upfront_months ? "upfront" : "monthly";
 
   await supabase.from("consents").insert({
@@ -179,6 +228,90 @@ export async function startCoachingCheckout(form: FormData): Promise<void> {
     url = session.url;
   } catch (err) {
     console.error("[coaching-checkout]", err);
+  }
+  if (!url) redirect("/app/pay?error=stripe");
+  redirect(url);
+}
+
+type Db = Awaited<ReturnType<typeof requireProfile>>["supabase"];
+
+/** A fixed-term package (0077): one card payment on Stripe's page, no subscription. */
+async function startFixedCheckout(form: FormData, pkg: Package, userId: string, email: string | null, supabase: Db): Promise<void> {
+  const consents = [{ kind: "coaching_terms", granted: true }];
+  if (pkg.prize_consent) consents.push({ kind: "prize_photos", granted: form.get("prize") === "on" });
+  await supabase.from("consents").insert(consents.map((c) => ({ ...c, client_id: userId, policy_version: POLICY_VERSION })));
+  const origin = await returnOrigin();
+  const meta = { client_id: userId, kind: "fixed", package_id: pkg.id };
+  let url: string | undefined;
+  try {
+    const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
+      mode: "payment",
+      line_items: {
+        0: {
+          quantity: 1,
+          price_data: {
+            currency: pkg.currency,
+            unit_amount: pkg.fixed_amount,
+            product_data: { name: pkg.name, metadata: { package_id: pkg.id, kind: "fixed" } },
+          },
+        },
+      },
+      client_reference_id: userId,
+      ...(email ? { customer_email: email } : {}),
+      customer_creation: "always",
+      allow_promotion_codes: false,
+      payment_intent_data: { metadata: meta, description: pkg.name },
+      metadata: meta,
+      success_url: `${origin}/app/pay/done?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/app/pay?cancelled=1`,
+    });
+    url = session.url;
+  } catch (err) {
+    console.error("[fixed-checkout]", err);
+  }
+  if (!url) redirect("/app/pay?error=stripe");
+  redirect(url);
+}
+
+/**
+ * Near the end of a fixed-term block: carry straight on with an ongoing package. The card is taken now, and the
+ * first monthly payment is on the day after the block ends, so there's no gap and no overlap.
+ */
+export async function startCarryOn(form: FormData): Promise<void> {
+  const { supabase, user, profile } = await requireProfile();
+  if (profile.role !== "client") redirect("/app");
+  if (form.get("agree") !== "on") redirect("/app/pay?carry=1&error=agree#carry");
+  if (!stripeKeyReady()) redirect("/app/pay?error=setup");
+  const pay = await loadClientPayment(supabase, user.id, todayIn(profile.time_zone));
+  if (!pay.billing || pay.pkg?.kind !== "fixed") redirect("/app/pay");
+  const nextId = str(form.get("package"), 40);
+  const { data: next } = UUID.test(nextId) ? await supabase.from("packages").select("*").eq("id", nextId).eq("kind", "ongoing").eq("active", true).maybeSingle() : { data: null };
+  if (!next) redirect("/app/pay?carry=1#carry");
+  const pkg = next as Package;
+  await supabase.from("consents").insert({ client_id: user.id, kind: "coaching_terms", granted: true, policy_version: POLICY_VERSION });
+  const end = pay.billing.paid_until ?? fixedEnds(pay.pkg as Package);
+  // Stripe needs a free period to end at least 2 days ahead. Later than that (in the grace week), charge today.
+  const firstCharge = end ? Math.floor(new Date(addDays(end, 1) + "T09:00:00Z").getTime() / 1000) : 0;
+  const trialEnd = firstCharge > Date.now() / 1000 + 49 * 3600 ? firstCharge : undefined;
+  const origin = await returnOrigin();
+  const meta = { client_id: user.id, kind: "coaching", package_id: pkg.id, choice: "monthly" };
+  let url: string | undefined;
+  try {
+    const price = await stripePriceFor(pkg, "monthly");
+    const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
+      mode: "subscription",
+      line_items: { 0: { price, quantity: 1 } },
+      client_reference_id: user.id,
+      customer_email: user.email,
+      allow_promotion_codes: false,
+      subscription_data: { metadata: meta, description: pkg.name, ...(trialEnd ? { trial_end: trialEnd } : {}) },
+      metadata: meta,
+      success_url: `${origin}/app/pay/done?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/app/pay?carry=1&cancelled=1#carry`,
+    });
+    url = session.url;
+  } catch (err) {
+    console.error("[carry-on-checkout]", err);
   }
   if (!url) redirect("/app/pay?error=stripe");
   redirect(url);
