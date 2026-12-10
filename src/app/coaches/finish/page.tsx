@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
+import { SignOutLink } from "@/components/AccountLinks";
 import { requireProfileAnyAccess } from "@/lib/auth";
 import { finishCoachSignup } from "@/app/actions/coach-signup";
 import { coachYearlyReady, loadCoachBilling } from "@/lib/coach-billing-server";
@@ -29,7 +30,10 @@ export default async function CoachFinish({ searchParams }: { searchParams: Prom
   const other = plan === "year" ? "month" : "year";
   return (
     <main className="narrow no-play">
-      <Brand sub="FOR COACHES" href="/coaches" />
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <Brand sub="FOR COACHES" href="/coaches" />
+        <SignOutLink />
+      </div>
       <span className="eyebrow" style={{ marginTop: 16 }}>
         Hi {first}
       </span>
