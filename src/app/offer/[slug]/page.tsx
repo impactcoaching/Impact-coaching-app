@@ -140,7 +140,7 @@ export default async function OfferPage({ params, searchParams }: { params: Prom
         <div className="card small">
           <b>Best transformation prize</b>
           <span className="muted">
-            At the end, {COACH_NAME} picks finalists and Instagram votes for the best female and best male transformation. Entering is your choice when you pay, and {COACH_NAME} asks again before any photo goes public.
+            At the end, {COACH_NAME} picks a shortlist and Instagram votes for the best transformation. Entering is your choice when you pay, and {COACH_NAME} asks again before any photo goes public.
           </span>
         </div>
       ) : null}
