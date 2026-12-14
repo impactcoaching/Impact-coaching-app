@@ -217,6 +217,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                 </dd>
                 <dt>Mobile</dt>
                 <dd>{intake.phone ?? "–"}</dd>
+                <dt>Sign-in email</dt>
+                <dd style={{ overflowWrap: "anywhere" }}>{authUser?.email ?? "–"}</dd>
                 <dt>Height</dt>
                 <dd>{intake.height_cm ? `${intake.height_cm} cm` : "–"}</dd>
                 <dt>Starting weight</dt>

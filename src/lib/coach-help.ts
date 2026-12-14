@@ -420,7 +420,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     intro: ["Send them a reset link, or set a new password for them yourself."],
     steps: [
       "Open the client and, on Overview, open Sign-in help.",
-      "Check the email shown is the one they're typing.",
+      "Check the email shown is the one they're typing. It's also under About.",
       "Tap Email reset link. They pick their own password from the email.",
       "Or type a password (or tap Make one), tap Set password, and send it to them privately.",
     ],
