@@ -1462,3 +1462,5 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .prog-weeks .ctl { width: 76px; min-height: 34px; padding: 4px 6px; text-align: center; }
 .prog-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .prog-rules li { display: flex; align-items: center; gap: 8px; }
+/* History: Add / Change beside a past day's weight, steps or water. */
+.hist-row .hist-edit { margin-left: 10px; color: var(--pink-hi); font-weight: 600; font-size: 13px; padding: 4px 0; }
