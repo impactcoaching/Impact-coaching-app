@@ -102,6 +102,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             {authUser?.user_metadata?.source === "instagram" ? " · via Instagram" : ""}
           </span>
           <h1>{c.full_name || "No name yet"}</h1>
+          {authUser?.email ? (
+            <span className="muted small" style={{ overflowWrap: "anywhere" }}>
+              Signs in with {authUser.email}
+            </span>
+          ) : null}
         </div>
         <div className="ov-acts">
           {c.status !== "signing_up" ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=full`} label="Download full plan" title="Full plan" /> : null}
