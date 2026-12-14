@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCoach } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
@@ -65,4 +66,28 @@ export async function sendClientReset(_prev: ClientSignInResult, form: FormData)
     return { error: /rate|seconds|many/i.test(error.message) ? "Too many emails just now. Try again in a minute." : "Couldn't send it. Please try again." };
   }
   return { ok: `Reset link sent to ${c.email}.` };
+}
+
+const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address").max(320);
+
+/** Fix a client's sign-in email (a typo when they were added, or they've a new address). Takes effect straight away. */
+export async function setClientEmail(_prev: ClientSignInResult, form: FormData): Promise<ClientSignInResult> {
+  const email = emailSchema.safeParse(form.get("email"));
+  if (!email.success) return { error: email.error.issues[0].message };
+  const c = await myClient(form);
+  if ("error" in c) return { error: c.error };
+  if (c.email.toLowerCase() === email.data) return { error: "That's already their sign-in email." };
+  const { error } = await c.admin.auth.admin.updateUserById(c.id, {
+    email: email.data,
+    // Confirmed now, so they can sign in with it straight away (no confirm link needed).
+    email_confirm: true,
+    app_metadata: { email_changed_by_coach_at: new Date().toISOString(), previous_email: c.email },
+  });
+  if (error) {
+    if (error.code === "email_exists" || /already/i.test(error.message)) return { error: "That email already has an account." };
+    console.error("setClientEmail", error);
+    return { error: "Couldn't change it. Please try again." };
+  }
+  revalidatePath(`/coach/clients/${c.id}`);
+  return { ok: `Done. They now sign in with ${email.data}.` };
 }

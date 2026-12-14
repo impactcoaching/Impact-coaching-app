@@ -325,7 +325,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                 })}
               </dl>
             </Fold>
-            <Fold id="ov-signin" title="Sign-in help" sum="Reset link or new password">
+            <Fold id="ov-signin" title="Sign-in help" sum="Reset link, new password or email">
               <ClientSignIn id={c.id} email={authUser?.email ?? null} />
             </Fold>
             <Fold id="ov-manage" title="Manage client" tone="danger" sum="End or delete">

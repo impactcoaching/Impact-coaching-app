@@ -416,13 +416,14 @@ export const COACH_ARTICLES: CoachArticle[] = [
     slug: "client-cant-sign-in",
     title: "A client can't sign in",
     category: "clients",
-    keywords: "password forgot reset locked out can't sign in log in login new password email link change",
-    intro: ["Send them a reset link, or set a new password for them yourself."],
+    keywords: "password forgot reset locked out can't sign in log in login new password email link change wrong typo address",
+    intro: ["Send them a reset link, set a new password for them, or fix their sign-in email."],
     steps: [
       "Open the client and, on Overview, open Sign-in help.",
       "Check the email shown is the one they're typing. It's also under their name at the top.",
       "Tap Email reset link. They pick their own password from the email.",
       "Or type a password (or tap Make one), tap Set password, and send it to them privately.",
+      "Wrong email? Type the right one under Change sign-in email and tap Change email. Their password stays the same.",
     ],
     tips: [
       "The reset email can land in junk.",
