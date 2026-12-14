@@ -6,6 +6,7 @@ import { todayIn } from "@/lib/nutrition";
 import { sortMilestones, timeline, type Milestone, type Phase } from "@/lib/roadmap";
 
 const PHASE_COLS = "id, client_id, kind, name, starts_on, programme_id, nutrition_plan_id, checkin_module, note, auto_switch, switched_at";
+const PHASE_COLS_LEN = `${PHASE_COLS}, length_weeks`;
 const MS_COLS = "id, client_id, title, due_on, target_kg, start_kg, done_at";
 
 /** Latest weight we know: a weigh-in, else a check-in. */
@@ -24,17 +25,21 @@ export async function latestWeight(db: SupabaseClient, clientId: string): Promis
  * For a client signed in, RLS returns no rows unless their roadmap is on.
  */
 export async function loadRoadmap(db: SupabaseClient, clientId: string, today: string) {
-  const [s, p, m] = await Promise.all([
+  const [s, withLen, m] = await Promise.all([
     db.from("client_settings").select("roadmap_on").eq("client_id", clientId).maybeSingle(),
-    db.from("roadmap_phases").select(PHASE_COLS).eq("client_id", clientId).order("starts_on"),
+    db.from("roadmap_phases").select(PHASE_COLS_LEN).eq("client_id", clientId).order("starts_on"),
     db.from("roadmap_milestones").select(MS_COLS).eq("client_id", clientId),
   ]);
+  // Before 0091 there's no length_weeks: load without it, and the last phase stays open-ended.
+  const lengths = !withLen.error;
+  const p = lengths ? withLen : await db.from("roadmap_phases").select(PHASE_COLS).eq("client_id", clientId).order("starts_on");
   const ready = !p.error && !m.error && !s.error;
   const phases = (p.data ?? []) as Phase[];
   const milestones = sortMilestones(((m.data ?? []) as Milestone[]).map((x) => ({ ...x, target_kg: x.target_kg == null ? null : Number(x.target_kg), start_kg: x.start_kg == null ? null : Number(x.start_kg) })));
   const latestKg = milestones.some((x) => x.target_kg != null && !x.done_at) ? await latestWeight(db, clientId) : null;
   return {
     ready,
+    lengths,
     on: Boolean((s.data as { roadmap_on?: boolean } | null)?.roadmap_on),
     phases,
     spans: timeline(phases, today),

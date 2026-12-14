@@ -1219,6 +1219,7 @@ a.ov-row:hover .n b { color: var(--pink-hi); }
 .rm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 560px) { .rm-grid { grid-template-columns: 1fr; } }
 .rm-add { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-add-date { max-width: 260px; }
 .rm-mlist { display: flex; flex-direction: column; gap: 8px; }
 .rm-mrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .rm-tick { width: 26px; height: 26px; border-radius: 7px; border: 1.5px solid var(--pink-hi); background: none; transform: rotate(45deg) scale(0.8); padding: 0; cursor: pointer; }
