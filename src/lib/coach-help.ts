@@ -291,7 +291,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["The card's summary shows how many are set differently, so you can spot it later.", "Switched-off tabs disappear from that client's page too."],
     covers: ["src/components/FeatureSwitches.tsx", "src/app/coach/clients/[id]/page.tsx", "src/components/ClientTabs.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-14",
   },
   {
     slug: "view-as-client",
@@ -306,7 +306,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["The one thing you can do in there is log a workout with them in person: tap Start on a session in Train.", "It switches off by itself after 4 hours."],
     covers: ["src/app/actions/modes.ts", "src/app/app/layout.tsx", "src/app/coach/clients/[id]/page.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-14",
   },
   {
     slug: "my-training",
@@ -394,7 +394,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["A yes on the health questions isn't a no. It's a nudge to ask before you programme around it."],
     covers: ["src/components/StatusControl.tsx", "src/app/coach/clients/[id]/page.tsx", "src/app/coach/page.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-14",
   },
   {
     slug: "client-statuses",
@@ -411,6 +411,26 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     covers: ["src/app/coach/clients/page.tsx", "src/components/StatusControl.tsx", "src/components/ManageClient.tsx"],
     checked: "2026-12-10",
+  },
+  {
+    slug: "client-cant-sign-in",
+    title: "A client can't sign in",
+    category: "clients",
+    keywords: "password forgot reset locked out can't sign in log in login new password email link change",
+    intro: ["Send them a reset link, or set a new password for them yourself."],
+    steps: [
+      "Open the client and, on Overview, open Sign-in help.",
+      "Check the email shown is the one they're typing. It's also under About.",
+      "Tap Email reset link. They pick their own password from the email.",
+      "Or type a password (or tap Make one), tap Set password, and send it to them privately.",
+    ],
+    tips: [
+      "The reset email can land in junk.",
+      "Setting a password also confirms their email, in case that was the problem.",
+      "They can change it any time from Help > Change password in their app.",
+    ],
+    covers: ["src/components/ClientSignIn.tsx", "src/app/actions/client-sign-in.ts", "src/app/app/help/page.tsx"],
+    checked: "2026-12-14",
   },
   {
     slug: "pause-end-delete",
@@ -644,7 +664,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client and tap Log a workout.", "Tap Start on the session and log each set.", "Finish as normal."],
     tips: ["Your Sessions page lists every workout you've logged with clients, by month.", "The client sees it under Sessions with you on their Training."],
     covers: ["src/app/coach/clients/[id]/page.tsx", "src/app/actions/modes.ts", "src/app/coach/sessions/page.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-14",
   },
 
   // Nutrition (week 2)
