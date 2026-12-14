@@ -5,6 +5,7 @@ import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
 import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
+import { ClientSignIn } from "@/components/ClientSignIn";
 import { NewInviteLink } from "@/components/NewInviteLink";
 import { adminClient } from "@/lib/supabase/admin";
 import { PdfDownload } from "@/components/PdfDownload";
@@ -316,6 +317,9 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                   );
                 })}
               </dl>
+            </Fold>
+            <Fold id="ov-signin" title="Sign-in help" sum="Reset link or new password">
+              <ClientSignIn id={c.id} email={authUser?.email ?? null} />
             </Fold>
             <Fold id="ov-manage" title="Manage client" tone="danger" sum="End or delete">
               <ManageClient key={c.status} id={c.id} name={c.full_name ?? ""} status={c.status} bare />

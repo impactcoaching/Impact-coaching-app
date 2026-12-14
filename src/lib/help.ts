@@ -115,10 +115,11 @@ export const ARTICLES: HelpArticle[] = [
     slug: "sign-in-trouble",
     title: "I can't sign in",
     category: "start",
-    keywords: "sign in login password forgot reset email confirm locked",
+    keywords: "sign in login password forgot reset email confirm locked change new",
     body: [
       "Check you're using the same email you signed up with. If you've forgotten your password, tap Forgotten your password on the sign-in page and we'll email you a link.",
       "Just signed up? Look for the confirmation email, including your junk folder, and tap the link in it first.",
+      "Still stuck? Message your coach. They can email you a reset link or set a new password for you. Once you're in, you can change it from Help > Change password.",
     ],
   },
 
