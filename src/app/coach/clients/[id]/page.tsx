@@ -334,6 +334,12 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           </div>
         </>
       )}
+      {!intake ? (
+        <div className="card stack">
+          <h2 style={{ margin: 0 }}>Sign-in help</h2>
+          <ClientSignIn id={c.id} email={authUser?.email ?? null} />
+        </div>
+      ) : null}
       {!intake ? <ManageClient key={c.status} id={c.id} name={c.full_name ?? ""} status={c.status} /> : null}
     </div>
   );
