@@ -23,6 +23,7 @@ export async function logWeight(input: { date: string; weight_kg: number }): Pro
   if (error) return { error: msg(error, "Couldn't save your weight. Please try again.") };
   revalidatePath("/app");
   revalidatePath("/app/checkin");
+  revalidatePath("/app/history");
   return {};
 }
 
@@ -36,6 +37,7 @@ export async function logHabit(input: { date: string; habit_id: string; value: n
     .upsert({ client_id: user.id, log_date: p.data.date, habit_id: p.data.habit_id, value: p.data.value, updated_at: new Date().toISOString() }, { onConflict: "client_id,log_date,habit_id" });
   if (error) return { error: msg(error, "Couldn't save that. Please try again.") };
   revalidatePath("/app");
+  revalidatePath("/app/history");
   return {};
 }
 
@@ -48,10 +50,11 @@ export async function setWater(input: { date: string; water_ml: number }): Promi
   if (error) return { error: "Couldn't save your water. Please try again." };
   revalidatePath("/app");
   revalidatePath("/app/food");
+  revalidatePath("/app/history");
   return {};
 }
 
-/** Set today's step count. Same row the Train page uses. */
+/** Set a day's step count (today from Home, past days from History). Same row the Train page uses. */
 export async function setSteps(input: { date: string; steps: number }): Promise<Result> {
   const { supabase, user } = await requireProfile();
   const p = z.object({ date, steps: z.number().int().min(0).max(150000) }).safeParse(input);
@@ -60,6 +63,7 @@ export async function setSteps(input: { date: string; steps: number }): Promise<
   if (error) return { error: msg(error, "Couldn't save your steps. Please try again.") };
   revalidatePath("/app");
   revalidatePath("/app/train");
+  revalidatePath("/app/history");
   return {};
 }
 

@@ -202,6 +202,20 @@ export const ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    slug: "change-an-earlier-day",
+    title: "Changing an earlier day",
+    category: "plan",
+    keywords: "edit past day yesterday forgot missed log change fix wrong steps weight weigh-in food water workout cardio class habits history",
+    body: [
+      "Forgot to log something, or put it in wrong? Most things can be fixed after the day has gone.",
+      "Steps, weight and habits: tap History at the top of the screen, pick the day on the week strip (use ‹ Week before for older ones), then tap Add or Change.",
+      "Food and water: on Food, tap the ‹ arrow beside the date to go back a day, then log or change it as normal. From History, See or change this day's food takes you straight there.",
+      "Workouts: on Train, open it under Recent workouts to fix a weight, reps or your note. A workout can't be logged to an earlier day yet, so log it on the day if you can.",
+      "Cardio and classes: tap Edit on it in this week's list to change the minutes or move it to another day this week.",
+    ],
+    link: { href: "/app/history", label: "Open History" },
+  },
+  {
     slug: "going-on-holiday",
     title: "Going on holiday",
     category: "plan",

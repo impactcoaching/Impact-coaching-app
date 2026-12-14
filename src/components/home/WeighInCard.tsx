@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { logWeight, saveHomePrefs } from "@/app/actions/home";
 import { KG_PER_LB, average, stLb, weightDiffText, weightText, type WeightUnit } from "@/lib/home";
@@ -171,6 +172,9 @@ export function WeighInCard({ date, logs: initial, unit: initialUnit, readOnly }
           <p className="muted small" style={{ margin: 0 }}>
             Day to day it&apos;ll bounce about with water, salt and sleep. The 7 day average is the number that matters.
           </p>
+          <Link href="/app/history" className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+            Forgot an earlier day? Add it in History ›
+          </Link>
           {err ? (
             <p className="alert error small" role="alert" style={{ margin: 0 }}>
               {err}

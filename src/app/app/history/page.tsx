@@ -7,6 +7,8 @@ import { dateIn, partsText } from "@/lib/training";
 import { average, habitOnTrack, readHabits, weightText, type WeightUnit } from "@/lib/home";
 import { loadWorkoutLogs, type LoggedSet } from "@/lib/workout-logs-server";
 import { getBrand } from "@/lib/brand-server";
+import { DayLogEdit } from "@/components/history/DayLogEdit";
+import { HabitsToday } from "@/components/home/HabitsToday";
 
 type FoodRow = { log_date: string; meal: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number; eating_out: boolean };
 type DayRow = DayType & { plan_meals: { name: string; position: number }[] };
@@ -18,11 +20,12 @@ const setText = (s: LoggedSet) => {
   return `${s.weight_kg != null ? Number(s.weight_kg) : "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}`;
 };
 
-/** Everything a client logged, a day at a time: weight, steps, water, habits, food, workouts, cardio and classes. Read only. */
+/** Everything a client logged, a day at a time: weight, steps, water, habits, food, workouts, cardio and classes.
+ *  Weight, steps and habits can be added or changed for any past day here; food and water on the Food page. */
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { COACH_NAME } = await getBrand();
   const sp = await searchParams;
-  const { supabase, user, profile } = await requireClientView();
+  const { supabase, user, profile, readOnly } = await requireClientView();
   const id = user.id;
   const tz = profile.time_zone ?? null;
   const kj = showsKj(profile.country);
@@ -170,26 +173,29 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       <h2 style={{ margin: "4px 0 -4px" }}>{dayLabel(day, today)}</h2>
 
       <div className="card" style={{ gap: 2 }}>
-        <div className="hist-row">
-          <b>Weight</b>
-          <span>{weight ? weightText(Number(weight.weight_kg), unit) : "Not logged"}</span>
-        </div>
-        <div className="hist-row">
-          <b>Steps</b>
-          <span>
-            {daySteps != null ? fmt(daySteps) : "Not logged"}
-            {daySteps != null && stepTarget ? ` of ${fmt(stepTarget)}` : ""}
-            {daySteps != null && stepTarget && daySteps >= stepTarget ? <b className="tick"> ✓</b> : null}
-          </span>
-        </div>
+        <DayLogEdit
+          key={day}
+          date={day}
+          label={day === today || day === addDays(today, -1) ? dayLabel(day, today).toLowerCase() : dayLabel(day, today)}
+          weightKg={weight ? Number(weight.weight_kg) : null}
+          steps={daySteps ?? null}
+          stepTarget={stepTarget}
+          unit={unit}
+          readOnly={readOnly}
+        />
         <div className="hist-row">
           <b>Water</b>
           <span>
             {water ? `${litres(water)} L` : "Not logged"}
             {wTarget ? ` of ${litres(wTarget)} L` : ""}
+            {readOnly ? null : (
+              <Link href={`/app/food?d=${day}`} className="link small hist-edit">
+                {water ? "Change" : "Add"}
+              </Link>
+            )}
           </span>
         </div>
-        {habits.length ? (
+        {habits.length && readOnly ? (
           <div className="hist-row">
             <b>Habits</b>
             <span>
@@ -199,6 +205,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           </div>
         ) : null}
       </div>
+
+      {habits.length && !readOnly ? (
+        <HabitsToday key={day} date={day} habits={habits} values={Object.fromEntries(hv)} total={habits.length} readOnly={false} title={day === today ? "Today's habits" : "Habits that day"} />
+      ) : null}
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
