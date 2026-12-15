@@ -1465,3 +1465,11 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .prog-rules li { display: flex; align-items: center; gap: 8px; }
 /* History: Add / Change beside a past day's weight, steps or water. */
 .hist-row .hist-edit { margin-left: 10px; color: var(--pink-hi); font-weight: 600; font-size: 13px; padding: 4px 0; }
+
+/* Water: type any amount (Home + Food) */
+.water-other { display: grid; grid-template-columns: minmax(0, 1fr) 52px 72px; gap: 8px; align-items: center; margin-top: 8px; }
+.water-other-box { position: relative; display: block; }
+.water-other-box input.ctl { padding: 8px 40px 8px 12px; min-height: 40px; }
+.water-other-box span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.water-other .mini { min-height: 40px; font-size: 13px; }
+.water-other .mini:first-of-type { font-size: 18px; }
