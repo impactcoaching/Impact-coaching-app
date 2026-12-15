@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import { setWater } from "@/app/actions/home";
 import { useBrand } from "@/components/BrandProvider";
+import { WaterOther } from "@/components/WaterOther";
 
 const L = (ml: number) => (ml / 1000).toFixed(2).replace(/0$/, "");
 
-/** Water on Home: quick add buttons. The target only ever comes from Adam. */
+/** Water on Home: quick add buttons, or type any amount. The target only ever comes from Adam. */
 export function WaterCard({ date, ml: initial, target, peak, readOnly }: { date: string; ml: number; target: number | null; peak: boolean; readOnly: boolean }) {
   const { COACH_NAME } = useBrand();
   const [ml, setMl] = useState(initial);
@@ -54,6 +55,7 @@ export function WaterCard({ date, ml: initial, target, peak, readOnly }: { date:
           ))}
         </div>
       ) : null}
+      {!readOnly ? <WaterOther onAdd={add} total={ml} /> : null}
       {err ? (
         <p className="alert error small" role="alert" style={{ margin: 0 }}>
           {err}

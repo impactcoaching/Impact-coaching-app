@@ -256,6 +256,13 @@ export const ARTICLES: HelpArticle[] = [
     keywords: "log food quick fast saved meals same as yesterday diary",
     body: ["Eat the same breakfast most days? Save it as a meal and add it in one tap, or use Same as yesterday. Your recent foods show first when you search."],
   },
+  {
+    slug: "logging-water",
+    title: "Logging water",
+    category: "food",
+    keywords: "water drink ml litres bottle log amount other",
+    body: ["Tap + 250, + 500 or + 750 ml on Home or Food. For anything else, type the amount in ml in the Other amount box and tap Add. Logged too much? Type it in and tap − to take it off."],
+  },
 
   // Training
   {

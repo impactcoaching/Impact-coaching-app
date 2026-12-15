@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteFoodLog, deleteSavedMeal, logFoods, saveDay, saveMeal, sendEatingOut, updateFoodLog } from "@/app/actions/nutrition";
 import { logRestaurantEstimate, suggestFromMenu, type MenuPick } from "@/app/actions/ai";
 import { FoodPicker } from "@/components/FoodPicker";
+import { WaterOther } from "@/components/WaterOther";
 import { createClient } from "@/lib/supabase/client";
 import {
   DEFAULT_MEALS,
@@ -230,7 +231,7 @@ export function Diary({
   const remember = (f: Food) => setFoods((cur) => (cur.some((x) => x.id === f.id) ? cur : [...cur, f]));
 
   function addWater(ml: number) {
-    const next = Math.max(0, water + ml);
+    const next = Math.max(0, Math.min(20000, water + ml));
     setWater(next);
     run(() => saveDay({ date, water_ml: next }));
   }
@@ -399,6 +400,7 @@ export function Diary({
             + 750 ml
           </button>
         </div>
+        <WaterOther onAdd={addWater} total={water} />
       </div>
       ) : null}
 
