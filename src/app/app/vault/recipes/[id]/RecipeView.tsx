@@ -17,6 +17,9 @@ export function RecipeView({
   favourite,
   today,
   readOnly,
+  editHref,
+  back = "/app/food",
+  dayText = "today",
 }: {
   recipe: Recipe;
   foods: Food[];
@@ -27,6 +30,12 @@ export function RecipeView({
   favourite: boolean;
   today: string;
   readOnly: boolean;
+  /** A client's own recipe (0093): an Edit button instead of the favourite star. */
+  editHref?: string;
+  /** Where "See your diary" goes (the diary for the day it was logged). */
+  back?: string;
+  /** "today", or the day it's being logged to when that's another day. */
+  dayText?: string;
 }) {
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
   const [servings, setServings] = useState(startServings);
@@ -73,7 +82,11 @@ export function RecipeView({
             {x}
           </span>
         ))}
-        {!readOnly ? (
+        {!readOnly && editHref ? (
+          <Link href={editHref} className="mini" style={{ marginLeft: "auto" }}>
+            ✎ Edit
+          </Link>
+        ) : !readOnly ? (
           <button className="fav" aria-pressed={fav} onClick={toggleFav} disabled={busy} style={{ marginLeft: "auto" }}>
             {fav ? "★ Favourite" : "☆ Save"}
           </button>
@@ -115,7 +128,7 @@ export function RecipeView({
 
       {logged ? (
         <p className="alert ok small" style={{ margin: 0 }}>
-          Logged to {logged} today. <Link href="/app/food">See your diary ›</Link>
+          Logged to {logged} {dayText}. <Link href={back}>See your diary ›</Link>
         </p>
       ) : null}
       {error ? <p className="alert error small" style={{ margin: 0 }}>{error}</p> : null}

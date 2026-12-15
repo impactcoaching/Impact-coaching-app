@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteFoodLog, deleteSavedMeal, logFoods, saveDay, saveMeal, sendEatingOut, updateFoodLog } from "@/app/actions/nutrition";
 import { logRestaurantEstimate, suggestFromMenu, type MenuPick } from "@/app/actions/ai";
+import { logRecipe } from "@/app/actions/recipes";
 import { FoodPicker } from "@/components/FoodPicker";
 import { WaterOther } from "@/components/WaterOther";
 import { createClient } from "@/lib/supabase/client";
@@ -34,7 +35,7 @@ import {
 import { useBrand } from "@/components/BrandProvider";
 import { loggedOption, optionName, pickedMeal } from "@/lib/meal-options";
 import { RecipeThumb } from "@/components/RecipeThumb";
-import { recipesThatFit, servingsText, type Recipe } from "@/lib/recipes";
+import { recipeTotals, recipesThatFit, servingsText, type Recipe } from "@/lib/recipes";
 
 export type LogRow = Totals & { id: string; meal: string; name: string; grams: number | null; eating_out: boolean; food_id?: string | null };
 export type SavedMeal = { id: string; name: string; items: { food_id: string; grams: number }[] };
@@ -92,10 +93,13 @@ export function Diary({
   saved = [],
   yesterday = {},
   recipes = [],
+  myRecipes = [],
   showWater = true,
 }: {
   /** Recipes this client can see (SQL 0067): shown on plan meals made from one, and offered by Swap meal. */
   recipes?: Recipe[];
+  /** The client's own recipes (0093), logged from the My recipes button on each meal. */
+  myRecipes?: Recipe[];
   /** Water switched on in the coach's feature switches (0075). */
   showWater?: boolean;
   userId: string;
@@ -147,6 +151,7 @@ export function Diary({
   const [newMeal, setNewMeal] = useState<string | null>(null);
   const [saveFor, setSaveFor] = useState<{ meal: string; name: string } | null>(null);
   const [savedFor, setSavedFor] = useState<string | null>(null);
+  const [recipesFor, setRecipesFor] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState<string | null>(null);
   useEffect(() => {
     try {
@@ -718,11 +723,16 @@ export function Diary({
                   </button>
                 </div>
               ) : null}
-              {saved.length || (!rows.length && yesterday[meal]?.length) ? (
+              {saved.length || myRecipes.length || (!rows.length && yesterday[meal]?.length) ? (
                 <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   {saved.length ? (
                     <button className="mini pink" onClick={() => setSavedFor(meal)}>
                       ★ Saved meals
+                    </button>
+                  ) : null}
+                  {myRecipes.length ? (
+                    <button className="mini pink" onClick={() => setRecipesFor(meal)}>
+                      My recipes
                     </button>
                   ) : null}
                   {!rows.length && yesterday[meal]?.length ? (
@@ -924,6 +934,24 @@ export function Diary({
           }
           onDelete={(m) => run(() => deleteSavedMeal(m.id))}
           onClose={() => setSavedFor(null)}
+        />
+      ) : null}
+
+      {recipesFor ? (
+        <MyRecipes
+          meal={recipesFor}
+          recipes={myRecipes}
+          byId={byId}
+          kj={kj}
+          busy={busy}
+          onLog={(r, servings) =>
+            run(async () => {
+              const res = await logRecipe({ recipeId: r.id, servings, meal: recipesFor, date });
+              if (!res.error) setRecipesFor(null);
+              return res;
+            })
+          }
+          onClose={() => setRecipesFor(null)}
         />
       ) : null}
 
@@ -1161,6 +1189,77 @@ function SavedMeals({
         <button className="link small" style={{ alignSelf: "flex-start" }} onClick={() => setEditing((e) => !e)}>
           {editing ? "Done" : "Edit saved meals"}
         </button>
+      </aside>
+    </>,
+    document.body,
+  );
+}
+
+/** The client's own recipes (0093): pick a portion and log it to this meal. */
+function MyRecipes({
+  meal,
+  recipes,
+  byId,
+  kj,
+  busy,
+  onLog,
+  onClose,
+}: {
+  meal: string;
+  recipes: Recipe[];
+  byId: Map<string, Food>;
+  kj: boolean;
+  busy: boolean;
+  onLog: (r: Recipe, servings: number) => void;
+  onClose: () => void;
+}) {
+  const [portions, setPortions] = useState<Record<string, number>>({});
+  return createPortal(
+    <>
+      <div className="scrim" onClick={onClose} />
+      <aside className="panel sheet" role="dialog" aria-label="My recipes">
+        <div className="sheet-grab" aria-hidden="true" />
+        <div className="panel-head">
+          <div>
+            <span className="eyebrow">Add to {meal}</span>
+            <h2>My recipes</h2>
+          </div>
+          <button className="iconbtn" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {recipes.map((r) => {
+          const n = portions[r.id] ?? 1;
+          const t = recipeTotals(r, n, byId);
+          return (
+            <div key={r.id} className="bx">
+              <div className="bx-head">
+                <div>
+                  <b>{r.title}</b>
+                  <div className="muted small num">
+                    {energyText(t.kcal, kj)} · P {Math.round(t.protein_g)} · C {Math.round(t.carbs_g)} · F {Math.round(t.fat_g)}
+                  </div>
+                </div>
+                <button className="mini pink" disabled={busy || !r.items.length} onClick={() => onLog(r, n)}>
+                  Log it
+                </button>
+              </div>
+              <div className="stepper" style={{ alignSelf: "flex-start" }}>
+                <button aria-label={`Less ${r.title}`} onClick={() => setPortions((p) => ({ ...p, [r.id]: Math.max(0.5, n - 0.5) }))} disabled={n <= 0.5}>
+                  −
+                </button>
+                <b className="num small">{servingsText(n)}</b>
+                <button aria-label={`More ${r.title}`} onClick={() => setPortions((p) => ({ ...p, [r.id]: Math.min(8, n + 0.5) }))} disabled={n >= 8}>
+                  +
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        <span className="muted small">Each ingredient goes in your diary, so you can change any amount after.</span>
+        <Link href="/app/food/recipes" className="link small" style={{ alignSelf: "flex-start" }}>
+          Make or change a recipe ›
+        </Link>
       </aside>
     </>,
     document.body,

@@ -260,6 +260,17 @@ export const ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    slug: "my-recipes",
+    title: "Making your own recipes",
+    category: "food",
+    keywords: "recipe recipes own make create cook batch ingredients servings portions macros log",
+    body: [
+      "On Food, tap My recipes, name your recipe and tap Create recipe. Add everything that goes in for the whole recipe, and how many portions it makes. The macros per portion are worked out for you.",
+      "To log it, tap My recipes under any meal in your diary, choose how many portions, and tap Log it. Each ingredient goes in on its own, so you can change any amount after.",
+      "Your recipes are private to you and your coach.",
+    ],
+  },
+  {
     slug: "logging-water",
     title: "Logging water",
     category: "food",

@@ -126,6 +126,12 @@ update t_tables set filled = true where t in ('messages', 'weight_logs', 'saved_
 -- Coach-owned rows for each business.
 insert into public.vault_folders (title, share, coach_id) values ('A vault', 'everyone', pg_temp.id('coach_a')), ('B vault', 'everyone', pg_temp.id('coach_b'));
 insert into public.recipes (title, share, coach_id) values ('A recipe', 'everyone', pg_temp.id('coach_a')), ('B recipe', 'everyone', pg_temp.id('coach_b'));
+-- A client's own recipe (0093): private to client A and coach A.
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'recipes' and column_name = 'owner_id') then
+    execute format('insert into public.recipes (title, share, coach_id, owner_id) values (%L, %L, %L, %L)', 'A own recipe', 'nobody', pg_temp.id('coach_a'), pg_temp.id('client_a'));
+  end if;
+end $$;
 insert into public.chat_groups (name, coach_id) values ('A group', pg_temp.id('coach_a')), ('B group', pg_temp.id('coach_b'));
 insert into public.coach_settings (coach_id, features) values (pg_temp.id('coach_a'), '{}'), (pg_temp.id('coach_b'), '{}') on conflict (coach_id) do nothing;
 insert into public.exercises (name, muscle, equipment, coach_id) values ('B only move', 'Chest', '{Barbell}', pg_temp.id('coach_b'));
@@ -242,9 +248,20 @@ end $$;
 do $$
 declare
   fails text := '';
+  n int;
 begin
   perform pg_temp.as_user('client_b');
   if (select count(*) from public.vault_folders where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'vault '; end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'recipes' and column_name = 'owner_id') then
+    -- Another client's own recipe, and making one in someone else's business.
+    execute format('select count(*) from public.recipes where owner_id = %L', pg_temp.id('client_a')) into n;
+    if n > 0 then fails := fails || 'own recipes (reads) '; end if;
+    begin
+      execute format('insert into public.recipes (title, coach_id, owner_id) values (%L, %L, %L)', 'x', pg_temp.id('coach_a'), pg_temp.id('client_b'));
+      fails := fails || 'own recipes (adds to another business) ';
+    exception when others then null;
+    end;
+  end if;
   if (select count(*) from public.recipes where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'recipes '; end if;
   if (select count(*) from public.coach_settings where coach_id = pg_temp.id('coach_a')) > 0 then fails := fails || 'coach_settings '; end if;
   if (select count(*) from public.profiles where id <> pg_temp.id('client_b')) > 0 then fails := fails || 'profiles '; end if;
