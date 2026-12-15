@@ -418,7 +418,9 @@ export function Tracker({
   };
   const loggedText = (r: Row) => partsText(r.parts.map((p) => ({ weight_kg: num(p.weight), reps: num(p.reps) })));
   // On the last set of the plan; a set added after it is a plain set.
-  const intOn = (e: TrackerExercise, n: number) => !!e.intensifier && n <= (e.planned ?? e.work_sets) && (e.intensifier_on === "all" || e.intensifier.type === "cluster" || n === (e.planned ?? e.work_sets));
+  // Last planned set still on the screen (a client may have removed sets on the day).
+  const lastPlanned = (e: TrackerExercise) => Math.min(e.planned ?? e.work_sets, e.work_sets);
+  const intOn = (e: TrackerExercise, n: number) => !!e.intensifier && n <= lastPlanned(e) && (e.intensifier_on === "all" || e.intensifier.type === "cluster" || n === lastPlanned(e));
 
   return (
     <>
@@ -512,10 +514,10 @@ export function Tracker({
                 const prev = e.last[`${kind}${n}`];
                 const aim = aimFor(e, kind, n);
                 const repsAim = aim && kind === "work" && e.target?.repsMin && e.target.repsMin !== e.target.reps ? `${e.target.repsMin}–${e.target.reps}` : aim?.reps;
-                const film = videos && kind === "work" && e.film_set === n;
+                const film = videos && kind === "work" && !!e.film_set && Math.min(e.film_set, e.work_sets) === n;
                 const hasInt = kind === "work" && intOn(e, n);
                 // Own workouts: "+ Intensifier" (or Change) beside the last planned set.
-                const canSet = ownIntensifiers && !e.added && kind === "work" && n === (e.planned ?? e.work_sets);
+                const canSet = ownIntensifiers && !e.added && kind === "work" && n === lastPlanned(e);
                 const openSet = () => setIntEdit({ rowId: e.id, name: e.name, intensifier: e.intensifier, on: e.intensifier_on });
                 return (
                   <div key={k} className="srow" data-tour="set">
@@ -556,7 +558,7 @@ export function Tracker({
               <button type="button" className="mini" onClick={() => addSet(e)}>
                 + Add a set
               </button>
-              {e.work_sets > (e.added ? 1 : (e.planned ?? e.work_sets)) ? (
+              {e.work_sets > 1 ? (
                 <button type="button" className="mini" onClick={() => removeSet(e)}>
                   Remove last set
                 </button>
