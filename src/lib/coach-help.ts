@@ -687,9 +687,10 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Sodium and water are yours to set. Leave them blank if you don't use them.",
       "Last 7 days shows what they've actually logged against the plan.",
       "Delete this day removes a day type. Logged food is kept.",
+      "Recipes the client has made themselves show under Their own recipes, with the macros per serving.",
     ],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/app/coach/clients/[id]/nutrition/PlanBuilder.tsx", "src/lib/nutrition.ts"],
-    checked: "2026-12-15",
+    checked: "2026-12-16",
   },
   {
     slug: "meal-plan-options",
@@ -721,7 +722,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Nutrition.", "Under Let them build their own days, tap Turn on."],
     tips: ["Their days show under Their own days, so you can see what they've made."],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-16",
   },
   {
     slug: "eating-out",
@@ -732,7 +733,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Nutrition and scroll to Eating out.", "Each menu shows with what was left of their day and the picks they got.", "Add a note if you like, e.g. Good pick. Next time try extra veg. They see it on their Food page."],
     tips: ["Switch it off in Settings > Features (Eating out help) if you don't want it."],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/lib/features.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-16",
   },
 
   // Check-ins and messages (week 2)
@@ -876,9 +877,13 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Add ingredients in raw grams for the whole recipe, the servings, and the method.",
       "Choose who sees it, then tap Save recipe.",
     ],
-    tips: ["Add a recipe to a Meal plan with + Add a recipe.", "Clients with it in their plan can always open it."],
-    covers: ["src/app/coach/vault/recipes"],
-    checked: "2026-12-10",
+    tips: [
+      "Add a recipe to a Meal plan with + Add a recipe.",
+      "Clients with it in their plan can always open it.",
+      "Clients can make their own recipes too (Food, then My recipes). Those stay private to them and you, and show on their Nutrition page under Their own recipes. They never appear in your Vault.",
+    ],
+    covers: ["src/app/coach/vault/recipes", "src/components/RecipeEditor.tsx", "src/app/app/food/recipes"],
+    checked: "2026-12-16",
   },
 
   {

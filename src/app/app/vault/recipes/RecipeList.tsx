@@ -9,7 +9,7 @@ import { isNew } from "@/lib/vault";
 type Card = { id: string; title: string; photo_path: string | null; tags: string[]; minutes: number | null; kcal: number; protein: number; created_at: string; inPlan: boolean };
 
 /** Recipe cards with a search box and tag filters. */
-export function RecipeList({ cards, favourites, kj }: { cards: Card[]; favourites: string[]; kj: boolean }) {
+export function RecipeList({ cards, favourites, kj, base = "/app/vault/recipes" }: { cards: Card[]; favourites: string[]; kj: boolean; base?: string }) {
   const [q, setQ] = useState("");
   const [tag, setTag] = useState<string>("All");
   const filters = ["All", ...(favourites.length ? ["Favourites"] : []), ...(cards.some((c) => c.inPlan) ? ["In my plan"] : []), ...RECIPE_TAGS.filter((t) => cards.some((c) => c.tags.includes(t)))];
@@ -36,7 +36,7 @@ export function RecipeList({ cards, favourites, kj }: { cards: Card[]; favourite
       {shown.length ? (
         <div className="recipe-grid">
           {shown.map((c) => (
-            <Link key={c.id} href={`/app/vault/recipes/${c.id}`} className="recipe-card">
+            <Link key={c.id} href={`${base}/${c.id}`} className="recipe-card">
               <RecipeThumb recipe={c} />
               <span className="recipe-card-t">
                 <b>
