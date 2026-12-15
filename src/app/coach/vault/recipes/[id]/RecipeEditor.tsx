@@ -6,7 +6,8 @@ import { FoodPicker } from "@/components/FoodPicker";
 import { NumField } from "@/components/NumField";
 import { saveRecipe } from "@/app/actions/recipes";
 import { uploadFile } from "@/lib/upload";
-import { cookedText, energyText, showsKj, type Food } from "@/lib/nutrition";
+import { cookedText, energyText, gramsNote, showsKj, type Food } from "@/lib/nutrition";
+import { AmountField } from "@/components/AmountField";
 import { SHARES, type VaultShare } from "@/lib/vault";
 import { RECIPE_BUCKET, RECIPE_PHOTO_ACCEPT, RECIPE_PHOTO_MAX_MB, RECIPE_TAGS, recipePhotoUrl, recipeTotals, type Recipe, type RecipeItem } from "@/lib/recipes";
 
@@ -167,18 +168,9 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
               <span>
                 <b>{f?.name ?? "Food"}</b>
                 {f?.brand ? <span className="muted small"> · {f.brand}</span> : null}
-                {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
+                {gramsNote(f, it.grams) || cookedText(f, it.grams) ? <span className="cooked">{[gramsNote(f, it.grams), cookedText(f, it.grams)].filter(Boolean).join(" · ")}</span> : null}
               </span>
-              <NumField
-                className="ctl num"
-                decimal
-                min={0}
-                fallback={0}
-                aria-label="Grams"
-                value={it.grams}
-                onValue={(n) => touch(setItems)(items.map((x, k) => (k === i ? { ...x, grams: n ?? 0 } : x)))}
-              />
-              <span className="muted small">g</span>
+              <AmountField food={f} grams={it.grams} onGrams={(g) => touch(setItems)(items.map((x, k) => (k === i ? { ...x, grams: g } : x)))} />
               <button className="iconbtn" aria-label="Remove food" onClick={() => touch(setItems)(items.filter((_, k) => k !== i))}>
                 ✕
               </button>

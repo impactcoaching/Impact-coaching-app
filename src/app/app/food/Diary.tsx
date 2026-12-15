@@ -23,6 +23,8 @@ import {
   swapGrams,
   cookedGrams,
   cookedText,
+  amountText,
+  unitsText,
   type DayType,
   type Food,
   type PortionKey,
@@ -550,7 +552,17 @@ export function Diary({
                             {swapped ? <span className="chip pink" style={{ marginLeft: 6 }}>swapped</span> : null}
                             {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
                           </span>
-                          <span className="num muted small">{Math.round(it.grams)} g</span>
+                          <span className="num muted small" style={unitsText(f, it.grams) ? { textAlign: "right" } : undefined}>
+                            {unitsText(f, it.grams) ? (
+                              <>
+                                <b style={{ color: "var(--fg)", fontWeight: 600 }}>{unitsText(f, it.grams)}</b>
+                                <br />
+                                {Math.round(it.grams)} g
+                              </>
+                            ) : (
+                              `${Math.round(it.grams)} g`
+                            )}
+                          </span>
                           <button className="mini" data-tour="swap" onClick={() => setSwap({ meal: mi, item: ii })} disabled={busy}>
                             Swap
                           </button>
@@ -591,6 +603,9 @@ export function Diary({
                       <label className="field">
                         <span>Amount (g)</span>
                         <input className="ctl" inputMode="decimal" value={edit.grams} autoFocus onChange={(e) => setEdit({ ...edit, grams: e.target.value })} />
+                        {l.food_id && unitsText(byId.get(l.food_id), Number(edit.grams.replace(",", ".")) || 0) ? (
+                          <span className="muted small">{unitsText(byId.get(l.food_id), Number(edit.grams.replace(",", ".")))}</span>
+                        ) : null}
                       </label>
                       <label className="field">
                         <span>Meal</span>
@@ -642,7 +657,7 @@ export function Diary({
                       {l.name}
                       <span className="muted small">
                         {" "}
-                        {l.grams != null ? `${Math.round(Number(l.grams))} g · ` : ""}P {Number(l.protein_g)} · C {Number(l.carbs_g)} · F {Number(l.fat_g)}
+                        {l.grams != null ? `${amountText(l.food_id ? byId.get(l.food_id) : null, Number(l.grams))} · ` : ""}P {Number(l.protein_g)} · C {Number(l.carbs_g)} · F {Number(l.fat_g)}
                       </span>
                     </span>
                     <span className="num small">{Math.round(Number(l.kcal))}</span>

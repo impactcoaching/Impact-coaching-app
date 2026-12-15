@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
-import { DEFAULT_MEALS, PORTIONS, addDays, dayLabel, energyText, isDate, pickDayType, showsKj, sum, todayIn, type DayType } from "@/lib/nutrition";
+import { DEFAULT_MEALS, PORTIONS, addDays, amountText, dayLabel, energyText, isDate, pickDayType, showsKj, sum, todayIn, type DayType, type Food } from "@/lib/nutrition";
 import { weekOf, type CardioLog } from "@/lib/cardio";
 import { classTypeLabel } from "@/lib/classes";
 import { dateIn } from "@/lib/training";
@@ -13,6 +13,7 @@ type FoodRow = {
   id: string;
   log_date: string;
   meal: string;
+  food_id: string | null;
   name: string;
   grams: number;
   kcal: number;
@@ -47,7 +48,7 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
   const [{ data: food }, { data: ndays }, { data: plan }, wlogs, cardio, { data: steps }, { data: cplan }] = await Promise.all([
     supabase
       .from("food_logs")
-      .select("id, log_date, meal, name, grams, kcal, protein_g, carbs_g, fat_g, fibre_g, eating_out, created_at")
+      .select("id, log_date, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fibre_g, eating_out, created_at")
       .eq("client_id", id)
       .gte("log_date", week.start)
       .lte("log_date", week.end)
@@ -88,6 +89,10 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
 
   // ---- The chosen day
   const eaten = foods.filter((f) => f.log_date === day);
+  // Counted foods (eggs, slices…) show as "2 large eggs (110 g)".
+  const eatenIds = [...new Set(eaten.map((f) => f.food_id).filter((x): x is string => !!x))];
+  const { data: eatenFoods } = eatenIds.length ? await supabase.from("foods").select("*").in("id", eatenIds) : { data: [] };
+  const foodById = new Map(((eatenFoods ?? []) as Food[]).map((f) => [f.id, f]));
   const total = sum(eaten);
   const nd = (ndays ?? []).find((n) => n.log_date === day);
   const target = dayTypes.length ? (pickDayType(dayTypes, day, nd?.day_type_id as string | null, planStart) as DayRow | null) : null;
@@ -229,7 +234,7 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
                     <div key={f.id} className="dl-item">
                       <span>
                         {f.name}
-                        <span className="muted"> · {g(f.grams)} g</span>
+                        <span className="muted"> · {amountText(f.food_id ? foodById.get(f.food_id) : null, Number(f.grams))}</span>
                         {f.eating_out ? <span className="muted"> · ate out</span> : null}
                       </span>
                       <span className="m">

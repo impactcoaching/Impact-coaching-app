@@ -364,7 +364,7 @@ function NutritionPages({ st, d, n }: { st: S; d: PdfData; n: PdfNutrition }) {
                     <Text style={s.cell}>{it.food}</Text>
                     {it.cooked ? <Text style={s.cellSub}>{it.cooked}</Text> : null}
                   </View>
-                  <Text style={[s.cell, { width: 56, textAlign: "right" }]}>{it.amount}</Text>
+                  <Text style={[s.cell, { width: 86, textAlign: "right" }]}>{it.amount}</Text>
                   <Text style={[s.cellSub, { width: 42, textAlign: "right", paddingTop: 1 }]}>{Math.round(it.kcal)}</Text>
                 </View>
               ))}

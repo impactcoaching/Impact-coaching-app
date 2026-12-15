@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { logRecipe, setFavourite } from "@/app/actions/recipes";
-import { cookedText, type Food } from "@/lib/nutrition";
+import { cookedText, gramsNote, unitsText, type Food } from "@/lib/nutrition";
 import { methodSteps, recipeTotals, scaleRecipe, servingsText, type Recipe } from "@/lib/recipes";
 
 /** One recipe: pick the servings, see the shopping amounts and macros change, log it to a meal. */
@@ -134,8 +134,8 @@ export function RecipeView({
             return (
               <div key={i} className="recipe-ing">
                 <span>{f ? f.name : "Food"}</span>
-                <b className="num" style={{ whiteSpace: "nowrap" }}>{it.grams} g</b>
-                {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
+                <b className="num" style={{ whiteSpace: "nowrap" }}>{unitsText(f, it.grams) || `${it.grams} g`}</b>
+                {gramsNote(f, it.grams) || cookedText(f, it.grams) ? <span className="cooked">{[gramsNote(f, it.grams), cookedText(f, it.grams)].filter(Boolean).join(" · ")}</span> : null}
               </div>
             );
           })}
