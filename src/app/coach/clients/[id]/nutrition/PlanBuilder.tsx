@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountField } from "@/components/AmountField";
 import { useMemo, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { saveNutritionPlan } from "@/app/actions/nutrition";
@@ -9,6 +10,7 @@ import { RecipeThumb } from "@/components/RecipeThumb";
 import { recipeTotals, scaleRecipe, servingsText, type Recipe } from "@/lib/recipes";
 import {
   cookedText,
+  gramsNote,
   PORTIONS,
   STYLES,
   WEEKDAYS,
@@ -493,18 +495,9 @@ export function PlanBuilder({
                       <span>
                         <b>{f ? f.name : "Food"}</b>
                         {f?.brand ? <span className="muted small"> · {f.brand}</span> : null}
-                        {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
+                        {gramsNote(f, it.grams) || cookedText(f, it.grams) ? <span className="cooked">{[gramsNote(f, it.grams), cookedText(f, it.grams)].filter(Boolean).join(" · ")}</span> : null}
                       </span>
-                      <NumField
-                        className="ctl num"
-                        decimal
-                        min={0}
-                        fallback={0}
-                        aria-label="Grams"
-                        value={it.grams}
-                        onValue={(n) => setItems(mi, o, items.map((y, k) => (k === ii ? { ...y, grams: n ?? 0 } : y)))}
-                      />
-                      <span className="muted small">g</span>
+                      <AmountField food={f} grams={it.grams} onGrams={(g) => setItems(mi, o, items.map((y, k) => (k === ii ? { ...y, grams: g } : y)))} />
                       <button className="iconbtn" aria-label="Remove food" onClick={() => setItems(mi, o, items.filter((_, k) => k !== ii))}>
                         ✕
                       </button>

@@ -689,7 +689,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Delete this day removes a day type. Logged food is kept.",
     ],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/app/coach/clients/[id]/nutrition/PlanBuilder.tsx", "src/lib/nutrition.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-15",
   },
   {
     slug: "meal-plan-options",
@@ -705,11 +705,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: [
       "Clients can swap any food themselves, and the app works out the grams to match.",
+      "Eggs, bread, bananas, rice cakes and other whole foods are typed as a number (2 large eggs), with the grams shown underneath.",
       "Menu week lets one day type change each Monday, for rotating menus.",
       "Fill options only suggests foods that fit the client's food rules.",
     ],
     covers: ["src/app/coach/clients/[id]/nutrition/PlanBuilder.tsx", "src/lib/meal-options.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-15",
   },
   {
     slug: "own-days",
@@ -828,9 +829,9 @@ export const COACH_ARTICLES: CoachArticle[] = [
     keywords: "diary log logged food workouts sets cardio classes what they ate history day week",
     intro: ["The Diary tab shows one day at a time: food by meal, each workout set by set, and cardio or classes."],
     steps: ["Open the client, then Diary.", "Tap a day in This week, or pick a date."],
-    tips: ["Sets show as weight × reps. A + means they did the intensifier.", "The week strip shows calories each day and a dot on days they trained."],
+    tips: ["Sets show as weight × reps. A + means they did the intensifier.", "Eggs, slices of bread and other whole foods show as a number, with grams beside.", "The week strip shows calories each day and a dot on days they trained."],
     covers: ["src/app/coach/clients/[id]/diary/page.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-15",
   },
   {
     slug: "tasks",

@@ -254,7 +254,10 @@ export const ARTICLES: HelpArticle[] = [
     title: "Logging food quicker",
     category: "food",
     keywords: "log food quick fast saved meals same as yesterday diary",
-    body: ["Eat the same breakfast most days? Save it as a meal and add it in one tap, or use Same as yesterday. Your recent foods show first when you search."],
+    body: [
+      "Eat the same breakfast most days? Save it as a meal and add it in one tap, or use Same as yesterday. Your recent foods show first when you search.",
+      "Eggs, bread, bananas, rice cakes and other whole foods are counted, so just type how many. Want to weigh it? Tap Weigh it instead.",
+    ],
   },
   {
     slug: "logging-water",

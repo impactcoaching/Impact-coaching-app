@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { NumField } from "@/components/NumField";
 import { WEEKDAYS, isoWeekday, type DayType, type Food } from "@/lib/nutrition";
-import { AISLES, addUp, aisleOf, dayItems, gramsText, toBuy } from "@/lib/shopping";
+import { AISLES, addUp, aisleOf, dayItems, gramsText, needText, toBuy } from "@/lib/shopping";
 import { addStock, removeStock, setStock } from "@/app/actions/stock";
 
 export type StockRow = { food_id: string; grams: number };
@@ -224,8 +224,8 @@ export function Shopping({
                   <span className="shop-name">
                     {l.food.name}
                     <small>
-                      Need {gramsText(l.need)}
-                      {l.have ? <span className="shop-have"> · {gramsText(l.have)} remaining</span> : null}
+                      Need {needText(l.food, l.need)}
+                      {l.have ? <span className="shop-have"> · {needText(l.food, l.have, false)} remaining</span> : null}
                     </small>
                   </span>
                   <b className="shop-buy">{l.buy.text}</b>
@@ -239,7 +239,7 @@ export function Shopping({
                     {l.food.name}
                     <small className="shop-have">Got enough remaining</small>
                   </span>
-                  <span className="shop-buy muted small">{gramsText(l.need)}</span>
+                  <span className="shop-buy muted small">{needText(l.food, l.need)}</span>
                 </div>
               ),
             )}
