@@ -39,6 +39,8 @@ import { loadFeatures } from "@/lib/features-server";
 import { FixedTermCard } from "@/components/home/FixedTermCard";
 import { openFormsFor } from "@/lib/forms-server";
 import { FormCards } from "@/components/home/FormCards";
+import { DailyCheckinCard } from "@/components/home/DailyCheckinCard";
+import { loadDailyToday, loadDailyWeek } from "@/lib/daily-checkin-server";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { COACH_NAME, HE, HIM } = await getBrand();
@@ -52,7 +54,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   const selfGuided = profile.status === "self_guided";
   // Speed: everything Home needs is fetched in one go rather than one after another.
   // Anything a feature switch hides is still dropped below; it just costs nothing extra to ask at the same time.
-  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap, forms] = await Promise.all([
+  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap, forms, daily] = await Promise.all([
     loadHome(supabase, profile),
     // Feature switches (0075).
     loadFeatures(supabase, user.id),
@@ -89,9 +91,26 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
     pending ? Promise.resolve(null) : loadRoadmap(supabase, user.id, today),
     // Forms from the coach waiting to be filled in (0088). Before that SQL: none.
     pending ? Promise.resolve([]) : openFormsFor(supabase, user.id),
+    // Daily mini check-in (0094): today's, and how many since their last check-in.
+    pending
+      ? Promise.resolve(null)
+      : supabase
+          .from("checkins")
+          .select("created_at")
+          .eq("client_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+          .then(async ({ data: last }) => {
+            const [entry, week] = await Promise.all([
+              loadDailyToday(supabase, user.id, today),
+              loadDailyWeek(supabase, user.id, { after: (last?.created_at as string | undefined) ?? null, upToDate: today }),
+            ]);
+            return { entry, days: week.days };
+          }),
   ]);
   // Cards whose feature is off aren't offered in Edit home either.
-  const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps]] as const).filter(([, on]) => !on).map(([id]) => id);
+  const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps], ["daily", f.daily && (selfGuided || f.checkins)]] as const).filter(([, on]) => !on).map(([id]) => id);
   const peak = f.peak ? peakRaw : null;
   const until = peak ? daysUntil(peak.week.show_date, today) : null;
   const inPeak = until != null && until >= 0 && until <= 6;
@@ -259,6 +278,9 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           steps ?? check
         );
       })() : null}
+      {on("daily") && f.daily && (selfGuided || f.checkins) && daily ? (
+        <DailyCheckinCard date={today} entry={daily.entry} days={daily.days} checkinToday={selfGuided ? !!sg && sg.next <= today : h.checkin.state === "due" && h.checkin.inDays === 0} readOnly={readOnly} />
+      ) : null}
       {on("water") && f.water ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
       {on("habits") && f.habits ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
       {on("supps") && f.supps ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}

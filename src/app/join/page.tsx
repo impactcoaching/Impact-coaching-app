@@ -4,7 +4,7 @@ import { Brand } from "@/components/Brand";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AuthForm } from "@/components/AuthForm";
 import { join } from "@/app/actions/auth";
-import { TRIAL_DAYS } from "@/lib/trial";
+import { TRIAL_DAYS, TRIAL_OPEN } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { getBrand } from "@/lib/brand-server";
 
@@ -16,7 +16,8 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   // Came from the Instagram bio link (/ig): keep the tag through to the account, so the coach can see it.
   const tag = from === "ig" ? "&from=ig" : "";
   // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
-  const choice = !IS_IMPACT || offer ? "apply" : start === "trial" || start === "apply" || start === "self" ? start : null;
+  // Free trials are closed to new sign-ups, so old trial links go to Apply.
+  const choice = !IS_IMPACT || offer ? "apply" : start === "trial" ? (TRIAL_OPEN ? "trial" : "apply") : start === "apply" || start === "self" ? start : null;
 
   if (!choice) {
     return (
@@ -28,12 +29,14 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           How would you
           <span>like to start?</span>
         </h1>
-        <Link href={`/join?start=trial${tag}`} className="card door door-main">
-          <h2>Try it free for {TRIAL_DAYS} days</h2>
-          <span className="muted">Start straight away with food logging, workouts written for you by {COACH_NAME}, and a check-in reply from {HIM}.</span>
-          <span className="door-go">Start my free trial ›</span>
-        </Link>
-        <Link href={`/join?start=apply${tag}`} className="card door">
+        {TRIAL_OPEN ? (
+          <Link href={`/join?start=trial${tag}`} className="card door door-main">
+            <h2>Try it free for {TRIAL_DAYS} days</h2>
+            <span className="muted">Start straight away with food logging, workouts written for you by {COACH_NAME}, and a check-in reply from {HIM}.</span>
+            <span className="door-go">Start my free trial ›</span>
+          </Link>
+        ) : null}
+        <Link href={`/join?start=apply${tag}`} className={TRIAL_OPEN ? "card door" : "card door door-main"}>
           <h2>Apply for coaching</h2>
           <span className="muted">Ready to go? {COACH_NAME} reads your answers and builds your plan, usually within 2 working days.</span>
           <span className="door-go">Apply ›</span>
@@ -45,8 +48,8 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
         </Link>
         <div className="card small">
           <b>
-            <span className="no-play">All three start</span>
-            <span className="play-only">Both start</span> with the same 7 quick steps
+            <span className="no-play">{TRIAL_OPEN ? "All three start" : "Both start"}</span>
+            <span className="play-only">{TRIAL_OPEN ? "Both start" : "It starts"}</span> with the same 7 quick steps
           </b>
           <span className="muted">
             About you, your goals, your gym, a few health questions to keep you safe, and your consent. <span className="no-play"><Link href={tag ? "/coaching?from=ig" : "/coaching"}>See what&apos;s included and the prices</Link>.</span>

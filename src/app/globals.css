@@ -1219,6 +1219,7 @@ a.ov-row:hover .n b { color: var(--pink-hi); }
 .rm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 560px) { .rm-grid { grid-template-columns: 1fr; } }
 .rm-add { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-add-date { max-width: 260px; }
 .rm-mlist { display: flex; flex-direction: column; gap: 8px; }
 .rm-mrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .rm-tick { width: 26px; height: 26px; border-radius: 7px; border: 1.5px solid var(--pink-hi); background: none; transform: rotate(45deg) scale(0.8); padding: 0; cursor: pointer; }
@@ -1344,6 +1345,16 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .cw-nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 15px; font-weight: 600; }
 .cw-nav-links a { color: var(--fg); text-decoration: none; }
 .cw-nav-links a.btn { color: #fff; }
+.cw-nav-login { display: inline-flex; gap: 6px; }
+.cw-nav-login a { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; font-size: 14px; }
+.cw-nav-login a:hover { border-color: var(--pink); }
+@media (max-width: 640px) {
+  .cw-nav { position: relative; }
+  .cw-nav-login { position: absolute; top: 8px; right: 0; }
+  .cw-nav-login a { padding: 5px 10px; font-size: 13px; }
+  .cw-nav .brand small { display: none; }
+  .cw-nav-links { width: 100%; }
+}
 .cw-lead { font-size: 18px; line-height: 1.55; color: #d9d2d7; margin: 16px 0 0; max-width: 560px; }
 .cw-sub { color: var(--muted); margin: 8px 0 24px; }
 .cw-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
@@ -1452,3 +1463,41 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .prog-weeks .ctl { width: 76px; min-height: 34px; padding: 4px 6px; text-align: center; }
 .prog-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .prog-rules li { display: flex; align-items: center; gap: 8px; }
+/* History: Add / Change beside a past day's weight, steps or water. */
+.hist-row .hist-edit { margin-left: 10px; color: var(--pink-hi); font-weight: 600; font-size: 13px; padding: 4px 0; }
+
+/* Water: type any amount (Home + Food) */
+.water-other { display: grid; grid-template-columns: minmax(0, 1fr) 52px 72px; gap: 8px; align-items: center; margin-top: 8px; }
+.water-other-box { position: relative; display: block; }
+.water-other-box input.ctl { padding: 8px 40px 8px 12px; min-height: 40px; }
+.water-other-box span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.water-other .mini { min-height: 40px; font-size: 13px; }
+.water-other .mini:first-of-type { font-size: 18px; }
+
+/* ---------- Week at a glance after a check-in ---------- */
+.week-glance { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
+.wg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
+.wg-tiles > div { display: flex; flex-direction: column; gap: 2px; }
+.wg-tiles b { font-size: 20px; }
+.wg-scores { margin: 0; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; }
+.wg-scores > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.wg-scores dd { margin: 0; font-weight: 600; }
+.wg-scores dd.good { color: #6be3a4; }
+.wg-scores dd.bad { color: var(--pink-lite); }
+.wg-scores dd.same { color: var(--muted); }
+
+/* Daily mini check-in sheet: tighter score rows so all of them fit with little scrolling */
+.daily-q { gap: 4px; }
+.daily-q .scale button { min-height: 40px; font-size: 13px; }
+.daily-q .scale-ends { font-size: 11px; }
+.daily-gather { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid rgba(var(--pink-rgb), .35); border-radius: 12px; background: rgba(var(--pink-rgb), .06); }
+.daily-gather summary { cursor: pointer; color: var(--pink-hi); font-weight: 600; }
+.daily-days { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+
+/* Feature tour links in messages */
+.tour-link { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0; padding: 8px 12px; border-radius: 999px; background: linear-gradient(90deg, var(--pink), var(--pink-hi)); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+span.tour-link { opacity: 0.85; }
+.tourpick { position: relative; display: inline-flex; }
+.tourpick-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; display: flex; flex-direction: column; min-width: 180px; background: #141214; border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.tourpick-menu button { text-align: left; padding: 10px 12px; border-radius: 8px; background: none; border: 0; color: var(--fg); }
+.tourpick-menu button:hover { background: var(--surface-hi); }

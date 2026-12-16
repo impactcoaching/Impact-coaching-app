@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageText } from "@/components/MessageText";
+import { TourLinkButton } from "@/components/TourLinkButton";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { deleteGroupMessage, flagGroupMessage, markGroupRead, sendGroupMessage } from "@/app/actions/groups";
@@ -113,7 +115,7 @@ export function GroupChat({
                 </a>
               ) : null}
               {m.url && m.attachment_type === "video" ? <video src={m.url} controls playsInline preload="metadata" /> : null}
-              {m.body ? <p>{m.body}</p> : null}
+              {m.body ? <MessageText body={m.body} client={!coach} /> : null}
               <small suppressHydrationWarning>
                 {time(m.created_at)}
                 {canDelete || canFlag ? (
@@ -154,6 +156,7 @@ export function GroupChat({
           <button className="iconbtn" type="button" onClick={() => fileRef.current?.click()} aria-label="Add a photo or video" disabled={busy}>
             📎
           </button>
+          {coach ? <TourLinkButton onInsert={(t) => setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t))} /> : null}
           <textarea
             className="ctl"
             rows={1}

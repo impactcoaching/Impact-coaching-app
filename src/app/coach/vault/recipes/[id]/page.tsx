@@ -4,7 +4,7 @@ import { requireCoach } from "@/lib/auth";
 import { RECIPE_COLS, toRecipe } from "@/lib/recipes";
 import { copyRecipe, deleteRecipe } from "@/app/actions/recipes";
 import type { Food } from "@/lib/nutrition";
-import { RecipeEditor } from "./RecipeEditor";
+import { RecipeEditor } from "@/components/RecipeEditor";
 
 const STATUS: Record<string, string> = { pending: "to review", trial: "trial", self_guided: "self-guided", active: "", paused: "paused" };
 

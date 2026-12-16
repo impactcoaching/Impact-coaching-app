@@ -4,14 +4,9 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { readProgramme, saveImportedProgramme } from "@/app/actions/plan-import";
 import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
-import { uploadFile } from "@/lib/upload";
+import { ImportStart } from "../../ImportStart";
 import { MUSCLES } from "@/lib/options";
 import {
-  IMPORT_BUCKET,
-  IMPORT_FILE_TYPES,
-  IMPORT_MAX_FILES,
-  IMPORT_MAX_MB,
-  IMPORT_MAX_TEXT,
   INTENSIFIER_LABEL,
   setsLine,
   type ImportedExercise,
@@ -30,68 +25,18 @@ const TIPS: { app: string; tip: string }[] = [
   { app: "Google Sheets or Excel", tip: "File, Download, PDF or CSV. A CSV can go straight in." },
 ];
 
-const extOf = (name: string) => (name.split(".").pop() || "").toLowerCase();
 const rowKey = (w: number, e: number) => `${w}-${e}`;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function ImportProgramme({ userId, left: leftAtStart, cap, library }: { userId: string; left: number; cap: number; library: LibExercise[] }) {
   const router = useRouter();
-  const [files, setFiles] = useState<File[]>([]);
-  const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState(leftAtStart);
   const [prog, setProg] = useState<ImportedProgramme | null>(null);
   const [fixes, setFixes] = useState<Record<string, Fix>>({});
   const [open, setOpen] = useState<{ key: string; mode: "pick" | "new" } | null>(null);
   const [newEx, setNewEx] = useState({ name: "", muscle: "" });
-  const [reading, startRead] = useTransition();
   const [saving, startSave] = useTransition();
-
-  async function addFiles(list: FileList | null) {
-    if (!list) return;
-    setError(null);
-    const keep: File[] = [];
-    let pasted = "";
-    for (const f of Array.from(list)) {
-      const ext = extOf(f.name);
-      if (ext === "csv" || ext === "txt" || ext === "tsv") pasted += `\n${await f.text()}`;
-      else if (["xlsx", "xls", "numbers", "ods"].includes(ext)) setError("Save spreadsheets as PDF or CSV first (File, Download).");
-      else if (["doc", "docx", "pages"].includes(ext)) setError("Save documents as PDF first.");
-      else if (!(ext in IMPORT_FILE_TYPES)) setError("Use PDFs, screenshots (JPEG or PNG) or a CSV.");
-      else if (f.size > IMPORT_MAX_MB * 1024 * 1024) setError(`${f.name} is over ${IMPORT_MAX_MB} MB.`);
-      else keep.push(f);
-    }
-    if (pasted) setText((t) => `${t}${pasted}`.trim().slice(0, IMPORT_MAX_TEXT));
-    setFiles((now) => {
-      const all = [...now, ...keep];
-      if (all.length > IMPORT_MAX_FILES) setError(`Up to ${IMPORT_MAX_FILES} files at a time.`);
-      return all.slice(0, IMPORT_MAX_FILES);
-    });
-  }
-
-  function read() {
-    setError(null);
-    startRead(async () => {
-      const paths: string[] = [];
-      for (const f of files) {
-        const up = await uploadFile(IMPORT_BUCKET, userId, f, IMPORT_MAX_MB);
-        if (up.error || !up.path) return setError(up.error ?? "The upload didn't work. Try again.");
-        paths.push(up.path);
-      }
-      const res = await readProgramme({ paths, text });
-      if (res.error || !res.programme) return setError(res.error ?? "Couldn't read that. Try again.");
-      const start: Record<string, Fix> = {};
-      res.programme.workouts.forEach((w, wi) =>
-        w.exercises.forEach((e, ei) => {
-          if (e.status === "matched" && e.match) start[rowKey(wi, ei)] = { kind: "lib", ...e.match };
-        }),
-      );
-      setFixes(start);
-      setProg(res.programme);
-      if (res.left != null) setLeft(res.left);
-      setFiles([]);
-    });
-  }
 
   /** Fixing one row fixes every unchecked row with the same name, on any day. */
   function fix(wi: number, ei: number, f: Fix) {
@@ -146,49 +91,28 @@ export function ImportProgramme({ userId, left: leftAtStart, cap, library }: { u
 
   if (!prog)
     return (
-      <div className="stack" style={{ display: "grid", gap: 14 }}>
-        <p className="muted small" style={{ margin: 0 }}>
-          One programme at a time. Take client names off first. {left} of {cap} imports left this month.
-        </p>
-        <label className="imp-drop">
-          <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.csv,.txt,.tsv" onChange={(e) => void addFiles(e.target.files)} style={{ display: "none" }} />
-          <b>Add PDFs, screenshots or a CSV</b>
-          <span className="muted small">Up to {IMPORT_MAX_FILES} files, {IMPORT_MAX_MB} MB each</span>
-        </label>
-        {files.length ? (
-          <ul className="imp-files">
-            {files.map((f, i) => (
-              <li key={`${f.name}-${i}`}>
-                <span>{f.name}</span>
-                <button type="button" className="linkbtn" onClick={() => setFiles((all) => all.filter((_, j) => j !== i))}>
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <label className="small" htmlFor="imp-text">
-          Or paste it
-        </label>
-        <textarea id="imp-text" rows={6} value={text} maxLength={IMPORT_MAX_TEXT} onChange={(e) => setText(e.target.value)} placeholder="Day 1 Lower: Hip thrust 4 x 8-10, RDL 3 x 10..." />
-        <details className="card">
-          <summary>Where do I find my programmes?</summary>
-          <ul className="imp-tips">
-            {TIPS.map((t) => (
-              <li key={t.app}>
-                <b>{t.app}:</b> {t.tip}
-              </li>
-            ))}
-          </ul>
-        </details>
-        {error ? <p className="alert error" role="alert">{error}</p> : null}
-        <div className="row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <button type="button" className="btn primary" disabled={reading || left <= 0 || (!files.length && !text.trim())} onClick={read}>
-            {reading ? "Reading..." : "Read it"}
-          </button>
-          {reading ? <span className="muted small">This takes up to a minute or two.</span> : null}
-        </div>
-      </div>
+      <ImportStart
+        userId={userId}
+        left={left}
+        cap={cap}
+        what="programme"
+        tips={TIPS}
+        placeholder="Day 1 Lower: Hip thrust 4 x 8-10, RDL 3 x 10..."
+        read={async (input) => {
+          const res = await readProgramme(input);
+          if (res.error || !res.programme) return res.error ?? "Couldn't read that. Try again.";
+          const start: Record<string, Fix> = {};
+          res.programme.workouts.forEach((w, wi) =>
+            w.exercises.forEach((e, ei) => {
+              if (e.status === "matched" && e.match) start[rowKey(wi, ei)] = { kind: "lib", ...e.match };
+            }),
+          );
+          setFixes(start);
+          setProg(res.programme);
+          if (res.left != null) setLeft(res.left);
+          return null;
+        }}
+      />
     );
 
   return (

@@ -2,17 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
-import { DEFAULT_MEALS, PORTIONS, addDays, dayLabel, energyText, isDate, pickDayType, showsKj, sum, todayIn, type DayType } from "@/lib/nutrition";
+import { DEFAULT_MEALS, PORTIONS, addDays, amountText, dayLabel, energyText, isDate, pickDayType, showsKj, sum, todayIn, type DayType, type Food } from "@/lib/nutrition";
 import { weekOf, type CardioLog } from "@/lib/cardio";
 import { classTypeLabel } from "@/lib/classes";
 import { dateIn } from "@/lib/training";
 import { loadWorkoutLogs, workoutLogExtras } from "@/lib/workout-logs-server";
 import { WorkoutLogCard } from "../WorkoutLogCard";
+import { DAILY_SCORES, cleanScores } from "@/lib/daily-checkin";
 
 type FoodRow = {
   id: string;
   log_date: string;
   meal: string;
+  food_id: string | null;
   name: string;
   grams: number;
   kcal: number;
@@ -44,10 +46,10 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
   const week = weekOf(day);
   const base = `/coach/clients/${c.id}/diary`;
 
-  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, cardio, { data: steps }, { data: cplan }] = await Promise.all([
+  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, cardio, { data: steps }, { data: cplan }, { data: dailyRows }] = await Promise.all([
     supabase
       .from("food_logs")
-      .select("id, log_date, meal, name, grams, kcal, protein_g, carbs_g, fat_g, fibre_g, eating_out, created_at")
+      .select("id, log_date, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fibre_g, eating_out, created_at")
       .eq("client_id", id)
       .gte("log_date", week.start)
       .lte("log_date", week.end)
@@ -68,6 +70,8 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
       .then((r) => (r.data ?? []) as CardioLog[]),
     supabase.from("step_logs").select("log_date, steps").eq("client_id", id).gte("log_date", week.start).lte("log_date", week.end),
     supabase.from("cardio_plans").select("daily_steps").eq("client_id", id).maybeSingle(),
+    // Daily mini check-ins (0094). Before that SQL: none.
+    supabase.from("daily_checkins").select("log_date, scores, note").eq("client_id", id).gte("log_date", week.start).lte("log_date", week.end),
   ]);
 
   const { data: dayRows } = plan
@@ -88,6 +92,10 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
 
   // ---- The chosen day
   const eaten = foods.filter((f) => f.log_date === day);
+  // Counted foods (eggs, slices…) show as "2 large eggs (110 g)".
+  const eatenIds = [...new Set(eaten.map((f) => f.food_id).filter((x): x is string => !!x))];
+  const { data: eatenFoods } = eatenIds.length ? await supabase.from("foods").select("*").in("id", eatenIds) : { data: [] };
+  const foodById = new Map(((eatenFoods ?? []) as Food[]).map((f) => [f.id, f]));
   const total = sum(eaten);
   const nd = (ndays ?? []).find((n) => n.log_date === day);
   const target = dayTypes.length ? (pickDayType(dayTypes, day, nd?.day_type_id as string | null, planStart) as DayRow | null) : null;
@@ -110,6 +118,9 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
   const dayCardio = cardio.filter((l) => l.log_date === day);
   const daySteps = (steps ?? []).find((s) => s.log_date === day)?.steps as number | undefined;
   const stepTarget = (cplan?.daily_steps as number | null | undefined) ?? null;
+
+  const dailyRow = (dailyRows ?? []).find((r) => r.log_date === day);
+  const dailyScores = dailyRow ? cleanScores(dailyRow.scores) : {};
 
   const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
   const dnum = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDate();
@@ -163,6 +174,20 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
       </div>
 
       <h2 style={{ margin: "4px 0 -4px" }}>{dayLabel(day, today)}</h2>
+
+      {dailyRow ? (
+        <div className="card">
+          <h2>Daily check-in</h2>
+          <div className="ov-meals">
+            {DAILY_SCORES.filter((x) => dailyScores[x.key] != null).map((x) => (
+              <span key={x.key} style={{ paddingLeft: 9 }}>
+                {x.short} <b className="num">{dailyScores[x.key]}</b>
+              </span>
+            ))}
+          </div>
+          {dailyRow.note ? <p className="small" style={{ margin: 0 }}>“{dailyRow.note as string}”</p> : null}
+        </div>
+      ) : null}
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
@@ -229,7 +254,7 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
                     <div key={f.id} className="dl-item">
                       <span>
                         {f.name}
-                        <span className="muted"> · {g(f.grams)} g</span>
+                        <span className="muted"> · {amountText(f.food_id ? foodById.get(f.food_id) : null, Number(f.grams))}</span>
                         {f.eating_out ? <span className="muted"> · ate out</span> : null}
                       </span>
                       <span className="m">

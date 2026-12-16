@@ -86,7 +86,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         </Link>
       ) : null}
       <p className="small muted" style={{ margin: 0, textAlign: "center" }}>
-        <Link href="/privacy">Privacy policy</Link> · <Link href="/app/delete-account">Delete my account</Link>
+        <Link href="/privacy">Privacy policy</Link> · <Link href="/account/password">Change password</Link> · <Link href="/app/delete-account">Delete my account</Link>
       </p>
     </>
   );

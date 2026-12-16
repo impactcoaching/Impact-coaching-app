@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WeekGlance } from "@/components/WeekGlance";
 import { useRef, useState, useTransition } from "react";
 import { allowPhotos, submitCheckin, type CheckinResult } from "@/app/actions/checkins";
 import { takeBreak } from "@/app/actions/self-guided";
@@ -12,6 +13,7 @@ import { useBrand } from "@/components/BrandProvider";
 import { withCoach } from "@/lib/brand";
 import { FormFields } from "@/components/forms/FormFields";
 import type { Answers, FormQuestion } from "@/lib/forms";
+import { DAILY_SCORES, dailyDate, type DailyWeek } from "@/lib/daily-checkin";
 
 type Vals = Record<string, string | number>;
 
@@ -92,6 +94,7 @@ export function CheckinForm({
   weekAverage,
   selfGuided = false,
   forms = [],
+  daily,
 }: {
   userId: string;
   module: ModuleKey;
@@ -106,11 +109,14 @@ export function CheckinForm({
   selfGuided?: boolean;
   /** The coach's own forms asked at every check-in (0088). */
   forms?: { id: string; title: string; questions: FormQuestion[] }[];
+  /** Their daily mini check-ins since the last check-in (0094): the scores start at these averages. */
+  daily?: DailyWeek;
 }) {
-  const { COACH_NAME } = useBrand();
+  const { COACH_NAME, IS_IMPACT } = useBrand();
   const [unwell, setUnwell] = useState(false);
   const [weight, setWeight] = useState(weekAverage != null ? weekAverage.toFixed(1) : "");
-  const [answers, setAnswers] = useState<Vals>({});
+  const fromDaily = (): Vals => (daily?.days ? ({ ...daily.averages } as Vals) : {});
+  const [answers, setAnswers] = useState<Vals>(fromDaily);
   const [mod, setMod] = useState<Vals>({});
   const [meas, setMeas] = useState<Record<string, string>>({});
   const [phase, setPhase] = useState<string>("");
@@ -215,8 +221,9 @@ export function CheckinForm({
     return (
       <div className="card">
         <h2>Sent to {COACH_NAME}</h2>
+        {msg.summary ? <WeekGlance s={msg.summary} /> : null}
         <p className="muted" style={{ margin: 0 }}>
-          Thanks. {COACH_NAME} will go through it and reply here, usually within a day or two.
+          Thanks. {COACH_NAME} reads every check-in and will reply here{IS_IMPACT ? " within 24 hours" : ""}. Keep going with this week&apos;s plan in the meantime.
         </p>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <Link href="/app" className="btn primary">
@@ -243,6 +250,30 @@ export function CheckinForm({
 
       <div className="card" data-tour="ci-scores">
         <h2>How it went</h2>
+        {daily?.days ? (
+          <div className="daily-gather">
+            <p className="small" style={{ margin: 0 }}>
+              <b>From your {daily.days} daily check-in{daily.days === 1 ? "" : "s"}.</b> The scores below start at your averages, so change any that don&apos;t sum up the week.
+            </p>
+            <details>
+              <summary className="small">See your days</summary>
+              <div className="daily-days">
+                {daily.rows.map((r) => (
+                  <div key={r.log_date} className="small">
+                    <b>{dailyDate(r.log_date)}</b>{" "}
+                    <span className="muted">
+                      {DAILY_SCORES.filter((x) => r.scores[x.key] != null)
+                        .map((x) => `${x.short} ${r.scores[x.key]}`)
+                        .join(" · ")}
+                    </span>
+                    {r.note ? <span style={{ display: "block" }}>“{r.note}”</span> : null}
+                  </div>
+                ))}
+              </div>
+            </details>
+            {daily.notes.length && !selfGuided ? <span className="muted small">Your daily notes go to {COACH_NAME} with this check-in.</span> : null}
+          </div>
+        ) : null}
         {(selfGuided ? GENERAL.filter((q) => q.key !== "note") : GENERAL).map((q) => (
           <Field key={q.key} q={q} value={answers[q.key]} onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))} />
         ))}

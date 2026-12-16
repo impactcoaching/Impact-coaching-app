@@ -15,7 +15,7 @@ export default async function BrandingSettings() {
       .maybeSingle<BrandRow>(),
   ]);
   const ready = !error && !!row;
-  const address = row?.custom_domain ?? (row?.slug && !row.is_owner ? `${row.slug}.${PLATFORM_DOMAIN}` : brand.SITE_DOMAIN);
+  const address = row?.custom_domain ?? (row?.slug ? `${row.slug}.${PLATFORM_DOMAIN}` : brand.SITE_DOMAIN);
   return (
     <>
       <Link href="/coach/settings" className="small">

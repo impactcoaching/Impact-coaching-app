@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { inviteMatches, inviteUrl, newInvite, splitToken } from "@/lib/invite";
 import { getBrand, siteOrigin } from "@/lib/brand-server";
+import { BULK_MAX } from "@/lib/bulk-clients";
 
 const NO_KEY = "This needs one setting in Vercel first: SUPABASE_SERVICE_ROLE_KEY. Add it, redeploy, then try again.";
 
@@ -18,24 +19,15 @@ const addSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
 });
 
-/** Adam adds a client himself. Makes their account (no password yet) and gives him a link to send them. */
-export async function addClient(_prev: AddClientResult, form: FormData): Promise<AddClientResult> {
-  const { supabase, profile } = await requireCoach();
-  // The client cap the platform admin set for this business (0081). Before that SQL, no cap.
-  const { data: room } = await supabase.rpc("my_client_room");
-  const r = Array.isArray(room) ? (room[0] as { clients: number; cap: number } | undefined) : undefined;
-  if (r && r.clients >= r.cap) return { error: `You're at your limit of ${r.cap} clients. Get in touch to raise it.` };
-  const parsed = addSchema.safeParse({ full_name: form.get("full_name"), email: form.get("email") });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const admin = adminClient();
-  if (!admin) return { error: NO_KEY };
-  const { full_name, email } = parsed.data;
+type Admin = NonNullable<ReturnType<typeof adminClient>>;
 
+/** Make one client's account (no password yet) in this coach's business, with an invite link to send them. */
+async function createInvited(admin: Admin, coachId: string | null | undefined, full_name: string, email: string, site: string): Promise<AddClientResult> {
   const { data, error } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,
     // coach_id: the new client joins this coach's business, not just the app's first coach (0078).
-    user_metadata: { full_name, start: "apply", ...(profile.coach_id ? { coach_id: profile.coach_id } : {}) },
+    user_metadata: { full_name, start: "apply", ...(coachId ? { coach_id: coachId } : {}) },
     app_metadata: { added_by_coach: true },
   });
   if (error || !data.user) {
@@ -45,12 +37,61 @@ export async function addClient(_prev: AddClientResult, form: FormData): Promise
   }
   const invite = newInvite(data.user.id);
   const { error: metaErr } = await admin.auth.admin.updateUserById(data.user.id, { app_metadata: { added_by_coach: true, ...invite.meta } });
-  revalidatePath("/coach", "layout");
   if (metaErr) {
     console.error("addClient invite", metaErr);
     return { id: data.user.id, name: full_name, error: "They're added, but the link didn't save. Open their profile and tap New invite link." };
   }
-  return { id: data.user.id, name: full_name, link: inviteUrl(invite.token, await siteOrigin()) };
+  return { id: data.user.id, name: full_name, link: inviteUrl(invite.token, site) };
+}
+
+type Supa = Awaited<ReturnType<typeof requireCoach>>["supabase"];
+/** Places left under the client cap the platform admin set for this business (0081). Before that SQL, no cap. */
+async function roomLeft(supabase: Supa): Promise<{ left: number; cap: number } | null> {
+  const { data: room } = await supabase.rpc("my_client_room");
+  const r = Array.isArray(room) ? (room[0] as { clients: number; cap: number } | undefined) : undefined;
+  return r ? { left: Math.max(0, r.cap - r.clients), cap: r.cap } : null;
+}
+
+/** The coach adds a client. Makes their account (no password yet) and gives them a link to send. */
+export async function addClient(_prev: AddClientResult, form: FormData): Promise<AddClientResult> {
+  const { supabase, profile } = await requireCoach();
+  const room = await roomLeft(supabase);
+  if (room && room.left <= 0) return { error: `You're at your limit of ${room.cap} clients. Get in touch to raise it.` };
+  const parsed = addSchema.safeParse({ full_name: form.get("full_name"), email: form.get("email") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const admin = adminClient();
+  if (!admin) return { error: NO_KEY };
+  const res = await createInvited(admin, profile.coach_id, parsed.data.full_name, parsed.data.email, await siteOrigin());
+  if (res.id) revalidatePath("/coach", "layout");
+  return res;
+}
+
+export type BulkRow = { full_name: string; email: string; id?: string; link?: string; error?: string };
+
+/** Add a list of clients at once (moving over from another app). Each gets their own link; nothing is emailed. */
+export async function addClients(rows: { full_name: string; email: string }[]): Promise<{ rows?: BulkRow[]; error?: string }> {
+  const { supabase, profile } = await requireCoach();
+  const list = z.array(addSchema).min(1).max(BULK_MAX).safeParse(rows);
+  if (!list.success) return { error: `Check the list: every row needs a name and a valid email, up to ${BULK_MAX} at a time.` };
+  const admin = adminClient();
+  if (!admin) return { error: NO_KEY };
+  const room = await roomLeft(supabase);
+  if (room && room.left < list.data.length)
+    return { error: room.left ? `You've ${room.left} places left of your ${room.cap}. Take some off the list, or get in touch to raise it.` : `You're at your limit of ${room.cap} clients. Get in touch to raise it.` };
+  const site = await siteOrigin();
+  const out: BulkRow[] = [];
+  const seen = new Set<string>();
+  for (const r of list.data) {
+    if (seen.has(r.email)) {
+      out.push({ ...r, error: "Already on this list." });
+      continue;
+    }
+    seen.add(r.email);
+    const res = await createInvited(admin, profile.coach_id, r.full_name, r.email, site);
+    out.push({ ...r, id: res.id, link: res.link, error: res.error });
+  }
+  revalidatePath("/coach", "layout");
+  return { rows: out };
 }
 
 export type InviteLinkResult = { error?: string; link?: string };

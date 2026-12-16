@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { homeFor, type Profile } from "@/lib/auth";
 import { hasTwoStep, verifyPath } from "@/lib/mfa";
 import { getBrand, siteOrigin } from "@/lib/brand-server";
+import { TRIAL_OPEN } from "@/lib/trial";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -55,7 +56,7 @@ export async function join(_: FormState, form: FormData): Promise<FormState> {
     password: parsed.data.password,
     // A copy of the app for another coach has no free trial or self-guided tier: everyone applies.
     // first_name, brand and accent are only for the Supabase email templates (docs/auth-emails.md).
-    options: { data: { full_name: parsed.data.full_name, first_name: parsed.data.full_name.split(/\s+/)[0], brand: BRAND_NAME, accent: ACCENT, start: IS_IMPACT ? parsed.data.start : "apply", ...(COACH_ID && !IS_IMPACT ? { coach_id: COACH_ID } : {}), ...(parsed.data.from === "ig" ? { source: "instagram" } : {}), ...(parsed.data.offer ? { offer: parsed.data.offer } : {}) }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
+    options: { data: { full_name: parsed.data.full_name, first_name: parsed.data.full_name.split(/\s+/)[0], brand: BRAND_NAME, accent: ACCENT, start: IS_IMPACT && (parsed.data.start !== "trial" || TRIAL_OPEN) ? parsed.data.start : "apply", ...(COACH_ID && !IS_IMPACT ? { coach_id: COACH_ID } : {}), ...(parsed.data.from === "ig" ? { source: "instagram" } : {}), ...(parsed.data.offer ? { offer: parsed.data.offer } : {}) }, emailRedirectTo: `${site}/auth/callback?next=/welcome` },
   });
   if (error) return { error: error.message };
   // If email confirmation is on, there's no session yet.

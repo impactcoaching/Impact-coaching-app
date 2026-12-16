@@ -59,6 +59,8 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         </p>
       ) : null}
       {sp.rm === "sql" ? <p className="alert error small" style={{ margin: 0 }}>That didn&apos;t save. Has 0066_roadmaps.sql been run?</p> : null}
+      {sp.rm === "clash" ? <p className="alert error small" style={{ margin: 0 }}>Another phase already starts that day. Pick a different date.</p> : null}
+      {sp.rm === "len" ? <p className="alert error small" style={{ margin: 0 }}>Setting the length of the last phase needs a quick database update: run 0091_roadmap_phase_weeks.sql in Supabase.</p> : null}
       {sp.rm === "check" ? <p className="alert error small" style={{ margin: 0 }}>Something didn&apos;t look right. Check the name, dates and target weight.</p> : null}
 
       <section className="card">
@@ -101,7 +103,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         ) : (
           <div className="rm-edit">
             {spans.map((p) => (
-              <PhaseRow key={p.id} p={p} clientId={id} today={today} first={first} open={sp.open === p.id || (!sp.open && p.state === "now")} progs={progList} plans={planList} progName={progName} planName={planName} />
+              <PhaseRow key={p.id} p={p} last={p.id === spans[spans.length - 1].id} clientId={id} today={today} first={first} open={sp.open === p.id || (!sp.open && p.state === "now")} progs={progList} plans={planList} progName={progName} planName={planName} />
             ))}
           </div>
         )}
@@ -109,6 +111,10 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         <form action={addPhase} className="stack" style={{ gap: 6 }}>
           {hidden}
           <span className="small muted">Add a phase</span>
+          <label className="field rm-add-date">
+            Starts <span className="hint">leave blank to follow on from the last one</span>
+            <input className="ctl" type="date" name="starts_on" />
+          </label>
           <div className="rm-add">
             {PHASE_KINDS.map((k) => (
               <button key={k.value} className="chip" name="kind" value={k.value}>
@@ -187,6 +193,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
 
 function PhaseRow({
   p,
+  last,
   clientId,
   today,
   first,
@@ -197,6 +204,7 @@ function PhaseRow({
   planName,
 }: {
   p: PhaseSpan;
+  last: boolean;
   clientId: string;
   today: string;
   first: string;
@@ -247,6 +255,11 @@ function PhaseRow({
           <label className="field">
             Starts
             <input className="ctl" type="date" name="starts_on" defaultValue={p.starts_on} required />
+          </label>
+          <label className="field">
+            Weeks {last ? <span className="hint">blank = no end yet</span> : <span className="hint">moves the phases after it</span>}
+            <input type="hidden" name="weeks_was" value={p.weeks ?? ""} />
+            <input className="ctl" type="number" name="weeks" min={1} max={104} step={1} inputMode="numeric" defaultValue={p.weeks ?? ""} required={!last} />
           </label>
           <label className="field">
             Training

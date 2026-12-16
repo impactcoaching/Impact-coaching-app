@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { logRecipe, setFavourite } from "@/app/actions/recipes";
-import { cookedText, type Food } from "@/lib/nutrition";
+import { cookedText, gramsNote, unitsText, type Food } from "@/lib/nutrition";
 import { methodSteps, recipeTotals, scaleRecipe, servingsText, type Recipe } from "@/lib/recipes";
 
 /** One recipe: pick the servings, see the shopping amounts and macros change, log it to a meal. */
@@ -17,6 +17,9 @@ export function RecipeView({
   favourite,
   today,
   readOnly,
+  editHref,
+  back = "/app/food",
+  dayText = "today",
 }: {
   recipe: Recipe;
   foods: Food[];
@@ -27,6 +30,12 @@ export function RecipeView({
   favourite: boolean;
   today: string;
   readOnly: boolean;
+  /** A client's own recipe (0093): an Edit button instead of the favourite star. */
+  editHref?: string;
+  /** Where "See your diary" goes (the diary for the day it was logged). */
+  back?: string;
+  /** "today", or the day it's being logged to when that's another day. */
+  dayText?: string;
 }) {
   const byId = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
   const [servings, setServings] = useState(startServings);
@@ -73,7 +82,11 @@ export function RecipeView({
             {x}
           </span>
         ))}
-        {!readOnly ? (
+        {!readOnly && editHref ? (
+          <Link href={editHref} className="mini" style={{ marginLeft: "auto" }}>
+            ✎ Edit
+          </Link>
+        ) : !readOnly ? (
           <button className="fav" aria-pressed={fav} onClick={toggleFav} disabled={busy} style={{ marginLeft: "auto" }}>
             {fav ? "★ Favourite" : "☆ Save"}
           </button>
@@ -115,7 +128,7 @@ export function RecipeView({
 
       {logged ? (
         <p className="alert ok small" style={{ margin: 0 }}>
-          Logged to {logged} today. <Link href="/app/food">See your diary ›</Link>
+          Logged to {logged} {dayText}. <Link href={back}>See your diary ›</Link>
         </p>
       ) : null}
       {error ? <p className="alert error small" style={{ margin: 0 }}>{error}</p> : null}
@@ -134,8 +147,8 @@ export function RecipeView({
             return (
               <div key={i} className="recipe-ing">
                 <span>{f ? f.name : "Food"}</span>
-                <b className="num" style={{ whiteSpace: "nowrap" }}>{it.grams} g</b>
-                {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
+                <b className="num" style={{ whiteSpace: "nowrap" }}>{unitsText(f, it.grams) || `${it.grams} g`}</b>
+                {gramsNote(f, it.grams) || cookedText(f, it.grams) ? <span className="cooked">{[gramsNote(f, it.grams), cookedText(f, it.grams)].filter(Boolean).join(" · ")}</span> : null}
               </div>
             );
           })}

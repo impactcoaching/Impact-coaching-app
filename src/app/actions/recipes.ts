@@ -166,3 +166,68 @@ export async function logRecipe(input: z.input<typeof logInput>): Promise<{ erro
   revalidatePath("/app/food");
   return {};
 }
+
+// ---------------------------------------------------------------------------------------------
+// Clients' own recipes (0093): private to the client and their coach. No photo, no sharing.
+
+function refreshOwn(id?: string) {
+  revalidatePath("/app/food", "layout");
+  if (id) revalidatePath(`/app/food/recipes/${id}`);
+}
+
+/** Start a new recipe of their own, then open it to add the ingredients. */
+export async function createOwnRecipe(form: FormData) {
+  const { supabase, user, profile } = await requireProfile();
+  const title = z.string().trim().min(1).max(100).safeParse(form.get("title"));
+  if (!title.success) redirect("/app/food/recipes?error=title");
+  const { data, error } = await supabase
+    .from("recipes")
+    .insert({ title: title.data, owner_id: user.id, coach_id: profile.coach_id ?? null, share: "nobody" })
+    .select("id")
+    .single();
+  if (error || !data) redirect(`/app/food/recipes?error=${recipesNeedSql(error) ? "sql" : "save"}`);
+  refreshOwn();
+  redirect(`/app/food/recipes/${data.id}/edit?new=1`);
+}
+
+const ownInput = z.object({
+  id: uuid,
+  title: z.string().trim().min(1).max(100),
+  serves: z.number().min(0.5).max(24),
+  minutes: z.number().int().min(0).max(1440).nullable(),
+  tags: z.array(z.enum(RECIPE_TAGS)).max(RECIPE_TAGS.length),
+  method: z.string().max(6000).nullable(),
+  items: z.array(z.object({ food_id: uuid, grams: z.number().gt(0).max(20000) })).max(40),
+});
+
+/** Save a client's own recipe: name, servings, ingredients and method. */
+export async function saveOwnRecipe(input: z.input<typeof ownInput>): Promise<{ error?: string }> {
+  const { supabase, user } = await requireProfile();
+  const parsed = ownInput.safeParse(input);
+  if (!parsed.success) return { error: "Check the name, servings and amounts, then try again." };
+  const { id, items, ...fields } = parsed.data;
+  // RLS lets a client change only their own; the owner check here keeps a coach's library recipe out of it.
+  const { data, error } = await supabase
+    .from("recipes")
+    .update({ ...fields, method: fields.method?.trim() || null })
+    .eq("id", id)
+    .eq("owner_id", user.id)
+    .select("id");
+  if (error || !data?.length) return { error: "That didn't save. Please try again." };
+  await supabase.from("recipe_items").delete().eq("recipe_id", id);
+  if (items.length) {
+    const { error: itemErr } = await supabase.from("recipe_items").insert(items.map((it, position) => ({ recipe_id: id, food_id: it.food_id, grams: it.grams, position })));
+    if (itemErr) return { error: "The ingredients didn't save. Please try again." };
+  }
+  refreshOwn(id);
+  return {};
+}
+
+/** Delete one of their own recipes. Anything already logged from it stays in the diary. */
+export async function deleteOwnRecipe(form: FormData) {
+  const { supabase, user } = await requireProfile();
+  const id = uuid.safeParse(form.get("id"));
+  if (id.success) await supabase.from("recipes").delete().eq("id", id.data).eq("owner_id", user.id);
+  refreshOwn();
+  redirect("/app/food/recipes?deleted=1");
+}

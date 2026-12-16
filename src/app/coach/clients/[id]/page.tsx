@@ -5,6 +5,7 @@ import { requireCoach } from "@/lib/auth";
 import { ClientTabs } from "@/components/ClientTabs";
 import { StatusControl } from "@/components/StatusControl";
 import { ManageClient } from "@/components/ManageClient";
+import { ClientSignIn } from "@/components/ClientSignIn";
 import { NewInviteLink } from "@/components/NewInviteLink";
 import { adminClient } from "@/lib/supabase/admin";
 import { PdfDownload } from "@/components/PdfDownload";
@@ -101,6 +102,11 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             {authUser?.user_metadata?.source === "instagram" ? " · via Instagram" : ""}
           </span>
           <h1>{c.full_name || "No name yet"}</h1>
+          {authUser?.email ? (
+            <span className="muted small" style={{ overflowWrap: "anywhere" }}>
+              Signs in with {authUser.email}
+            </span>
+          ) : null}
         </div>
         <div className="ov-acts">
           {c.status !== "signing_up" ? <PdfDownload href={`/api/pdf?client=${c.id}&kind=full`} label="Download full plan" title="Full plan" /> : null}
@@ -216,6 +222,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                 </dd>
                 <dt>Mobile</dt>
                 <dd>{intake.phone ?? "–"}</dd>
+                <dt>Sign-in email</dt>
+                <dd style={{ overflowWrap: "anywhere" }}>{authUser?.email ?? "–"}</dd>
                 <dt>Height</dt>
                 <dd>{intake.height_cm ? `${intake.height_cm} cm` : "–"}</dd>
                 <dt>Starting weight</dt>
@@ -317,12 +325,21 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                 })}
               </dl>
             </Fold>
+            <Fold id="ov-signin" title="Sign-in help" sum="Reset link, new password or email">
+              <ClientSignIn id={c.id} email={authUser?.email ?? null} />
+            </Fold>
             <Fold id="ov-manage" title="Manage client" tone="danger" sum="End or delete">
               <ManageClient key={c.status} id={c.id} name={c.full_name ?? ""} status={c.status} bare />
             </Fold>
           </div>
         </>
       )}
+      {!intake ? (
+        <div className="card stack">
+          <h2 style={{ margin: 0 }}>Sign-in help</h2>
+          <ClientSignIn id={c.id} email={authUser?.email ?? null} />
+        </div>
+      ) : null}
       {!intake ? <ManageClient key={c.status} id={c.id} name={c.full_name ?? ""} status={c.status} /> : null}
     </div>
   );

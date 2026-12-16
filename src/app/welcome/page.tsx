@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { Brand } from "@/components/Brand";
+import { SignOutLink } from "@/components/AccountLinks";
 import { requireProfile } from "@/lib/auth";
 import { IntakeForm } from "./IntakeForm";
+import { TRIAL_OPEN } from "@/lib/trial";
 
 export default async function WelcomePage() {
   const { profile, user } = await requireProfile();
@@ -11,8 +13,11 @@ export default async function WelcomePage() {
   const firstName = (profile.full_name ?? "").split(" ")[0] || "there";
   return (
     <main className="narrow">
-      <Brand sub="COACHING" />
-      <IntakeForm firstName={firstName} start={user.user_metadata?.start === "trial" ? "trial" : user.user_metadata?.start === "self" ? "self" : "apply"} />
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <Brand sub="COACHING" />
+        <SignOutLink />
+      </div>
+      <IntakeForm firstName={firstName} start={user.user_metadata?.start === "trial" && TRIAL_OPEN ? "trial" : user.user_metadata?.start === "self" ? "self" : "apply"} />
     </main>
   );
 }

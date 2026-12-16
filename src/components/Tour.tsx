@@ -10,7 +10,8 @@ const PREFIX = "ic-tour-";
 const TOUR_EVENT = "ic-start-tour";
 
 type Step = { target?: string; title: string; body: string };
-type TourDef = { id: string; match: (path: string) => boolean; steps: Step[] };
+/** onDemand: a feature tour that only plays from a link (?tour=id), e.g. one the coach sends in a message (src/lib/tours.ts). */
+type TourDef = { id: string; match: (path: string) => boolean; steps: Step[]; onDemand?: boolean };
 
 const t = (k: string) => `[data-tour="${k}"]`;
 
@@ -107,6 +108,19 @@ const TOURS: TourDef[] = [
       { target: t("peak-days"), title: "Stick to the plan", body: "Follow it exactly. If anything feels off, message me before changing anything." },
     ],
   },
+  // ---- Feature tours, opened from a link in a message (src/lib/tours.ts) ----
+  {
+    id: "daily",
+    onDemand: true,
+    match: (p) => p === "/app",
+    steps: [
+      { title: "New: daily check-in", body: "Find it easier to note how each day went than remember the whole week? Here's a quick look. It takes 20 seconds." },
+      { target: t("home-daily"), title: "It lives on Home", body: "Tap Score today whenever suits, morning or night. About 30 seconds." },
+      { target: t("home-daily"), title: "A few quick taps", body: "Score nutrition, energy, sleep, stress, hunger, digestion and mood out of 10, and add a note if you like. Skip any you want. Tap Change to update it later in the day." },
+      { target: '.tabbar a[href="/app/checkin"]', title: "Gathered for your check-in", body: "On check-in day your scores start at the week's averages and your days are listed, so you won't repeat yourself. Change anything that doesn't sum up the week." },
+      { target: ".home-pen", title: "Up to you", body: "It's optional. Not for you? Hide the card with Edit home, and turn it back on any time." },
+    ],
+  },
 ];
 
 function key(id: string) {
@@ -151,24 +165,32 @@ export function Tour({ at }: { at?: string } = {}) {
   const path = at ?? pathname;
   const [run, setRun] = useState<{ id: string; steps: Step[]; i: number } | null>(null);
 
-  const start = useCallback((def: TourDef) => {
+  const start = useCallback((def: TourDef, fromLink = false) => {
     const steps = def.steps.filter((s) => !s.target || document.querySelector(s.target));
-    // Nothing to point at yet (no plan, no photos): try again next visit.
-    if (!steps.some((s) => s.target)) return;
+    // Nothing to point at yet (no plan, no photos): try again next visit. A tour they asked for always plays.
+    if (!steps.some((s) => s.target) && !fromLink) return;
     setRun({ id: def.id, steps, i: 0 });
   }, []);
 
   useEffect(() => {
     setRun(null);
-    const def = TOURS.find((d) => d.match(path));
-    if (!def || seen(def.id)) return;
+    // A tour link (?tour=daily) plays that tour, whether or not it's been seen.
+    const asked = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tour");
+    const linked = asked ? TOURS.find((d) => d.id === asked && d.onDemand && d.match(path)) : undefined;
+    if (asked) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("tour");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    const def = linked ?? TOURS.find((d) => !d.onDemand && d.match(path));
+    if (!def || (!linked && seen(def.id))) return;
     // Wait for the intro reel to close and the page to settle.
     let waited = 0;
     const timer = setInterval(() => {
       waited += 400;
       if (document.querySelector(".intro") || waited < 800) return;
       clearInterval(timer);
-      start(def);
+      start(def, !!linked);
     }, 400);
     return () => clearInterval(timer);
   }, [path, start]);
@@ -180,7 +202,7 @@ export function Tour({ at }: { at?: string } = {}) {
           localStorage.removeItem(key(d.id));
         } catch {}
       });
-      const def = TOURS.find((d) => d.match(path));
+      const def = TOURS.find((d) => !d.onDemand && d.match(path));
       if (def) start(def);
     };
     window.addEventListener(TOUR_EVENT, onStart);

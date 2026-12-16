@@ -66,6 +66,7 @@ export const AGREEMENT_PARTS: { title: string; intro?: string; sections: Agreeme
           "7.1 You can cancel any time from Billing in your app. Your plan runs to the end of the month you've paid for, then stops. No refunds for part months.",
           "7.2 We can end it with 30 days' notice, or straight away if you seriously break this agreement and don't put it right within 14 days of being asked.",
           "7.3 When it ends, you can export your clients' data for 30 days. After that we delete it under Part B.",
+          "7.4 If we stop providing the Service for any reason, including Impact Coaching closing down, we'll give you at least 30 days' written notice before it stops. During that time your app keeps running, and you can export your clients' data and everything you've created, or ask us to send you a copy (Part B, section 8). This applies however the agreement ends, including under 7.2.",
         ],
       },
       {
@@ -127,6 +128,7 @@ export const AGREEMENT_PARTS: { title: string; intro?: string; sections: Agreeme
         h: "8. When the agreement ends",
         p: [
           "For 30 days you can export Client Data or ask us for a copy. Then we delete it within 30 days and confirm in writing. Backup copies expire on their normal schedule and aren't used in the meantime.",
+          "If it ends because we stop providing the Service, you get at least 30 days' notice first (Part A, 7.4), with your app still running, before these 30 days start.",
         ],
       },
     ],

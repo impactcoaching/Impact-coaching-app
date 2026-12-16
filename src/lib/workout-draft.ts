@@ -129,4 +129,4 @@ export const hasProgress = (d: Draft) =>
   !!d.note.trim() ||
   !!d.added?.length ||
   !!Object.keys(d.swaps ?? {}).length ||
-  Object.values(d.extra ?? {}).some((n) => n > 0) || Object.values(d.rows).some((r) => r.done || r.weight || r.reps || r.int || r.video || r.uploading || r.parts.some((p) => p.weight || p.reps));
+  Object.values(d.extra ?? {}).some((n) => n !== 0) || Object.values(d.rows).some((r) => r.done || r.weight || r.reps || r.int || r.video || r.uploading || r.parts.some((p) => p.weight || p.reps));
