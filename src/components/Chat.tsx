@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { markRead, sendMessage } from "@/app/actions/checkins";
 import { uploadFile } from "@/lib/upload";
+import { MessageText } from "@/components/MessageText";
+import { TourLinkButton } from "@/components/TourLinkButton";
 
 export type ChatMessage = {
   id: string;
@@ -16,7 +18,24 @@ export type ChatMessage = {
 };
 
 /** One conversation between Adam and a client. New messages show up every 15 seconds while it's open. */
-export function Chat({ clientId, meId, otherName, messages, timeZone, readOnly }: { clientId: string; meId: string; otherName: string; messages: ChatMessage[]; timeZone?: string; readOnly?: boolean }) {
+export function Chat({
+  clientId,
+  meId,
+  otherName,
+  messages,
+  timeZone,
+  readOnly,
+  coach = false,
+}: {
+  clientId: string;
+  meId: string;
+  otherName: string;
+  messages: ChatMessage[];
+  timeZone?: string;
+  readOnly?: boolean;
+  /** The coach's side: tour links show as a preview, and the box has a tour link button. */
+  coach?: boolean;
+}) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +102,7 @@ export function Chat({ clientId, meId, otherName, messages, timeZone, readOnly }
                 </a>
               ) : null}
               {m.url && m.attachment_type === "video" ? <video src={m.url} controls playsInline preload="metadata" /> : null}
-              {m.body ? <p>{m.body}</p> : null}
+              {m.body ? <MessageText body={m.body} client={!coach} /> : null}
               <small suppressHydrationWarning>
                 {time(m.created_at)}
                 {mine && m.read_at ? " · Seen" : ""}
@@ -103,6 +122,7 @@ export function Chat({ clientId, meId, otherName, messages, timeZone, readOnly }
         <button className="iconbtn" type="button" data-tour="chat-attach" onClick={() => fileRef.current?.click()} aria-label="Add a photo or video" disabled={busy}>
           📎
         </button>
+        {coach ? <TourLinkButton onInsert={(t) => setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t))} /> : null}
         <textarea
           className="ctl"
           rows={1}

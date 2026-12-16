@@ -58,7 +58,7 @@ export function DailyCheckinCard({
 
   return (
     <>
-      <section className="card">
+      <section className="card" data-tour="home-daily">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
           <span className="eyebrow">Daily check-in</span>
           {count ? <span className="small muted">{count} day{count === 1 ? "" : "s"} this week</span> : null}
