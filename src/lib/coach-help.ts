@@ -844,11 +844,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
     intro: ["Telling clients about something new? Send a tour link. They tap View the tour in the message and their app opens with a short pop-up tour of that feature."],
     steps: [
       "To reach everyone at once, open Messages, then Scheduled, and tap Schedule a message, then All to pick every client (or choose a group chat). Pick a time a few minutes from now.",
-      "Write a line about it, then tap + tour link. The link is added on its own line.",
-      "For one client, tap the compass button beside the message box in their chat. It works in group chats too.",
+      "Write a line about it, then tap + tour link and pick a tour. The link is added on its own line.",
+      "For one client, tap the compass button beside the message box in their chat and pick a tour. It works in group chats too.",
     ],
     tips: [
-      "Tours so far: Daily check-in.",
+      "Pick from the list: the app section tours (getting around, Train, Food, Check-in, Messages, Progress photos, Peak week) and feature tours (daily check-in, weigh-in, water, habits, own workouts, swap an exercise, cardio and classes, food swaps, eating out, My recipes, shopping list, History, going away, Roadmap, Forms, Vault).",
+      "If a feature is switched off for that client, the link just opens their Home, so only send tours for features they have.",
       "In the chat you'll see the link as a pink Tour button. Clients see View the tour. An email copy shows the web address, which opens the same tour.",
       "Clients can watch a tour as often as they like. It plays on top of their own app, so nothing is changed.",
     ],

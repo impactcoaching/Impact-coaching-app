@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 // Each section has its own short tour, shown the first time a client opens it.
+// Any tour can also be opened from a link with ?tour=<id> (a coach sends these in messages: src/lib/tours.ts).
 // Steps whose target isn't on screen are left out (a client with no plan yet sees fewer).
 
 const PREFIX = "ic-tour-";
@@ -108,7 +109,7 @@ const TOURS: TourDef[] = [
       { target: t("peak-days"), title: "Stick to the plan", body: "Follow it exactly. If anything feels off, message me before changing anything." },
     ],
   },
-  // ---- Feature tours, opened from a link in a message (src/lib/tours.ts) ----
+  // ---- Feature tours, opened from a link in a message (src/lib/tours.ts). They never play on their own. ----
   {
     id: "daily",
     onDemand: true,
@@ -119,6 +120,152 @@ const TOURS: TourDef[] = [
       { target: t("home-daily"), title: "A few quick taps", body: "Score nutrition, energy, sleep, stress, hunger, digestion and mood out of 10, and add a note if you like. Skip any you want. Tap Change to update it later in the day." },
       { target: '.tabbar a[href="/app/checkin"]', title: "Gathered for your check-in", body: "On check-in day your scores start at the week's averages and your days are listed, so you won't repeat yourself. Change anything that doesn't sum up the week." },
       { target: ".home-pen", title: "Up to you", body: "It's optional. Not for you? Hide the card with Edit home, and turn it back on any time." },
+    ],
+  },
+  {
+    id: "weigh",
+    onDemand: true,
+    match: (p) => p === "/app",
+    steps: [
+      { target: t("home-weigh"), title: "Daily weigh-in", body: "Pop your weight in each morning, after the loo and before food, in the same clothes (or none)." },
+      { target: t("home-weigh"), title: "Watch the average", body: "Day to day weight jumps about with water, salt and food in your gut. The 7 day average is the number that matters, and it fills in your check-in for you." },
+    ],
+  },
+  {
+    id: "water",
+    onDemand: true,
+    match: (p) => p === "/app",
+    steps: [
+      { target: t("home-water"), title: "Water", body: "Tap +250, +500 or +750 as you drink through the day, or type another amount. The bar fills towards your target." },
+      { target: ".home-pen", title: "Not for you?", body: "Hide the card with Edit home if you'd rather not track it." },
+    ],
+  },
+  {
+    id: "habits",
+    onDemand: true,
+    match: (p) => p === "/app/habits",
+    steps: [
+      { title: "Your habits", body: "The small daily things I've set for you, the ones that add up to big results." },
+      { target: t("home-habits"), title: "Tick them off", body: "Tick a habit when it's done, or use minus and plus for ones you count, like glasses of water or coffees. Some are a goal to reach, some a limit to stay under." },
+      { title: "On Home too", body: "The ones I've pinned show on Home, so you can tick them off without coming here." },
+    ],
+  },
+  {
+    id: "own-workout",
+    onDemand: true,
+    match: (p) => p === "/app/train",
+    steps: [
+      { title: "Your own workouts", body: "Training somewhere new, or fancy an extra session? You can build and save your own." },
+      { target: 'a[href="/app/train/mine/new"]', title: "Build a workout", body: "Pick exercises from the library, add sets and reps, and save it. It sits here on Train, ready to start whenever you like." },
+      { target: 'a[href="/app/history"]', title: "Logged like any other", body: "Own workouts are logged set by set like your programme, and I can see them too." },
+    ],
+  },
+  {
+    id: "swap",
+    onDemand: true,
+    match: (p) => p === "/app/train",
+    steps: [
+      { title: "Swap an exercise", body: "Machine taken, or kit missing? You can swap an exercise for today only." },
+      { target: t("workout"), title: "Open a session", body: "Start the session as normal." },
+      { title: "Tap ⇄ Swap exercise", body: "It's under each exercise. You'll see the two best alternatives for the same muscles, or search for any other." },
+      { title: "Today only", body: "Your programme stays as it is for next time, and the swap is noted on your workout so I know what you did." },
+    ],
+  },
+  {
+    id: "cardio",
+    onDemand: true,
+    match: (p) => p === "/app/train",
+    steps: [
+      { target: t("cardio"), title: "Cardio", body: "Log a walk, run, bike or anything else: how long, how hard, and heart rate or distance if you have them." },
+      { target: t("classes"), title: "Gym classes", body: "Been to a class? Log it here and pick the type, so it counts towards your week." },
+      { title: "Steps", body: "If I've set you a step target, add your steps on Home each day." },
+    ],
+  },
+  {
+    id: "food-swap",
+    onDemand: true,
+    match: (p) => p === "/app/food",
+    steps: [
+      { target: t("meals"), title: "Your meals", body: "These are the meals I've planned for you." },
+      { target: t("swap"), title: "Swap a food", body: "Fancy something different? Tap Swap beside a food. You'll see a couple of recommended swaps, or search for any food, and the amount is worked out to keep the meal on target." },
+      { target: t("ate-this"), title: "Then log it", body: "Tap Ate this to log the meal in one go, swaps and all." },
+    ],
+  },
+  {
+    id: "eat-out",
+    onDemand: true,
+    match: (p) => p === "/app/food",
+    steps: [
+      { target: t("eat-out"), title: "Eating out", body: "Out for a meal? Snap a photo of the menu." },
+      { title: "Help choosing", body: "You'll get a few dishes from that menu that fit the rest of your day, with rough numbers so you can log it." },
+    ],
+  },
+  {
+    id: "recipes",
+    onDemand: true,
+    match: (p) => p === "/app/food/recipes",
+    steps: [
+      { title: "My recipes", body: "Make a recipe once and log it in two taps every time after. Ideal for batch cooking." },
+      { title: "Make a recipe", body: "Give it a name, add the ingredients for the whole thing (raw weights), and say how many portions it makes. The macros per portion are worked out for you." },
+      { title: "Log it", body: "On your Food page, add it to any meal like a food. Pick how many portions you ate." },
+      { title: "Private to you", body: "Only you and I can see your recipes." },
+    ],
+  },
+  {
+    id: "shopping",
+    onDemand: true,
+    match: (p) => p === "/app/food/shopping",
+    steps: [
+      { title: "Shopping list", body: "Your shopping list is made from your meal plan. Pick the days you're shopping for and it adds up the amounts." },
+      { target: "nav.seg", title: "Stock", body: "Switch to Stock to note what's in the cupboard. It goes down as you log meals, so the shopping list only shows what you need to buy." },
+    ],
+  },
+  {
+    id: "history",
+    onDemand: true,
+    match: (p) => p === "/app/history",
+    steps: [
+      { title: "Your history", body: "Everything you've logged, a week at a time: food, workouts set by set, cardio, steps and weigh-ins." },
+      { title: "Pick a day", body: "Tap a day in the week strip, or use Week before and Week after to look further back." },
+      { title: "Missed something?", body: "You can fill in a day you forgot from here, so your week adds up." },
+    ],
+  },
+  {
+    id: "holiday",
+    onDemand: true,
+    match: (p) => p === "/app/holiday",
+    steps: [
+      { title: "Going away?", body: "Set your dates here before you go." },
+      { title: "Training", body: "Pick where you'll train: a hotel gym, no gym, a full gym, or a rest week. Your workouts switch over for those dates." },
+      { title: "Food", body: "Keep tracking, keep it simple with just protein and steps, or enjoy it with no targets at all." },
+      { title: "Check-ins pause", body: "Check-ins pause while you're off and everything switches back when you're home. Enjoy it." },
+    ],
+  },
+  {
+    id: "roadmap",
+    onDemand: true,
+    match: (p) => p === "/app/roadmap",
+    steps: [
+      { title: "Your roadmap", body: "The plan from here to your goal, phase by phase, with the milestones along the way." },
+      { title: "It runs itself", body: "Your training, food and check-in switch over by themselves when each part starts." },
+    ],
+  },
+  {
+    id: "forms",
+    onDemand: true,
+    match: (p) => p === "/app/forms",
+    steps: [
+      { title: "Forms", body: "Now and then I'll send a short questionnaire. Anything waiting for you is listed here, and shows on Home too." },
+      { title: "Fill it in", body: "Open it, answer what you can and send it. You can save and finish later." },
+    ],
+  },
+  {
+    id: "vault",
+    onDemand: true,
+    match: (p) => p === "/app/vault",
+    steps: [
+      { title: "Your Vault", body: "Guides, videos, recipes and anything else I've shared with you, kept in folders." },
+      { title: "Have a look", body: "Open a folder to read or watch. New things are marked so you can spot them." },
     ],
   },
 ];
@@ -176,7 +323,7 @@ export function Tour({ at }: { at?: string } = {}) {
     setRun(null);
     // A tour link (?tour=daily) plays that tour, whether or not it's been seen.
     const asked = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tour");
-    const linked = asked ? TOURS.find((d) => d.id === asked && d.onDemand && d.match(path)) : undefined;
+    const linked = asked ? TOURS.find((d) => d.id === asked && d.match(path)) : undefined;
     if (asked) {
       const url = new URL(window.location.href);
       url.searchParams.delete("tour");
