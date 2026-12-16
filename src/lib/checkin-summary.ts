@@ -26,6 +26,8 @@ export type WeekSummary = {
   weight: { now: string; change: string } | null;
   sessions: { done: number; planned: number | null };
   steps: { average: number; target: number | null } | null;
+  /** Daily mini check-ins gathered into this one (0094). */
+  dailyDays: number;
   scores: ScoreLine[];
   /** True when nothing changed since last time, so the screen can say so. */
   scoresSame: boolean;
@@ -43,6 +45,8 @@ export type SummaryInput = {
   steps: number[];
   stepTarget: number | null;
   unit: WeightUnit;
+  /** Daily mini check-ins since the last check-in. */
+  dailyDays?: number;
 };
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -86,6 +90,7 @@ export function buildWeekSummary(i: SummaryInput): WeekSummary {
   // The best bit, in order of what's most worth a pat on the back.
   let best: string | null = null;
   if (i.sessionsPlanned && i.sessionsDone >= i.sessionsPlanned) best = "Every planned session done this week.";
+  else if ((i.dailyDays ?? 0) >= 7) best = "A daily check-in every day this week.";
   else if (i.stepTarget && loggedSteps.length >= 5 && loggedSteps.every((n) => n >= i.stepTarget!)) best = "Steps target hit every day you logged.";
   else {
     const top = moved.filter((s) => s.better && Math.abs(s.diff!) >= 2)[0];
@@ -96,6 +101,7 @@ export function buildWeekSummary(i: SummaryInput): WeekSummary {
     weight,
     sessions: { done: i.sessionsDone, planned: i.sessionsPlanned || null },
     steps,
+    dailyDays: i.dailyDays ?? 0,
     scores,
     scoresSame: compared.length > 0 && moved.length === 0,
     best,

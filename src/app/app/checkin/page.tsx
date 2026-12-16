@@ -15,6 +15,7 @@ import { PlanCheck } from "@/components/PlanCheck";
 import { loadPlanCheck } from "@/lib/plan-feedback-server";
 import { getBrand } from "@/lib/brand-server";
 import { checkinFormsFor } from "@/lib/forms-server";
+import { loadDailyWeek } from "@/lib/daily-checkin-server";
 
 export default async function CheckinPage({ searchParams }: { searchParams: Promise<{ break?: string }> }) {
   const { COACH_NAME } = await getBrand();
@@ -34,6 +35,8 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     checkinFormsFor(supabase, user.id),
   ]);
   // The weight box starts with their 7 day average from Home weigh-ins, when they have some.
+  // Daily mini check-ins since their last check-in (0094): scores start at the averages, notes are shown.
+  const daily = await loadDailyWeek(supabase, user.id, { after: (past?.[0]?.created_at as string | undefined) ?? null, upToDate: today });
   const avg7 = average((weighIns ?? []).map((w) => Number(w.weight_kg)));
 
   const videos = (past ?? []).map((c) => c.reply_video_path).filter((p): p is string => !!p);
@@ -94,6 +97,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
             lastWeight={past?.find((c) => c.weight_kg != null)?.weight_kg ?? null}
             weekAverage={avg7 != null ? Math.round(avg7 * 10) / 10 : null}
             forms={forms}
+            daily={daily}
             selfGuided
           />
         )}
@@ -146,7 +150,8 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         photosAllowed={photosAllowed}
         lastWeight={past?.find((c) => c.weight_kg != null)?.weight_kg ?? null}
         weekAverage={avg7 != null ? Math.round(avg7 * 10) / 10 : null}
-            forms={forms}
+        forms={forms}
+        daily={daily}
       />
       )}
 

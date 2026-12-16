@@ -1485,3 +1485,11 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .wg-scores dd.good { color: #6be3a4; }
 .wg-scores dd.bad { color: var(--pink-lite); }
 .wg-scores dd.same { color: var(--muted); }
+
+/* Daily mini check-in sheet: tighter score rows so all of them fit with little scrolling */
+.daily-q { gap: 4px; }
+.daily-q .scale button { min-height: 40px; font-size: 13px; }
+.daily-q .scale-ends { font-size: 11px; }
+.daily-gather { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid rgba(var(--pink-rgb), .35); border-radius: 12px; background: rgba(var(--pink-rgb), .06); }
+.daily-gather summary { cursor: pointer; color: var(--pink-hi); font-weight: 600; }
+.daily-days { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }

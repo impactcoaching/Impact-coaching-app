@@ -52,6 +52,7 @@ export const FEATURE_GROUPS = [
     name: "Check-ins and chat",
     items: [
       { key: "checkins", label: "Check-ins" },
+      { key: "daily", label: "Daily mini check-in", hint: "Quick scores each day, gathered into the check-in" },
       { key: "messages", label: "Messages" },
     ],
   },
