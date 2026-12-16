@@ -4,7 +4,7 @@ import { AccountLinks } from "@/components/AccountLinks";
 import { PlayNote } from "@/components/PlayNote";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
-import { PLANS, TRIAL_DAYS, bookingUrl, tenPercentOff } from "@/lib/trial";
+import { PLANS, TRIAL_DAYS, TRIAL_OPEN, bookingUrl, tenPercentOff } from "@/lib/trial";
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { RESULTS } from "@/lib/results";
 import { getBrand } from "@/lib/brand-server";
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { BRAND_NAME, COACH_NAME } = await getBrand();
   return {
     title: `Coaching with ${COACH_NAME} | ${BRAND_NAME}`,
-    description: `Training, food and habits, with plans written by ${COACH_NAME}. Two quick questions to find the right option, then try it free.`,
+    description: `Training, food and habits, with plans written by ${COACH_NAME}. Two quick questions to find the right option.`,
   };
 }
 
@@ -73,7 +73,7 @@ export default async function CoachingPage({ searchParams }: { searchParams: Pro
         </div>
       ) : null}
 
-      <OptionPicker plans={plans} coach={COACH_NAME} trialDays={TRIAL_DAYS} selfDays={SELF_GUIDED.freeDays} from={tag} />
+      <OptionPicker plans={plans} coach={COACH_NAME} trialDays={TRIAL_DAYS} trialOpen={TRIAL_OPEN} selfDays={SELF_GUIDED.freeDays} from={tag} />
 
       <div className="stack small muted" style={{ gap: 6 }}>
         <span>
@@ -93,10 +93,12 @@ export default async function CoachingPage({ searchParams }: { searchParams: Pro
 
       <div className="offer">
         <b>10%</b>
-        <span>Join coaching when your trial ends and save 10% on your first month, or pay 3 months up front and save 10% every month. One discount per client.</span>
+        <span>
+          {TRIAL_OPEN ? "Join coaching when your trial ends and save 10% on your first month, or pay 3 months up front and save 10% every month. One discount per client." : "Pay 3 months up front and save 10% every month."}
+        </span>
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        Coaching is paid by bank transfer in pounds. If you don&apos;t join after a trial, your account and data are deleted 30 days after it ends. See the{" "}
+        Coaching is paid by bank transfer in pounds.{TRIAL_OPEN ? " If you don't join after a trial, your account and data are deleted 30 days after it ends." : ""} See the{" "}
         <Link href="/privacy">privacy policy</Link>.
       </p>
       </div>

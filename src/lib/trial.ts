@@ -1,5 +1,11 @@
 // The 14-day free trial: lengths, prices and the joining offer, in one place.
 
+/**
+ * New free trials are closed (Adam, 16 Dec 2026). Nobody new can start one: trial links go to Apply instead.
+ * Clients already on a trial carry on as before. Set back to true to offer trials again.
+ */
+export const TRIAL_OPEN = false;
+
 export const TRIAL_DAYS = 14;
 /** Days after the trial ends before a trial account that didn't join is deleted. */
 export const DELETE_AFTER_DAYS = 30;

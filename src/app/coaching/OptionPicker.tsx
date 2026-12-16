@@ -16,7 +16,7 @@ export type PickPlan = {
 type Step = "list" | "q1" | "q2" | "result";
 
 /** "Which option suits you": two quick questions, then one recommended plan with the right sign-up button. */
-export function OptionPicker({ plans, coach, trialDays, selfDays, from }: { plans: PickPlan[]; coach: string; trialDays: number; selfDays: number; from: string }) {
+export function OptionPicker({ plans, coach, trialDays, trialOpen, selfDays, from }: { plans: PickPlan[]; coach: string; trialDays: number; trialOpen: boolean; selfDays: number; from: string }) {
   const [step, setStep] = useState<Step>("list");
   const [stage, setStage] = useState(false);
   const [pick, setPick] = useState<PickPlan["key"]>("lifestyle");
@@ -125,13 +125,17 @@ export function OptionPicker({ plans, coach, trialDays, selfDays, from }: { plan
             </ul>
             {plan.note ? <span className="muted small">{plan.note}</span> : null}
           </div>
-          <Link href={join(coached ? "trial" : "self")} className="btn primary block">
-            {coached ? `Try it free for ${trialDays} days` : `Start ${selfDays} days free`}
+          <Link href={join(coached ? (trialOpen ? "trial" : "apply") : "self")} className="btn primary block">
+            {coached ? (trialOpen ? `Try it free for ${trialDays} days` : "Apply for coaching") : `Start ${selfDays} days free`}
           </Link>
           <span className="small muted" style={{ textAlign: "center" }}>
-            {coached ? "No payment details needed." : `Card at the end, nothing taken for ${selfDays} days.`}
+            {coached
+              ? trialOpen
+                ? "No payment details needed."
+                : `${coach} reads your answers and builds your plan, usually within 2 working days.`
+              : `Card at the end, nothing taken for ${selfDays} days.`}
           </span>
-          {coached ? (
+          {coached && trialOpen ? (
             <Link href={join("apply")} className="small" style={{ textAlign: "center", padding: "6px 0" }}>
               Know it&apos;s for you? Skip the trial and apply
             </Link>
