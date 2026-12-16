@@ -8,6 +8,7 @@ import { PLANS, TRIAL_DAYS, TRIAL_OPEN, bookingUrl, tenPercentOff } from "@/lib/
 import { SELF_GUIDED } from "@/lib/self-guided";
 import { RESULTS } from "@/lib/results";
 import { getBrand } from "@/lib/brand-server";
+import { approxText, ratesFrom } from "@/lib/fx";
 import { OptionPicker, type PickPlan } from "./OptionPicker";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,11 +28,13 @@ export default async function CoachingPage({ searchParams }: { searchParams: Pro
   const tag = from === "ig" ? "&from=ig" : "";
   const book = bookingUrl();
   const [lifestyle, prep] = PLANS;
+  const rates = await ratesFrom("GBP");
+  const approx = (m: number) => approxText(m, rates, ["NZD", "AUD", "USD"]);
   const upfront = (m: number) => `Bank transfer, or £${tenPercentOff(m) * 3} for 3 months up front (£${tenPercentOff(m)} a month).`;
 
   const plans: PickPlan[] = [
-    { key: "prep", name: prep.name, monthly: prep.monthly, line: "Show booked? Me in your corner all the way to stage.", pay: upfront(prep.monthly), ticks: prep.includes, note: `Overseas: ${prep.approx} a month.` },
-    { key: "lifestyle", name: lifestyle.name, monthly: lifestyle.monthly, line: "Your own plan, weekly check-ins and video replies from me.", pay: upfront(lifestyle.monthly), ticks: lifestyle.includes, note: `Overseas: ${lifestyle.approx} a month.` },
+    { key: "prep", name: prep.name, monthly: prep.monthly, line: "Show booked? Me in your corner all the way to stage.", pay: upfront(prep.monthly), ticks: prep.includes, note: `Overseas: ${approx(prep.monthly)} a month.` },
+    { key: "lifestyle", name: lifestyle.name, monthly: lifestyle.monthly, line: "Your own plan, weekly check-ins and video replies from me.", pay: upfront(lifestyle.monthly), ticks: lifestyle.includes, note: `Overseas: ${approx(lifestyle.monthly)} a month.` },
     { key: "self", name: SELF_GUIDED.name, monthly: SELF_GUIDED.monthly, line: "My programmes and the full app, no one-to-one time.", pay: "Paid by card, cancel any time.", ticks: SELF_GUIDED.includes, note: SELF_GUIDED.excludes },
   ];
 

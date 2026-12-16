@@ -5,8 +5,6 @@ export const COACH_OFFER = {
   monthlyNzd: 109,
   /** Paid 12 months upfront (2 months free). Needs STRIPE_PRICE_COACH_ANNUAL in Stripe at the same amount. */
   yearlyNzd: 1090,
-  /** Rough conversions for coaches overseas. Stripe charges NZ$ and their bank converts it. */
-  approx: "about £49, A$96 or US$63",
   freeMonths: 1,
   clientsSetUp: 3,
 };
