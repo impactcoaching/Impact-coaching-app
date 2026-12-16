@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WeekGlance } from "@/components/WeekGlance";
 import { useRef, useState, useTransition } from "react";
 import { allowPhotos, submitCheckin, type CheckinResult } from "@/app/actions/checkins";
 import { takeBreak } from "@/app/actions/self-guided";
@@ -107,7 +108,7 @@ export function CheckinForm({
   /** The coach's own forms asked at every check-in (0088). */
   forms?: { id: string; title: string; questions: FormQuestion[] }[];
 }) {
-  const { COACH_NAME } = useBrand();
+  const { COACH_NAME, IS_IMPACT } = useBrand();
   const [unwell, setUnwell] = useState(false);
   const [weight, setWeight] = useState(weekAverage != null ? weekAverage.toFixed(1) : "");
   const [answers, setAnswers] = useState<Vals>({});
@@ -215,8 +216,9 @@ export function CheckinForm({
     return (
       <div className="card">
         <h2>Sent to {COACH_NAME}</h2>
+        {msg.summary ? <WeekGlance s={msg.summary} /> : null}
         <p className="muted" style={{ margin: 0 }}>
-          Thanks. {COACH_NAME} will go through it and reply here, usually within a day or two.
+          Thanks. {COACH_NAME} reads every check-in and will reply here{IS_IMPACT ? " within 24 hours" : ""}. Keep going with this week&apos;s plan in the meantime.
         </p>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <Link href="/app" className="btn primary">
