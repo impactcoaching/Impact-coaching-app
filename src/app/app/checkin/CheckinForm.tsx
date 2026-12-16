@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WeekGlance } from "@/components/WeekGlance";
 import { useRef, useState, useTransition } from "react";
 import { allowPhotos, submitCheckin, type CheckinResult } from "@/app/actions/checkins";
 import { takeBreak } from "@/app/actions/self-guided";
@@ -215,8 +216,9 @@ export function CheckinForm({
     return (
       <div className="card">
         <h2>Sent to {COACH_NAME}</h2>
+        {msg.summary ? <WeekGlance s={msg.summary} /> : null}
         <p className="muted" style={{ margin: 0 }}>
-          Thanks. {COACH_NAME} will go through it and reply here, usually within a day or two.
+          Thanks. {COACH_NAME} reads every check-in and will reply here, usually within a day or two. Keep going with this week&apos;s plan in the meantime.
         </p>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <Link href="/app" className="btn primary">

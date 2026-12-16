@@ -547,7 +547,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/messages/scheduled/nudge", label: "Open Check-in nudge" },
     covers: ["src/app/coach/messages/scheduled/nudge/page.tsx", "src/app/coach/clients/[id]/checkins/page.tsx", "src/app/actions/checkins.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-16",
   },
   // Training (week 2, 10 Dec 2026)
   {
@@ -749,9 +749,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Pick a Suggested check-in day, or leave it as Any day.",
       "Type your own questions, one per line, then tap Save settings.",
     ],
-    tips: ["For longer questionnaires, use Forms and add one to their check-in."],
-    covers: ["src/app/coach/clients/[id]/checkins/page.tsx", "src/lib/checkins.ts", "src/app/actions/checkins.ts"],
-    checked: "2026-12-10",
+    tips: [
+      "For longer questionnaires, use Forms and add one to their check-in.",
+      "Straight after sending, your client sees their week at a glance: weight change since last time, sessions done, average steps, which scores went up or down, and a best bit. It's worked out from their own numbers, so you don't need to reply instantly.",
+    ],
+    covers: ["src/app/coach/clients/[id]/checkins/page.tsx", "src/lib/checkins.ts", "src/app/actions/checkins.ts", "src/lib/checkin-summary.ts", "src/components/WeekGlance.tsx"],
+    checked: "2026-12-16",
   },
   {
     slug: "reply-checkin",

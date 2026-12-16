@@ -143,6 +143,7 @@ export const ARTICLES: HelpArticle[] = [
     keywords: "check-in checkin due when week reply photos",
     body: [
       "Fill it in on the Check-in tab. Honest answers help far more than perfect ones, so tell me how the week really went.",
+      "As soon as you send it, you'll see your week at a glance: your weight change, sessions done, steps and which scores went up or down.",
       "I read every one and reply, often with a video. Going away? Holiday mode pauses check-ins while you're off.",
     ],
     link: { href: "/app/checkin", label: "Go to Check-in" },
