@@ -341,7 +341,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/clients/new", label: "Add a client" },
     covers: ["src/app/coach/clients/new/AddClientForm.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/invite.ts", "src/components/InviteLink.tsx", "src/components/NewInviteLink.tsx", "src/lib/invite-days.ts", "src/app/actions/intake.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-16",
   },
   {
     slug: "add-clients-bulk",
@@ -378,7 +378,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["Nobody gets a plan until you accept them, so there's no rush and no risk."],
     covers: ["src/app/join/page.tsx", "src/app/welcome/IntakeForm.tsx"],
-    checked: "2026-12-09",
+    checked: "2026-12-16",
   },
   {
     slug: "review-sign-up",
