@@ -1497,7 +1497,4 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 /* Feature tour links in messages */
 .tour-link { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0; padding: 8px 12px; border-radius: 999px; background: linear-gradient(90deg, var(--pink), var(--pink-hi)); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
 span.tour-link { opacity: 0.85; }
-.tourpick { position: relative; display: inline-flex; }
-.tourpick-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20; display: flex; flex-direction: column; min-width: 180px; background: #141214; border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
-.tourpick-menu button { text-align: left; padding: 10px 12px; border-radius: 8px; background: none; border: 0; color: var(--fg); }
-.tourpick-menu button:hover { background: var(--surface-hi); }
+.tourpick-list { display: flex; flex-wrap: wrap; gap: 6px; }
