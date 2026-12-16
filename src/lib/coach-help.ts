@@ -276,7 +276,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/settings", label: "Open Settings" },
     covers: ["src/lib/features.ts", "src/components/FeatureSwitches.tsx", "src/app/coach/settings/page.tsx"],
-    checked: "2026-12-09",
+    checked: "2026-12-16",
   },
   {
     slug: "features-one-client",
@@ -754,6 +754,36 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Straight after sending, your client sees their week at a glance: weight change since last time, sessions done, average steps, which scores went up or down, and a best bit. It's worked out from their own numbers, so you don't need to reply instantly.",
     ],
     covers: ["src/app/coach/clients/[id]/checkins/page.tsx", "src/lib/checkins.ts", "src/app/actions/checkins.ts", "src/lib/checkin-summary.ts", "src/components/WeekGlance.tsx"],
+    checked: "2026-12-16",
+  },
+  {
+    slug: "daily-checkins",
+    title: "Daily mini check-ins",
+    category: "checkins",
+    keywords: "daily check-in mini quick scores every day energy mood sleep hunger stress note gathered averages",
+    intro: [
+      "Some clients find it easier to score each day than remember the whole week. A Daily check-in card on their Home takes about 30 seconds: the same 1-10 scores as the weekly check-in, plus an optional note.",
+      "On their check-in day it all comes together. The weekly check-in's scores start at the week's averages and their days are listed, so they don't repeat themselves.",
+    ],
+    steps: [
+      "Nothing to set up. It's on for every client unless you switch Daily mini check-in off in Settings, or for one client in their Features card.",
+      "Open the client, then Check-ins. Each check-in shows a Daily check-ins card: the average for each score, every day's score and their notes.",
+      "To see one day, open their Diary and pick the day.",
+    ],
+    tips: [
+      "It's optional for clients. They can hide the card with Edit home, and nothing reminds them or alerts you.",
+      "Entries count towards the next check-in they send, so their check-in day (set under Check-ins) is when the week is gathered up.",
+      "Clients can change their scores before sending, so the check-in is still their final word on the week.",
+    ],
+    link: { href: "/coach/clients", label: "Open a client" },
+    covers: [
+      "src/lib/daily-checkin.ts",
+      "src/lib/daily-checkin-server.ts",
+      "src/components/home/DailyCheckinCard.tsx",
+      "src/app/actions/daily-checkin.ts",
+      "src/app/coach/clients/[id]/checkins/page.tsx",
+      "src/app/coach/clients/[id]/diary/page.tsx",
+    ],
     checked: "2026-12-16",
   },
   {

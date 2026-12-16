@@ -8,6 +8,7 @@ import { classTypeLabel } from "@/lib/classes";
 import { dateIn } from "@/lib/training";
 import { loadWorkoutLogs, workoutLogExtras } from "@/lib/workout-logs-server";
 import { WorkoutLogCard } from "../WorkoutLogCard";
+import { DAILY_SCORES, cleanScores } from "@/lib/daily-checkin";
 
 type FoodRow = {
   id: string;
@@ -45,7 +46,7 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
   const week = weekOf(day);
   const base = `/coach/clients/${c.id}/diary`;
 
-  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, cardio, { data: steps }, { data: cplan }] = await Promise.all([
+  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, cardio, { data: steps }, { data: cplan }, { data: dailyRows }] = await Promise.all([
     supabase
       .from("food_logs")
       .select("id, log_date, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fibre_g, eating_out, created_at")
@@ -69,6 +70,8 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
       .then((r) => (r.data ?? []) as CardioLog[]),
     supabase.from("step_logs").select("log_date, steps").eq("client_id", id).gte("log_date", week.start).lte("log_date", week.end),
     supabase.from("cardio_plans").select("daily_steps").eq("client_id", id).maybeSingle(),
+    // Daily mini check-ins (0094). Before that SQL: none.
+    supabase.from("daily_checkins").select("log_date, scores, note").eq("client_id", id).gte("log_date", week.start).lte("log_date", week.end),
   ]);
 
   const { data: dayRows } = plan
@@ -115,6 +118,9 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
   const dayCardio = cardio.filter((l) => l.log_date === day);
   const daySteps = (steps ?? []).find((s) => s.log_date === day)?.steps as number | undefined;
   const stepTarget = (cplan?.daily_steps as number | null | undefined) ?? null;
+
+  const dailyRow = (dailyRows ?? []).find((r) => r.log_date === day);
+  const dailyScores = dailyRow ? cleanScores(dailyRow.scores) : {};
 
   const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
   const dnum = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDate();
@@ -168,6 +174,20 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
       </div>
 
       <h2 style={{ margin: "4px 0 -4px" }}>{dayLabel(day, today)}</h2>
+
+      {dailyRow ? (
+        <div className="card">
+          <h2>Daily check-in</h2>
+          <div className="ov-meals">
+            {DAILY_SCORES.filter((x) => dailyScores[x.key] != null).map((x) => (
+              <span key={x.key} style={{ paddingLeft: 9 }}>
+                {x.short} <b className="num">{dailyScores[x.key]}</b>
+              </span>
+            ))}
+          </div>
+          {dailyRow.note ? <p className="small" style={{ margin: 0 }}>“{dailyRow.note as string}”</p> : null}
+        </div>
+      ) : null}
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>

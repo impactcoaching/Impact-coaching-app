@@ -149,6 +149,19 @@ export const ARTICLES: HelpArticle[] = [
     link: { href: "/app/checkin", label: "Go to Check-in" },
   },
   {
+    slug: "daily-check-in",
+    title: "Daily check-in",
+    category: "plan",
+    plans: ["coached", "self"],
+    keywords: "daily check-in mini quick scores every day energy mood sleep note",
+    body: [
+      "Prefer to note how each day went rather than remember the whole week? Tap Score today on the Daily check-in card on Home. A few taps and an optional note, about 30 seconds.",
+      "When you do your main check-in, your scores start at your averages from those days and your days are listed, so you don't repeat yourself. Change any score that doesn't sum up the week.",
+      "It's optional. Don't want it? Hide the card with Edit home.",
+    ],
+    link: { href: "/app", label: "Go to Home" },
+  },
+  {
     slug: "forms",
     title: "Forms to fill in",
     category: "plan",

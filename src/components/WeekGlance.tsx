@@ -5,6 +5,7 @@ export function WeekGlance({ s }: { s: WeekSummary }) {
   const tiles = [
     s.weight ? { big: s.weight.now, small: s.weight.change } : null,
     { big: s.sessions.planned ? `${s.sessions.done} of ${s.sessions.planned}` : `${s.sessions.done}`, small: s.sessions.planned ? "sessions done" : s.sessions.done === 1 ? "workout logged" : "workouts logged" },
+    s.dailyDays ? { big: `${s.dailyDays}`, small: s.dailyDays === 1 ? "daily check-in" : "daily check-ins" } : null,
     s.steps ? { big: s.steps.average.toLocaleString("en-GB"), small: s.steps.target ? `steps a day (target ${s.steps.target.toLocaleString("en-GB")})` : "steps a day" } : null,
   ].filter((t): t is { big: string; small: string } => !!t);
   return (
