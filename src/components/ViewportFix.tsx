@@ -2,16 +2,22 @@
 
 import { useEffect } from "react";
 
-// iPhone home-screen app bug (iOS 26, also seen on 17/18 in standalone mode): after the keyboard
-// opens and closes, the page can stay "shrunk" to the height it had with the keyboard up. Anything
-// pinned to the bottom (tab bar, rest timer, workout bar) then floats in the middle of the screen
-// with the workout showing underneath it.
+// Keeps the bars pinned to the bottom of the screen (tab bar, rest timer, workout bar, video bubble) where the
+// person can see and tap them on iPhones. Two separate iOS bugs move them:
 //
-// After a field loses focus we check whether the page is still shorter than it was before the
-// keyboard. If so we make the phone measure again (hide and show the page in the same frame, so
-// nothing flickers). If it is still short after that, --vp-lag holds the missing height and the
-// bottom bars in globals.css drop by that much, so they sit at the real bottom of the screen.
-// On a normal phone or computer --vp-lag stays 0 and nothing changes.
+// 1. iOS 26 (Safari and the home-screen app): after the keyboard closes, the visible part of the page can stay
+//    shifted from the area the phone pins "fixed" things to (visualViewport.offsetTop stays above 0). The bars
+//    then float up the screen or slide partly off the bottom, where they can't be tapped.
+//    Fix: measure where a pinned-to-bottom marker really is against the bottom of what's visible, and move the
+//    bars by the difference.
+//
+// 2. Home-screen app (iOS 17 onwards): after the keyboard opens and closes, the whole page can stay "shrunk" to
+//    the height it had with the keyboard up, so the bars sit in the middle of the screen.
+//    Fix: make the phone measure again (hide and show the page in one frame, nothing flickers). If it is still
+//    short, drop the bars by the missing height, never by more than the screen has room for.
+//
+// --vp-lag holds the correction (positive moves the bars down, negative up). globals.css uses it on every bottom
+// bar. On a computer, an Android phone or an iPhone without the bugs it stays 0 and nothing changes.
 
 const EDITABLE = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="range"]), textarea, select, [contenteditable="true"]';
 
@@ -20,30 +26,69 @@ export function ViewportFix() {
     if (typeof window === "undefined") return;
     // Touch screens only: on a computer a smaller window is the person resizing it, not a bug.
     if (!window.matchMedia("(pointer: coarse)").matches) return;
-    // Home-screen app only: in the Safari browser the address bar grows and shrinks the page on
-    // purpose as you scroll, and the bars must follow it.
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (!standalone) return;
+    const vv = window.visualViewport;
 
     const root = document.documentElement;
+    // An invisible marker pinned to the bottom, so we can see where the phone actually puts pinned things.
+    const probe = document.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    Object.assign(probe.style, { position: "fixed", left: "0", bottom: "0", width: "1px", height: "0", visibility: "hidden", pointerEvents: "none" });
+    document.body.appendChild(probe);
+
     let width = window.innerWidth;
     let tallest = window.innerHeight;
+    let shrink = 0; // bug 2: px the home-screen app is stuck short by
     let lag = 0;
+    let frame = 0;
+    // Bug 1 only follows the keyboard. Until a field has been used, leave the bars exactly where the phone puts
+    // them, so Safari's own address bar movement while scrolling is never second-guessed.
+    let keyboardUsed = false;
     const timers: number[] = [];
 
-    const setLag = (px: number) => {
-      const next = px > 40 ? Math.round(px) : 0;
+    const typing = () => {
+      const el = document.activeElement;
+      return !!el && el instanceof HTMLElement && el.matches(EDITABLE);
+    };
+
+    // The most a home-screen app page can ever be: the screen height in this orientation.
+    const screenMax = () => {
+      const portrait = window.innerHeight >= window.innerWidth;
+      const s = window.screen;
+      return portrait ? Math.max(s.width, s.height) : Math.min(s.width, s.height);
+    };
+
+    // Bug 1: how far the bottom of what's visible is from where pinned things sit. 0 when they agree.
+    const gap = () => {
+      if (!vv || !keyboardUsed || typing()) return 0;
+      // Pinch-zoomed in: the bars should stay put while the person looks round.
+      if (Math.abs(vv.scale - 1) > 0.01) return 0;
+      const pinned = probe.getBoundingClientRect().bottom;
+      const visible = vv.offsetTop + vv.height;
+      const d = visible - pinned;
+      // Ignore rounding, and anything too big to be this bug.
+      if (Math.abs(d) < 3 || Math.abs(d) > window.innerHeight * 0.45) return 0;
+      return d;
+    };
+
+    const apply = () => {
+      frame = 0;
+      const next = Math.round(typing() ? 0 : gap() + shrink);
       if (next === lag) return;
       lag = next;
       if (lag) root.style.setProperty("--vp-lag", `${lag}px`);
       else root.style.removeProperty("--vp-lag");
     };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(apply);
+    };
 
-    const typing = () => {
-      const el = document.activeElement;
-      return !!el && el instanceof HTMLElement && el.matches(EDITABLE);
+    const setShrink = (px: number) => {
+      // Never more than the screen has room for, so the bars can't be pushed off the bottom.
+      const room = Math.max(0, screenMax() - window.innerHeight);
+      shrink = px > 40 ? Math.min(px, room) : 0;
     };
 
     const onResize = () => {
@@ -51,12 +96,13 @@ export function ViewportFix() {
         // Turned the phone round: start again.
         width = window.innerWidth;
         tallest = window.innerHeight;
-        setLag(0);
-        return;
+        shrink = 0;
+      } else if (!typing()) {
+        tallest = Math.min(Math.max(tallest, window.innerHeight), screenMax());
+        // The page grew back by itself: less (or no) correction needed.
+        if (shrink) setShrink(tallest - window.innerHeight);
       }
-      if (!typing()) tallest = Math.max(tallest, window.innerHeight);
-      // The page grew back by itself: no correction needed any more.
-      if (lag && !typing()) setLag(tallest - window.innerHeight);
+      schedule();
     };
 
     const remeasure = () => {
@@ -68,29 +114,33 @@ export function ViewportFix() {
       void body.offsetHeight;
       body.style.display = was;
       void body.offsetHeight;
+      // Scrolling to where we already are also nudges iOS 26 into lining the visible area back up.
       window.scrollTo(x, y);
     };
 
     const check = (fix: boolean) => {
       if (typing()) return;
-      const short = tallest - window.innerHeight;
-      if (short <= 40) {
-        setLag(0);
-        return;
+      if (standalone && tallest - window.innerHeight > 40) {
+        if (fix) remeasure();
+        setShrink(tallest - window.innerHeight);
+      } else {
+        if (fix && gap()) window.scrollTo(window.scrollX, window.scrollY);
+        shrink = 0;
       }
-      if (fix) remeasure();
-      setLag(tallest - window.innerHeight);
+      apply();
     };
 
     const onFocusOut = () => {
-      // The keyboard takes a moment to slide away; check as it settles and once more after.
+      keyboardUsed = true;
+      // The keyboard takes a moment to slide away; check as it settles and twice more after.
       timers.push(window.setTimeout(() => check(true), 200));
       timers.push(window.setTimeout(() => check(false), 700));
+      timers.push(window.setTimeout(() => check(false), 1500));
     };
 
     const onFocusIn = () => {
       // Keyboard coming up: let the phone lay out as normal while typing.
-      if (typing()) setLag(0);
+      if (typing()) apply();
     };
 
     const onShow = () => {
@@ -98,17 +148,26 @@ export function ViewportFix() {
     };
 
     window.addEventListener("resize", onResize);
+    vv?.addEventListener("resize", schedule);
+    vv?.addEventListener("scroll", schedule);
+    window.addEventListener("scroll", schedule, { passive: true });
     document.addEventListener("focusout", onFocusOut);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("pageshow", onShow);
+    schedule();
     return () => {
       window.removeEventListener("resize", onResize);
+      vv?.removeEventListener("resize", schedule);
+      vv?.removeEventListener("scroll", schedule);
+      window.removeEventListener("scroll", schedule);
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("visibilitychange", onShow);
       window.removeEventListener("pageshow", onShow);
       timers.forEach((t) => window.clearTimeout(t));
+      if (frame) window.cancelAnimationFrame(frame);
+      probe.remove();
       root.style.removeProperty("--vp-lag");
     };
   }, []);
