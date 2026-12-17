@@ -16,7 +16,7 @@ import { loadDaySessions, usualDays } from "@/lib/training-days-server";
 import { canSwapUpperLower } from "@/lib/training-days";
 import { workoutDays } from "@/lib/training";
 import { WEEKDAYS } from "@/lib/cardio";
-import { AiDraft } from "@/components/AiDraft";
+import { AiDraft, AiRevise } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
 import { copyTargets, templateChoices } from "@/lib/templates-server";
@@ -26,7 +26,7 @@ import { loadWorkoutLogs, workoutLogExtras } from "@/lib/workout-logs-server";
 import { WorkoutLogCard } from "../WorkoutLogCard";
 import { autoCooldown, autoWarmup, blockSetting, readWarmSettings } from "@/lib/warmups";
 
-export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; copied?: string; missing?: string; cardio?: string; log?: string }> }) {
+export default async function TrainingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ w?: string; drafted?: string; revised?: string; copied?: string; missing?: string; cardio?: string; log?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
@@ -106,6 +106,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
       <h1>{c.full_name || "Client"}</h1>
       <ClientTabs id={c.id} active="training" self={self} />
       {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check every session, then make it live when you&apos;re happy.</p> : null}
+      {sp.revised ? <p className="alert ok small" style={{ margin: 0 }}>Revised. Have a look over it.</p> : null}
 
       <CopiedNote name={sp.copied} missing={sp.missing} cardio={sp.cardio} what="programme" />
 
@@ -141,6 +142,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
               </form>
             </div>
             <ProgrammeEdit id={prog.id} name={prog.name} notes={prog.notes} first={first} />
+            {aiEnabled() && workouts?.length ? <AiRevise key={sp.revised ?? "r"} programmeId={prog.id} workoutId={current?.id} live={!!prog.is_live} first={first} /> : null}
             <div className="wtabs">
               {(workouts ?? []).map((w) => (
                 <Link key={w.id} href={`/coach/clients/${c.id}/training?w=${w.id}`} aria-current={w.id === current?.id ? "page" : undefined}>
@@ -191,7 +193,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
           {current ? (
             <>
               <Builder
-                key={current.id}
+                key={`${current.id}-${sp.revised ?? ""}`}
                 workoutId={current.id}
                 workoutName={current.name}
                 initial={(plan ?? []) as unknown as PlanExercise[]}

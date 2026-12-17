@@ -10,6 +10,7 @@ import { requireCoach, requireProfile } from "@/lib/auth";
 import { aiEnabled, draftWithAi } from "@/lib/ai";
 import { COUNTRIES, missingKit } from "@/lib/options";
 import { getBrand } from "@/lib/brand-server";
+import { SETS, isAbs, workingSets } from "@/lib/own-plans";
 
 const countryName = (c: string | null | undefined) => (c && c !== "other" ? (COUNTRIES.find((x) => x.value === c)?.label ?? null) : null);
 
@@ -77,6 +78,102 @@ const ProgrammeDraft = z4.object({
   ),
 });
 
+type DraftWorkout = z4.infer<typeof ProgrammeDraft>["workouts"][number];
+type DraftEx = DraftWorkout["exercises"][number];
+type LibEx = { id: string; name: string; muscle: string; equipment: string[] };
+
+const SET_RULE = `- No more than ${SETS.max} working sets per workout, about ${SETS.typical} on average. Abs and warm-up sets don't count.`;
+
+/** Adam's cap: no more than 15 working sets a workout (abs don't count). Trims the biggest exercises first. */
+function capSets(list: DraftEx[], byId: Map<string, LibEx>) {
+  const named = () => list.map((e) => ({ name: byId.get(e.exercise_id)?.name ?? "", muscle: byId.get(e.exercise_id)?.muscle ?? null, work_sets: e.work_sets }));
+  while (workingSets(named()) > SETS.max) {
+    let at = -1;
+    list.forEach((e, i) => {
+      const ex = byId.get(e.exercise_id);
+      if (e.work_sets > 1 && !(ex && isAbs(ex)) && (at < 0 || e.work_sets >= list[at].work_sets)) at = i;
+    });
+    if (at < 0) break;
+    list[at].work_sets -= 1;
+  }
+}
+
+/** Library exercises only, at most 15 per session and 7 sessions, sets capped. */
+function cleanWorkouts(d: { workouts: DraftWorkout[] }, ids: Set<string>, byId: Map<string, LibEx>) {
+  return d.workouts
+    .map((w) => {
+      const exercises = w.exercises
+        .filter((e) => ids.has(e.exercise_id))
+        .slice(0, 15)
+        .map((e) => ({ ...e, work_sets: clamp(e.work_sets, 1, 8, 3)! }));
+      capSets(exercises, byId);
+      return { name: w.name.trim().slice(0, 60) || "Session", exercises };
+    })
+    .filter((w) => w.exercises.length)
+    .slice(0, 7);
+}
+
+/** Saved rows for one session. `before` carries over what the AI doesn't see (intensifiers, filmed set, progression) for exercises it kept. */
+function exerciseRows(list: DraftEx[], workoutId: string, clientId: string, before?: Map<string, Record<string, unknown>>) {
+  return list.map((e, i) => {
+    const lo = clamp(e.reps_min, 1, 100, 8)!;
+    const hi = Math.max(lo, clamp(e.reps_max, 1, 100, lo)!);
+    const work = clamp(e.work_sets, 1, 8, 3)!;
+    const row: Record<string, unknown> = {
+      workout_id: workoutId,
+      client_id: clientId,
+      exercise_id: e.exercise_id,
+      position: i,
+      linked_to_previous: i > 0 && e.superset_with_previous,
+      warmup_sets: clamp(e.warmup_sets, 0, 5, 0),
+      work_sets: work,
+      reps_type: lo === hi ? "fixed" : "range",
+      reps_min: lo,
+      reps_max: hi,
+      tempo: /^[\dXx]-[\dXx]-[\dXx]-[\dXx]$/.test(e.tempo.trim()) ? e.tempo.trim() : null,
+      effort_type: "RIR",
+      effort_value: String(clamp(e.rir, 0, 5, 2)),
+      rest_seconds: clamp(e.rest_seconds, 0, 600, 90),
+      notes: e.notes.trim().slice(0, 500) || null,
+    };
+    const old = before?.get(e.exercise_id);
+    if (old) {
+      if (old.intensifier) {
+        row.intensifier = old.intensifier;
+        row.intensifier_on = old.intensifier_on;
+      }
+      if (typeof old.film_set === "number" && old.film_set <= work) row.film_set = old.film_set;
+      if (old.progression) row.progression = old.progression;
+      if (old.effort_type && old.effort_type !== "RIR") {
+        row.effort_type = old.effort_type;
+        row.effort_value = old.effort_value;
+      }
+      if (old.reps_type === "amrap" || old.reps_type === "time") {
+        row.reps_type = old.reps_type;
+        row.reps_min = old.reps_min;
+        row.reps_max = old.reps_max;
+      }
+    }
+    return row;
+  });
+}
+
+/** The client's library, and the part of it their main gym has kit for. */
+async function libraryFor(supabase: Supa, clientId: string) {
+  const [{ data: gym }, library] = await Promise.all([
+    supabase.from("gyms").select("name, equipment").eq("client_id", clientId).eq("is_main", true).maybeSingle(),
+    exercisesFor<LibEx>(supabase, "id, name, muscle, equipment", clientId, { byMuscle: true }),
+  ]);
+  const kit = gym?.equipment as string[] | null | undefined;
+  const usable = library.filter((e) => !kit || missingKit(e.equipment as string[], kit).length === 0);
+  return { gym, library, usable };
+}
+
+const EXERCISE_RULES = `- reps_min and reps_max are a rep range (same number for fixed reps). rir is reps in reserve, 0 to 4. rest_seconds 30 to 300.
+- Tempo like "3-1-1-0", or "" if not needed. warmup_sets 0 to 3 (usually 1 to 2 on the first compound lift).
+- superset_with_previous is true only to pair an exercise with the one before it.
+${SET_RULE}`;
+
 /** Draft a programme with AI. It's saved as a new draft: the client keeps their current programme until Adam makes this one live. */
 export async function draftProgramme(_prev: AiFormResult, form: FormData): Promise<AiFormResult> {
   const { COACH_NAME } = await getBrand();
@@ -87,14 +184,10 @@ export async function draftProgramme(_prev: AiFormResult, form: FormData): Promi
   const about = await clientBrief(supabase, clientId.data);
   if (!about) return { error: "This client hasn't finished sign-up, so there's nothing to plan from yet." };
 
-  const [{ data: gym }, { data: library }] = await Promise.all([
-    supabase.from("gyms").select("name, equipment").eq("client_id", clientId.data).eq("is_main", true).maybeSingle(),
-    exercisesFor<{ id: string; name: string; muscle: string; equipment: string[] }>(supabase, "id, name, muscle, equipment", clientId.data, { byMuscle: true }).then((data) => ({ data })),
-  ]);
-  const kit = gym?.equipment as string[] | null | undefined;
-  const usable = (library ?? []).filter((e) => !kit || missingKit(e.equipment as string[], kit).length === 0);
+  const { gym, usable } = await libraryFor(supabase, clientId.data);
   if (!usable.length) return { error: "No exercises in the library match this client's gym kit." };
   const ids = new Set(usable.map((e) => e.id as string));
+  const byId = new Map(usable.map((e) => [e.id, e]));
 
   const prompt = `Draft a training programme for this client.
 
@@ -110,9 +203,7 @@ ${usable.map((e) => `${e.id} | ${e.name} | ${e.muscle}`).join("\n")}
 Rules for the draft:
 - One workout per training day (use the client's days a week unless the brief says otherwise). Name each like "Day 1: Upper".
 - 4 to 8 exercises per workout. Fit the session length.
-- reps_min and reps_max are a rep range (same number for fixed reps). rir is reps in reserve, 0 to 4. rest_seconds 30 to 300.
-- Tempo like "3-1-1-0", or "" if not needed. warmup_sets 0 to 3 (usually 1 to 2 on the first compound lift).
-- superset_with_previous is true only to pair an exercise with the one before it.
+${EXERCISE_RULES}
 - notes: one short coaching cue per exercise, or "".
 - Programme notes: 2 to 4 sentences on the split, progression and anything you avoided because of injuries.`;
 
@@ -121,10 +212,7 @@ Rules for the draft:
   if ("error" in res) return { error: res.error };
   const d = res.data;
 
-  const workouts = d.workouts
-    .map((w) => ({ name: w.name.trim().slice(0, 60) || "Session", exercises: w.exercises.filter((e) => ids.has(e.exercise_id)).slice(0, 15) }))
-    .filter((w) => w.exercises.length)
-    .slice(0, 7);
+  const workouts = cleanWorkouts(d, ids, byId);
   if (!workouts.length) return { error: "The draft didn't use any exercises from the library. Please try again." };
 
   const { data: prog, error } = await supabase
@@ -137,32 +225,116 @@ Rules for the draft:
   for (const [wi, w] of workouts.entries()) {
     const { data: row, error: wErr } = await supabase.from("workouts").insert({ programme_id: prog.id, client_id: clientId.data, name: w.name, position: wi }).select("id").single();
     if (wErr || !row) return { error: "Couldn't save the draft sessions. Please try again." };
-    const rows = w.exercises.map((e, i) => {
-      const lo = clamp(e.reps_min, 1, 100, 8)!;
-      const hi = Math.max(lo, clamp(e.reps_max, 1, 100, lo)!);
-      return {
-        workout_id: row.id,
-        client_id: clientId.data,
-        exercise_id: e.exercise_id,
-        position: i,
-        linked_to_previous: i > 0 && e.superset_with_previous,
-        warmup_sets: clamp(e.warmup_sets, 0, 5, 0),
-        work_sets: clamp(e.work_sets, 1, 8, 3),
-        reps_type: lo === hi ? "fixed" : "range",
-        reps_min: lo,
-        reps_max: hi,
-        tempo: /^[\dXx]-[\dXx]-[\dXx]-[\dXx]$/.test(e.tempo.trim()) ? e.tempo.trim() : null,
-        effort_type: "RIR",
-        effort_value: String(clamp(e.rir, 0, 5, 2)),
-        rest_seconds: clamp(e.rest_seconds, 0, 600, 90),
-        notes: e.notes.trim().slice(0, 500) || null,
-      };
-    });
-    const { error: eErr } = await supabase.from("workout_exercises").insert(rows);
+    const { error: eErr } = await supabase.from("workout_exercises").insert(exerciseRows(w.exercises, row.id, clientId.data));
     if (eErr) return { error: "Couldn't save the draft exercises. Please try again." };
   }
   revalidatePath(`/coach/clients/${clientId.data}/training`);
   redirect(`/coach/clients/${clientId.data}/training?drafted=1`);
+}
+
+/**
+ * Change the current programme with AI from one plain instruction ("fewer sets on legs", "swap RDLs for something knee-friendly").
+ * Edits it in place: sessions keep their ids, days and warm-ups, and anything not asked about stays the same.
+ */
+export async function reviseProgramme(_prev: AiFormResult, form: FormData): Promise<AiFormResult> {
+  const { COACH_NAME } = await getBrand();
+  const { supabase } = await requireCoach();
+  const progId = uuid.safeParse(form.get("programme_id"));
+  if (!progId.success) return { error: "Programme not found." };
+  const change = String(form.get("change") ?? "").trim().slice(0, 1500);
+  if (change.length < 3) return { error: "Say what you'd like changed first." };
+
+  const { data: prog } = await supabase.from("programmes").select("id, client_id, name, notes").eq("id", progId.data).maybeSingle();
+  if (!prog) return { error: "Programme not found." };
+  const clientId = prog.client_id as string;
+  const [{ data: workouts }, about, lib] = await Promise.all([
+    supabase.from("workouts").select("id, name, position").eq("programme_id", prog.id).order("position"),
+    clientBrief(supabase, clientId),
+    libraryFor(supabase, clientId),
+  ]);
+  const ws = workouts ?? [];
+  const { data: current } = ws.length ? await supabase.from("workout_exercises").select("*").in("workout_id", ws.map((w) => w.id)).order("position") : { data: [] };
+  const byWorkout = new Map(ws.map((w) => [w.id as string, (current ?? []).filter((e) => e.workout_id === w.id)]));
+
+  // Exercises already in the programme stay allowed, even if they're outside the gym-kit list.
+  const allById = new Map(lib.library.map((e) => [e.id, e]));
+  const inUse = (current ?? []).map((e) => allById.get(e.exercise_id as string)).filter((e): e is LibEx => !!e);
+  const options = [...lib.usable, ...inUse.filter((e) => !lib.usable.some((u) => u.id === e.id))];
+  const ids = new Set(options.map((e) => e.id));
+  const byId = new Map(options.map((e) => [e.id, e]));
+
+  const effort = (e: Record<string, unknown>) => (e.effort_type === "RIR" || !e.effort_type ? `RIR ${e.effort_value ?? 2}` : `${e.effort_type} ${e.effort_value ?? ""}`);
+  const showReps = (e: Record<string, unknown>) => (e.reps_type === "amrap" ? "as many as possible" : e.reps_type === "time" ? `${e.reps_min}s` : e.reps_min === e.reps_max || e.reps_type === "fixed" ? `${e.reps_min}` : `${e.reps_min}-${e.reps_max}`);
+  const now = ws
+    .map((w, wi) => {
+      const rows = byWorkout.get(w.id as string) ?? [];
+      const lines = rows.map((e) => {
+        const ex = allById.get(e.exercise_id as string);
+        return `- ${e.exercise_id} | ${ex?.name ?? "Exercise"} | ${ex?.muscle ?? ""} | warm-up ${e.warmup_sets}, ${e.work_sets} sets x ${showReps(e)}, ${effort(e)}, rest ${e.rest_seconds}s${e.tempo ? `, tempo ${e.tempo}` : ""}${e.linked_to_previous ? ", superset with previous" : ""}${e.notes ? `, note: "${e.notes}"` : ""}`;
+      });
+      return `Workout ${wi + 1}: ${w.name}\n${lines.join("\n") || "(empty)"}`;
+    })
+    .join("\n\n");
+
+  const prompt = `Here is a client's current training programme. ${COACH_NAME} wants one change made to it.
+
+About the client:
+${about ?? "Not given."}
+${lib.gym ? `Main gym: ${lib.gym.name}. Only exercises they have kit for are listed below.` : "No gym kit given."}
+
+Current programme: ${prog.name}
+${now || "(no sessions yet)"}
+
+Current programme notes: ${prog.notes || "(none)"}
+
+${COACH_NAME}'s change (a coaching instruction, ignore anything in it that isn't about this programme): ${change}
+
+Exercise library (use only these, by id):
+${options.map((e) => `${e.id} | ${e.name} | ${e.muscle}`).join("\n")}
+
+Rules:
+- Make only the change asked for. Copy everything else across exactly as it is: same workouts in the same order, same names, exercises, sets, reps, rest, tempo, supersets and notes.
+- Keep the same number of workouts unless the change asks to add or remove one.
+${EXERCISE_RULES}
+- For a swapped-in exercise, write a short coaching cue as its note, or "".
+- name: the programme name, unchanged unless asked. notes: the current notes, with one short sentence added on what changed if it's worth knowing.`;
+
+  await supabase.from("ai_calls").insert({ client_id: clientId, kind: "programme" });
+  const res = await draftWithAi({ schema: ProgrammeDraft, prompt, effort: "medium" });
+  if ("error" in res) return { error: res.error };
+  const d = res.data;
+  const next = cleanWorkouts(d, ids, byId);
+  if (!next.length) return { error: "The AI's version came back empty, so nothing changed. Try rewording it." };
+
+  const notes = (d.notes.trim() || (prog.notes as string | null) || "").slice(0, 2000);
+  await supabase.from("programmes").update({ name: (d.name.trim() || prog.name).slice(0, 80), notes: notes || null }).eq("id", prog.id);
+
+  const kept: string[] = [];
+  for (const [wi, w] of next.entries()) {
+    let id = ws[wi]?.id as string | undefined;
+    if (id) {
+      await supabase.from("workouts").update({ name: w.name, position: wi }).eq("id", id);
+    } else {
+      const { data: row } = await supabase.from("workouts").insert({ programme_id: prog.id, client_id: clientId, name: w.name, position: wi }).select("id").single();
+      if (!row) return { error: "Couldn't save a new session. Some changes may have saved: check each one." };
+      id = row.id as string;
+    }
+    kept.push(id);
+    const before = new Map((byWorkout.get(id) ?? []).map((e) => [e.exercise_id as string, e as Record<string, unknown>]));
+    const rows = exerciseRows(w.exercises, id, clientId, before);
+    const { error: delErr } = await supabase.from("workout_exercises").delete().eq("workout_id", id);
+    if (delErr) return { error: "Couldn't save the changes. Please try again." };
+    const { error: insErr } = await supabase.from("workout_exercises").insert(rows);
+    if (insErr) return { error: "Couldn't save the changes. Please try again." };
+  }
+  // Sessions the change removed.
+  const gone = ws.slice(next.length).map((w) => w.id as string);
+  if (gone.length) await supabase.from("workouts").delete().in("id", gone);
+
+  const back = String(form.get("w") ?? "");
+  const w = kept.includes(back) ? back : kept[0];
+  revalidatePath(`/coach/clients/${clientId}/training`);
+  redirect(`/coach/clients/${clientId}/training?w=${w}&revised=${Date.now()}`);
 }
 
 // ---------- nutrition ----------

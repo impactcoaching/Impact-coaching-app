@@ -2,13 +2,13 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { draftNutrition, draftProgramme, type AiFormResult } from "@/app/actions/ai";
+import { draftNutrition, draftProgramme, reviseProgramme, type AiFormResult } from "@/app/actions/ai";
 
-function Go({ label }: { label: string }) {
+function Go({ label, busy = "Drafting… this takes up to a minute" }: { label: string; busy?: string }) {
   const { pending } = useFormStatus();
   return (
     <button className="btn primary" disabled={pending} aria-busy={pending} style={{ alignSelf: "flex-start" }}>
-      {pending ? "Drafting… this takes up to a minute" : label}
+      {pending ? busy : label}
     </button>
   );
 }
@@ -56,6 +56,30 @@ export function AiDraft({ kind, clientId, first, style, aiOn }: { kind: "trainin
           ) : null}
         </form>
       )}
+    </details>
+  );
+}
+
+/** "Revise with AI": one change to the programme on screen, made in place. No need to draft a new one. */
+export function AiRevise({ programmeId, workoutId, live, first }: { programmeId: string; workoutId?: string; live: boolean; first: string }) {
+  const [state, action] = useActionState<AiFormResult, FormData>(reviseProgramme, null);
+  return (
+    <details className="aidraft">
+      <summary className="row" style={{ cursor: "pointer" }}>
+        <span className="eyebrow">✨ Revise with AI</span>
+      </summary>
+      <form action={action} className="stack" style={{ gap: 10, marginTop: 10 }}>
+        <input type="hidden" name="programme_id" value={programmeId} />
+        {workoutId ? <input type="hidden" name="w" value={workoutId} /> : null}
+        <textarea className="ctl" name="change" rows={2} required minLength={3} maxLength={1500} placeholder="e.g. Fewer sets on legs. Swap RDLs for something knee-friendly on Day 2." />
+        {live ? <p className="muted small" style={{ margin: 0 }}>This one&apos;s live: {first} sees the changes straight away.</p> : null}
+        <Go label="Revise" busy="Revising… up to a minute" />
+        {state?.error ? (
+          <p className="alert error small" role="alert" style={{ margin: 0 }}>
+            {state.error}
+          </p>
+        ) : null}
+      </form>
     </details>
   );
 }
