@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { deleteCardioLog, logCardio, saveSteps, updateCardioLog, type CardioResult } from "@/app/actions/cardio";
@@ -85,13 +86,27 @@ function LogForm({ today, session, kinds }: { today: string; session?: CardioSes
   }, [state]);
   return (
     <form ref={ref} action={action} className="stack" style={{ gap: 10 }}>
-      <input type="hidden" name="log_date" value={today} />
       {session ? (
         <>
+          <input type="hidden" name="log_date" value={today} />
           <input type="hidden" name="session_id" value={session.id} />
           <input type="hidden" name="kind" value={session.kind} />
         </>
-      ) : null}
+      ) : (
+        <label className="field">
+          <span>Day</span>
+          <select className="ctl" name="log_date" defaultValue={today}>
+            {weekOf(today)
+              .dates.filter((d) => d <= today)
+              .reverse()
+              .map((d) => (
+                <option key={d} value={d}>
+                  {d === today ? "Today" : dayOf(d)}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <LogFields kind={!session} kinds={kinds} minutes={session ? sessionMinutes(session) : undefined} />
       <Submit label={session ? "Log it" : "Add"} busy="Saving…" />
       <Msg state={state} />
@@ -310,6 +325,13 @@ export function CardioCard({
       <details className="cextra">
         <summary>+ Log extra cardio</summary>
         <LogForm today={today} />
+        <p className="muted small" style={{ margin: 0 }}>
+          Missed a day before this week? Add it in{" "}
+          <Link href="/app/history" className="link small">
+            History
+          </Link>
+          .
+        </p>
       </details>
 
       {plan?.daily_steps || stepsToday != null ? <Steps today={today} target={plan?.daily_steps ?? null} current={stepsToday} /> : null}
