@@ -9,7 +9,7 @@
 // No imports, so scripts/help-check.mjs can load this file directly.
 // {SITE} in any text is swapped for the app's web address when shown.
 
-export type CoachHelpCategory = "start" | "clients" | "training" | "food" | "checkins" | "money" | "extras";
+export type CoachHelpCategory = "start" | "clients" | "training" | "food" | "checkins" | "prep" | "money" | "extras";
 
 export type CoachArticle = {
   slug: string;
@@ -41,6 +41,7 @@ export const COACH_CATEGORIES: { key: CoachHelpCategory; label: string }[] = [
   { key: "training", label: "Training" },
   { key: "food", label: "Nutrition" },
   { key: "checkins", label: "Check-ins and messages" },
+  { key: "prep", label: "Competitors" },
   { key: "money", label: "Payments" },
   { key: "extras", label: "Tasks, Vault and more" },
 ];
@@ -966,6 +967,241 @@ export const COACH_ARTICLES: CoachArticle[] = [
     covers: ["src/app/coach/clients/[id]/roadmap/page.tsx", "src/app/actions/roadmap.ts", "src/lib/roadmap.ts"],
     checked: "2026-12-15",
   },
+  // Payments (week 3, 18 Dec 2026)
+  {
+    slug: "packages",
+    title: "Set up your coaching packages",
+    category: "money",
+    keywords: "package packages price pricing monthly upfront discount payments bank transfer paid up to set up",
+    intro: ["A package is what a client pays for, like Lifestyle at 150 a month. Set them up once, then pick one for each client."],
+    steps: [
+      "Go to Payments and open Add a package.",
+      "Add a name, currency and monthly price. Add a pay upfront option (3, 6 or 12 months) with the whole upfront price if you offer one.",
+      "Add what's included if you like, then tap Add package.",
+      "Open a client's Overview, then Payment. Pick their package and how they pay, then tap Save payment.",
+    ],
+    tips: [
+      "Bank transfer: set Paid up to. Their plan pauses 7 days after that date if you haven't moved it on.",
+      "Not managed in the app: the app never pauses them. Anyone without a package is never paused either.",
+      "Changing a price only affects people who start paying after the change.",
+      "Payments lists every coached client, with anyone to look at first.",
+    ],
+    link: { href: "/coach/payments", label: "Open Payments" },
+    covers: ["src/app/coach/payments/page.tsx", "src/app/coach/clients/[id]/PaymentFold.tsx", "src/app/actions/payments.ts"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "card-payments",
+    title: "Card payments in the app",
+    category: "money",
+    keywords: "card stripe pay online subscription checkout refund receipt failed payment",
+    intro: ["Clients can pay for their package by card on Stripe's secure page. Card details never touch the app."],
+    steps: [
+      "On the client's Overview, open Payment, pick their package and choose Card, in the app.",
+      "Set First payment by. Their plan pauses after that date if they haven't paid.",
+      "Tap Save payment. They see a Payments link at the top of their app to pay.",
+    ],
+    tips: [
+      "If a payment fails, they get 7 days before their plan pauses. A note on their app tells them.",
+      "Refunds and receipts are in your Stripe dashboard. Open in Stripe on their Payment card goes straight there.",
+      "Moving someone to a new package? Cancel the old one in Stripe and they'll be asked to pay for the new one.",
+    ],
+    originalOnly: true,
+    covers: ["src/app/coach/clients/[id]/PaymentFold.tsx", "src/app/app/pay/page.tsx", "src/lib/payments.ts"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "payment-pause",
+    title: "When a client hasn't paid",
+    category: "money",
+    keywords: "pause paused unpaid late payment more time grace unpause blocked locked",
+    intro: ["If a payment is late, the client's plan pauses: they can see Home, pay, and Help, nothing else. Nothing they've logged is lost."],
+    steps: [
+      "Open the client's Overview, then Payment.",
+      "Need to give them longer? Pick a date and tap Give more time.",
+      "Want to pause them yourself? Tap Pause now. Tap Unpause to undo it.",
+    ],
+    tips: ["Everything comes straight back the moment they're paid up.", "The dates and changes are listed at the bottom of the Payment card."],
+    covers: ["src/app/coach/clients/[id]/PaymentFold.tsx", "src/lib/payments.ts", "src/components/PaymentBlocked.tsx"],
+    checked: "2026-12-18",
+  },
+
+  // Free trials, self-guided and support (original app only)
+  {
+    slug: "free-trials",
+    title: "Free trials",
+    category: "clients",
+    keywords: "trial free 14 days auto assign give plans needs workouts gp finished delete",
+    intro: ["Trial clients get a starter programme and nutrition plan picked from their answers. The Free trials page shows how each one is going."],
+    steps: [
+      "Open Free trials from the Dashboard.",
+      "Under Running, check anyone marked Needs workouts or Waiting on GP tick.",
+      "If plans weren't given automatically, tap Give plans now.",
+      "When a trial ends without joining, delete the account from their profile by the date shown.",
+    ],
+    tips: ["Want to coach them properly? Open their profile and tap Start coaching."],
+    originalOnly: true,
+    covers: ["src/app/coach/trials/page.tsx", "src/app/coach/trials/GivePlans.tsx", "src/components/StatusControl.tsx"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "self-guided",
+    title: "Self-guided clients",
+    category: "clients",
+    keywords: "self-guided self guided subscription approve health hold want coaching upgrade",
+    intro: ["Self-guided clients pay monthly and their targets update by your rules every 2 weeks. Nobody is waiting on a reply."],
+    steps: [
+      "Open Self-guided from the Dashboard.",
+      "Waiting for your OK: read their health answer, then Approve self-guided or Offer coaching instead.",
+      "Want coaching: tap Accept as a coaching client or Not right now.",
+    ],
+    tips: ["Accepting them as a coaching client stops their self-guided subscription in Stripe.", "Their plan changes are listed under each client, so you can see what the app did."],
+    originalOnly: true,
+    covers: ["src/app/coach/self-guided/page.tsx"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "support-inbox",
+    title: "Support requests",
+    category: "checkins",
+    keywords: "support request inbox contact form question reply saved replies",
+    intro: ["Self-guided and trial clients ask questions through a Contact form. They land in Support, and you've 2 working days to reply."],
+    steps: [
+      "Open Support from the Dashboard and tap a request.",
+      "Write your reply, or pick from Use a saved reply. Tap Send reply.",
+      "Or tap Close without replying if it's sorted.",
+    ],
+    tips: ["Replies go to their app and their email.", "Add saved replies for questions you get a lot.", "Coaching clients don't use this: they message you as normal."],
+    originalOnly: true,
+    covers: ["src/app/coach/support/page.tsx", "src/app/coach/support/ReplyBox.tsx", "src/lib/help.ts"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "own-help-articles",
+    title: "Add your own client help articles",
+    category: "extras",
+    keywords: "help articles faq client help centre questions own write",
+    intro: ["Clients see a Help page with answers to common questions. Add your own for the questions you get asked most."],
+    steps: [
+      "Go to Support, then Help articles.",
+      "Write the question and your answer. Leave a blank line between paragraphs.",
+      "Pick a topic, tick Show to clients, then tap Save article.",
+    ],
+    tips: ["Add extra search words so clients find it, e.g. days week busy fewer."],
+    link: { href: "/coach/support/articles", label: "Open Help articles" },
+    covers: ["src/app/coach/support/articles/page.tsx"],
+    checked: "2026-12-18",
+  },
+
+  // Library and client extras (week 3)
+  {
+    slug: "exercise-library",
+    title: "Your exercise library",
+    category: "training",
+    keywords: "library exercises add edit guide how to muscles cues steps kit equipment delete own exercise",
+    intro: ["Every exercise has a how-to guide, the muscles it works and a demo. You can change any of it for your clients."],
+    steps: [
+      "Go to Library and search for the exercise, then open it.",
+      "Change the name, muscle group or kit under Details, then Save details.",
+      "Edit the guide: set up, steps, key cues and a common mistake. Tap a muscle once for main, twice for also worked. Then Save guide.",
+    ],
+    tips: ["Add a new exercise with Add exercise at the top, or from the search while writing a workout.", "The builder warns you if a client's gym is missing the kit an exercise needs."],
+    link: { href: "/coach/library", label: "Open the Library" },
+    covers: ["src/app/coach/library/page.tsx", "src/app/coach/library/[id]/ExerciseEditor.tsx", "src/app/coach/library/[id]/GuideEditor.tsx"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "set-videos",
+    title: "Set videos and form checks",
+    category: "training",
+    keywords: "video set form check film clip compare side by side keep 8 weeks delete",
+    intro: ["Clients can film a set and send it with their workout. Compare it side by side with an earlier one of the same exercise."],
+    steps: [
+      "Open the client's Training and scroll to Recent workouts.",
+      "Tap a video to watch it.",
+      "Tap ⇆ Compare to see it next to an earlier video of the same exercise.",
+    ],
+    tips: ["Videos clear after 8 weeks unless you tap Keep.", "Switch set videos off in Settings > Features."],
+    covers: ["src/app/coach/clients/[id]/WorkoutLogCard.tsx", "src/app/coach/clients/[id]/compare/page.tsx"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "cardio-steps",
+    title: "Cardio and step targets",
+    category: "training",
+    keywords: "cardio steps zone 2 intervals incline walk minutes week target sessions",
+    intro: ["Set weekly cardio minutes, a daily step target, and any set cardio sessions."],
+    steps: [
+      "Open the client, then Cardio.",
+      "Under Weekly targets, add cardio minutes a week and daily steps if you use them.",
+      "Tap + Add session for set sessions: type, minutes, day and how hard (e.g. Zone 2, or intervals with seconds on and off).",
+      "Tap Save cardio.",
+    ],
+    tips: ["This week and Last week show what they actually did, including extras they logged themselves."],
+    covers: ["src/app/coach/clients/[id]/cardio/page.tsx", "src/app/coach/clients/[id]/cardio/CardioEditor.tsx"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "habits",
+    title: "Habits, water and weigh-ins",
+    category: "extras",
+    keywords: "habits daily habit tick count water litres weigh in weight scales stress weekly off",
+    intro: ["Give clients a few daily habits to tick off or count, and set their water and how they see weigh-ins."],
+    steps: [
+      "Open the client, then Habits.",
+      "Write a habit, e.g. Protein at every meal. Choose Tick when done, or Count: at least or no more than a number.",
+      "Tap Add a habit. Tap Pin to Home on any you want on their Home screen.",
+      "Set their water target and how weigh-ins show, then tap Save habits and water.",
+    ],
+    tips: ["Weigh-ins can be daily, weekly or off. Off suits anyone who finds daily numbers stressful.", "Water in a nutrition plan day wins over this."],
+    covers: ["src/app/coach/clients/[id]/habits/page.tsx", "src/app/coach/clients/[id]/habits/HabitsEditor.tsx"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "supplements",
+    title: "Supplements",
+    category: "food",
+    keywords: "supplements creatine vitamin d omega capsules take when",
+    intro: ["List what a client takes, how much and when. They see it in their app."],
+    steps: ["Open the client, then Supplements.", "Add the name, amount, how often and when to take it.", "Tap Add supplement, then Save supplements."],
+    tips: ["Last 7 days shows what they ticked as taken."],
+    covers: ["src/app/coach/clients/[id]/supplements/page.tsx", "src/app/coach/clients/[id]/supplements/SupplementsEditor.tsx"],
+    checked: "2026-12-18",
+  },
+
+  // Competitors (week 3)
+  {
+    slug: "peak-week",
+    title: "Peak week",
+    category: "prep",
+    keywords: "peak week show carbs water sodium competition stage day before",
+    intro: ["Write each day of the week before a show: carbs, protein, fat, water and sodium, with training and notes. Only you set these."],
+    steps: [
+      "Open the client, then Peak week. Add the show date and tap Start peak week.",
+      "Fill in each day. Add notes for the whole week, like weigh-in times and what to pack.",
+      "Tick Show this to them when it's ready, then tap Save peak week.",
+    ],
+    tips: ["Add the day after the show if you want to plan it too.", "The app's AI never suggests water or sodium changes."],
+    covers: ["src/app/coach/clients/[id]/peak/page.tsx", "src/app/coach/clients/[id]/peak/PeakEditor.tsx"],
+    checked: "2026-12-18",
+  },
+  {
+    slug: "show-prep",
+    title: "Show prep: posing, checklist and after the show",
+    category: "prep",
+    keywords: "stage show prep posing practice video federation class checklist recovery reverse after show",
+    intro: ["Everything else for a competitor: weekly posing practice, a show checklist, and calories for the weeks after."],
+    steps: [
+      "Open the client, then Stage.",
+      "Set their weekly posing target and tap Save posing target. Their practice videos come in under To review.",
+      "Tap Add the starter list now for a show checklist, then change it to suit.",
+      "Under Weekly calories after the show, pick the weeks. Open Fill the weeks for me to fill them from week 1 kcal and a weekly rise, or type your own, then tap Save recovery plan.",
+    ],
+    tips: ["After the show they log hunger, energy, mood and sleep each week, so you can see how recovery is going."],
+    covers: ["src/app/coach/clients/[id]/stage/page.tsx", "src/app/coach/clients/[id]/stage/StageForms.tsx"],
+    checked: "2026-12-18",
+  },
+
 ];
 
 /** Words to search on for an article: everything a coach can read in it. */
