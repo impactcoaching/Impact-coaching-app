@@ -560,7 +560,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: [
       "Open the client, then Training, and tap Start a programme.",
       "Tap Add exercise, search (e.g. squat or glutes) and tap Add beside each one you want.",
-      "Fill in sets, reps and rest for each one. Use the arrows to change the order.",
+      "Fill in sets, reps and rest for each one. Use the arrows to change the order, or ⇄ to swap an exercise (closest matches first, or search).",
       "Tap Save session.",
       "Tap + Add a session for the next one, or Duplicate it and change what's different.",
       "Tap Make live for them when you're happy.",
@@ -573,7 +573,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Programme PDF downloads it to print or send.",
     ],
     covers: ["src/app/coach/clients/[id]/training/page.tsx", "src/app/coach/clients/[id]/training/Builder.tsx", "src/app/coach/clients/[id]/training/ProgrammeEdit.tsx", "src/app/actions/coach.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-17",
   },
   {
     slug: "session-days",
@@ -584,7 +584,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Training and pick a session.", "Under Set days for this session, tap the days.", "Do the same for each session."],
     tips: ["Once every session has days, the week at the top shows rest days too.", "Days are optional. Without them, the client just picks a session."],
     covers: ["src/app/coach/clients/[id]/training/WorkoutDays.tsx", "src/app/coach/clients/[id]/training/page.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-17",
   },
   {
     slug: "intensifiers-supersets",
@@ -602,7 +602,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Exercise notes show under the exercise for the client, e.g. \"Feet mid-platform\".",
     ],
     covers: ["src/app/coach/clients/[id]/training/Builder.tsx", "src/components/IntensifierPanel.tsx", "src/lib/training.ts", "src/lib/features.ts"],
-    checked: "2026-12-16",
+    checked: "2026-12-17",
   },
   {
     slug: "warmups",
@@ -618,7 +618,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["Turn them off for everyone in Settings > Features (Auto warm-ups and cool-downs)."],
     covers: ["src/app/coach/clients/[id]/training/WarmControls.tsx", "src/app/coach/clients/[id]/training/page.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-17",
   },
   {
     slug: "templates",
@@ -652,10 +652,16 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Add a short brief if you like, e.g. 4-day upper/lower, glute focus.",
       "Tap Draft a programme (or Draft targets) and give it up to a minute.",
       "Check it over, change what you'd change, then make it live.",
+      "Want something changed? Open Revise with AI under the programme name, type the change (e.g. fewer sets on legs) and tap Revise. Only that changes.",
     ],
-    tips: ["It saves as a draft, so the client keeps their current plan until you make the new one live.", "Sodium and water are always left for you to set."],
-    covers: ["src/components/AiDraft.tsx"],
-    checked: "2026-12-10",
+    tips: [
+      "It saves as a draft, so the client keeps their current plan until you make the new one live.",
+      "Revise works on any programme. On a live one the client sees the change straight away.",
+      "Drafts and revisions keep to 15 working sets a session (abs don't count).",
+      "Sodium and water are always left for you to set.",
+    ],
+    covers: ["src/components/AiDraft.tsx", "src/app/actions/ai.ts"],
+    checked: "2026-12-17",
   },
   {
     slug: "log-workout-with-client",

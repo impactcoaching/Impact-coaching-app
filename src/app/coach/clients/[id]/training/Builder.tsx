@@ -11,6 +11,7 @@ import { HELD_FLAG, canProgress, coachLine, progress, readProgression, rirOf, ty
 import { IntensifierPanel } from "@/components/IntensifierPanel";
 import { InfoButton } from "@/components/ExerciseGuide";
 import { exerciseMatches } from "@/lib/exercise-search";
+import { swapOptions } from "@/lib/exercise-swap";
 import { EQUIPMENT, MUSCLES, missingKit, type EquipmentKey } from "@/lib/options";
 import {
   INTENSIFIERS,
@@ -88,6 +89,8 @@ export function Builder({
   const [panel, setPanel] = useState<number | null>(null);
   const [progPanel, setProgPanel] = useState<number | null>(null);
   const [picker, setPicker] = useState(false);
+  // Swap: the picker replaces this exercise instead of adding one. Sets, reps and the rest stay.
+  const [swapAt, setSwapAt] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [onlyKit, setOnlyKit] = useState(true);
   const [dirty, setDirty] = useState(false);
@@ -123,7 +126,24 @@ export function Builder({
     setList((cur) => cur.filter((_, j) => j !== i));
     setDirty(true);
   }
+  function closePicker() {
+    setPicker(false);
+    setSwapAt(null);
+    setQ("");
+    setNewEx(null);
+  }
+  function openSwap(i: number) {
+    setSwapAt(i);
+    setQ("");
+    setNewEx(null);
+    setPicker(true);
+  }
   function add(id: string) {
+    if (swapAt !== null) {
+      update(swapAt, { exercise_id: id });
+      closePicker();
+      return;
+    }
     const b = blankPlanExercise(id);
     if (!fields.tempo) b.tempo = null;
     if (!fields.effort) b.effort_value = null;
@@ -175,6 +195,10 @@ export function Builder({
     return n;
   };
   const p = panel !== null ? list[panel] : null;
+  const swapping = swapAt !== null && list[swapAt] ? byId.get(list[swapAt].exercise_id) : undefined;
+  const topSwaps = swapping
+    ? swapOptions(swapping, allExercises.filter((x) => !onlyKit || missing(x).length === 0), new Set(list.map((e) => e.exercise_id)), 3)
+    : [];
 
   return (
     <div className="card">
@@ -230,6 +254,7 @@ export function Builder({
               <div className="row" style={{ gap: 6 }}>
                 <button className="iconbtn" onClick={() => move(i, -1)} aria-label="Move up" disabled={i === 0}>↑</button>
                 <button className="iconbtn" onClick={() => move(i, 1)} aria-label="Move down" disabled={i === list.length - 1}>↓</button>
+                <button className="iconbtn" onClick={() => openSwap(i)} aria-label="Swap exercise" title="Swap exercise">⇄</button>
                 <button className="iconbtn" onClick={() => remove(i)} aria-label="Remove">✕</button>
               </div>
             </div>
@@ -368,7 +393,7 @@ export function Builder({
         );
       })}
 
-      <button className="btn" onClick={() => setPicker(true)}>
+      <button className="btn" onClick={() => { setSwapAt(null); setPicker(true); }}>
         + Add exercise
       </button>
 
@@ -406,11 +431,11 @@ export function Builder({
       {/* Exercise picker */}
       {picker ? createPortal(
         <>
-          <div className="scrim" onClick={() => setPicker(false)} />
-          <aside className="panel wide" role="dialog" aria-label="Add exercise">
+          <div className="scrim" onClick={closePicker} />
+          <aside className="panel wide" role="dialog" aria-label={swapAt !== null ? "Swap exercise" : "Add exercise"}>
             <div className="panel-head">
-              <h2>Add exercise</h2>
-              <button className="iconbtn" onClick={() => setPicker(false)} aria-label="Close">✕</button>
+              <h2>{swapAt !== null ? `Swap ${swapping?.name ?? "exercise"}` : "Add exercise"}</h2>
+              <button className="iconbtn" onClick={closePicker} aria-label="Close">✕</button>
             </div>
             {newEx ? (
               <div className="stack" style={{ gap: 12, overflowY: "auto" }}>
@@ -461,7 +486,7 @@ export function Builder({
                 ) : null}
                 <div className="row">
                   <button className="btn primary" onClick={createNew} disabled={creating || newEx.name.trim().length < 2 || !newEx.muscle}>
-                    {creating ? "Adding…" : "Add to session"}
+                    {creating ? "Adding…" : swapAt !== null ? "Swap it in" : "Add to session"}
                   </button>
                   <button className="btn" onClick={() => setNewEx(null)} disabled={creating}>
                     Back to search
@@ -470,7 +495,26 @@ export function Builder({
               </div>
             ) : (
               <>
-            <input className="ctl" placeholder="Search, e.g. squat or glutes" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+            {swapAt !== null ? <p className="muted small" style={{ margin: 0 }}>Same sets and reps.</p> : null}
+            {topSwaps.length ? (
+              <div className="picker-list" style={{ flex: "none" }}>
+                {topSwaps.map((x) => (
+                  <div key={x.id} className="pick">
+                    <span>
+                      <span className="nm">
+                        <b>{x.name}</b>
+                        <InfoButton exerciseId={x.id} name={x.name} small />
+                      </span>
+                      <small>
+                        Closest match{x.equipment.length ? ` · ${x.equipment.map((k) => EQUIPMENT[k as EquipmentKey] ?? k).join(", ")}` : " · No kit"}
+                      </small>
+                    </span>
+                    <button type="button" className="chip pink" onClick={() => add(x.id)} style={{ border: 0, cursor: "pointer" }}>Swap</button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <input className="ctl" placeholder="Search, e.g. squat or glutes" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={swapAt === null} />
             {gymKit ? (
               <label className="check small">
                 <input type="checkbox" checked={onlyKit} onChange={(e) => setOnlyKit(e.target.checked)} />
@@ -490,7 +534,7 @@ export function Builder({
                       {x.equipment.length ? ` · ${x.equipment.map((k) => EQUIPMENT[k as EquipmentKey] ?? k).join(", ")}` : " · No kit"}
                     </small>
                   </span>
-                  <button type="button" className="chip pink" onClick={() => add(x.id)} style={{ border: 0, cursor: "pointer" }}>Add</button>
+                  <button type="button" className="chip pink" onClick={() => add(x.id)} style={{ border: 0, cursor: "pointer" }}>{swapAt !== null ? "Swap" : "Add"}</button>
                 </div>
               ))}
               {!results.length ? (
