@@ -1499,3 +1499,16 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .tour-link { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0; padding: 8px 12px; border-radius: 999px; background: linear-gradient(90deg, var(--pink), var(--pink-hi)); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
 span.tour-link { opacity: 0.85; }
 .tourpick-list { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- screen check (?screencheck, src/components/ScreenCheck.tsx) ---------- */
+.screencheck { position: fixed; z-index: 2000; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 8px; right: 8px; max-width: 420px; margin: 0 auto;
+  background: rgba(12, 12, 14, 0.94); border: 1px solid var(--pink); border-radius: 12px; padding: 8px 10px; font-size: 11px; line-height: 1.35; color: var(--fg);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.screencheck-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.screencheck-head span { display: flex; gap: 6px; }
+.screencheck-head button { background: var(--pink-soft); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.screencheck p { margin: 4px 0 6px; color: var(--muted); }
+.screencheck dl { margin: 0; display: grid; gap: 1px; }
+.screencheck dl div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px; }
+.screencheck dt { color: var(--muted); }
+.screencheck dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }

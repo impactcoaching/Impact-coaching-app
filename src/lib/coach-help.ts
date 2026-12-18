@@ -966,6 +966,24 @@ export const COACH_ARTICLES: CoachArticle[] = [
     covers: ["src/app/coach/clients/[id]/roadmap/page.tsx", "src/app/actions/roadmap.ts", "src/lib/roadmap.ts"],
     checked: "2026-12-18",
   },
+  {
+    slug: "screen-check",
+    title: "A client's bottom bar is in the wrong place",
+    category: "extras",
+    keywords: "bottom bar tab bar floating middle screen cut off covered iphone keyboard home screen app layout bug screen check diagnostics",
+    intro: ["Some iPhones move the bottom bar up the screen, or partly off it, after the keyboard closes. The app corrects this by itself. If a client still sees it, a screen check shows what their phone is reporting so it can be fixed."],
+    steps: [
+      "Send the client your app address with /app?screencheck on the end, for example yourapp.com/app?screencheck. They open it from their home-screen app or browser, whichever they normally use.",
+      "A small Screen check box appears at the top and stays while they use the app as normal.",
+      "When the bar goes wrong, they take a screenshot, or tap Copy and paste it into a message to you. Tap Close to hide the box.",
+    ],
+    tips: [
+      "Ask what they'd just done before it happened, such as typing in a box or coming back to the app from another one.",
+      "Swiping the app away and opening it again puts the bar right until the next time.",
+    ],
+    covers: ["src/components/ScreenCheck.tsx", "src/components/ViewportFix.tsx"],
+    checked: "2026-12-18",
+  },
 ];
 
 /** Words to search on for an article: everything a coach can read in it. */
