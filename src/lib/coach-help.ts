@@ -956,7 +956,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     intro: ["Lay out a client's phases (prep, peak week, reverse diet, diet break...) and milestones. Switch it on and they see it on Home."],
     steps: [
       "Open the client, then Roadmap.",
-      "Tap Competitor or Lifestyle for a starting shape, or add phases one by one. Pick a start date first, or leave it blank to follow on from the last phase.",
+      "Add phases one at a time: tap the phase you want under Add the first phase. Pick a start date first, or leave it blank (the first phase starts today, later ones follow on from the last).",
       "Open a phase to change its name, start date, length in weeks, and the training, nutrition and check-in that go live when it starts.",
     ],
     tips: [
@@ -964,7 +964,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Changing a phase's weeks moves the phases after it along. The last phase can have a length too, or be left open.",
     ],
     covers: ["src/app/coach/clients/[id]/roadmap/page.tsx", "src/app/actions/roadmap.ts", "src/lib/roadmap.ts"],
-    checked: "2026-12-15",
+    checked: "2026-12-18",
   },
 ];
 
