@@ -3,6 +3,7 @@ import { Barlow_Condensed, Inter } from "next/font/google";
 import "./globals.css";
 import { PLAY_PACKAGE } from "@/lib/play";
 import { ViewportFix } from "@/components/ViewportFix";
+import { ScreenCheck } from "@/components/ScreenCheck";
 import { accentCss } from "@/lib/brand";
 import { getBrand } from "@/lib/brand-server";
 import { BrandProvider } from "@/components/BrandProvider";
@@ -51,7 +52,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <div className="stage" aria-hidden="true" />
         <ViewportFix />
-        <BrandProvider brand={brand}>{children}</BrandProvider>
+        <BrandProvider brand={brand}>
+          {children}
+          <ScreenCheck />
+        </BrandProvider>
       </body>
     </html>
   );
