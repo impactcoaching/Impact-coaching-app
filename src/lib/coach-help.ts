@@ -729,7 +729,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Nutrition.", "Under Let them build their own days, tap Turn on."],
     tips: ["Their days show under Their own days, so you can see what they've made."],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx"],
-    checked: "2026-12-16",
+    checked: "2026-12-19",
   },
   {
     slug: "eating-out",
@@ -740,7 +740,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Nutrition and scroll to Eating out.", "Each menu shows with what was left of their day and the picks they got.", "Add a note if you like, e.g. Good pick. Next time try extra veg. They see it on their Food page."],
     tips: ["Switch it off in Settings > Features (Eating out help) if you don't want it."],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/lib/features.ts"],
-    checked: "2026-12-16",
+    checked: "2026-12-19",
   },
 
   // Check-ins and messages (week 2)

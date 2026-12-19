@@ -285,9 +285,9 @@ export default async function NutritionPage({ params, searchParams }: { params: 
         </div>
       ) : null}
 
-      {theirRecipes.length ? (
-        <div className="card" style={{ gap: 8 }}>
+      <div className="card" style={{ gap: 8 }}>
           <span className="eyebrow">Their own recipes</span>
+          {!theirRecipes.length ? <span className="muted small">None yet. Recipes {first} makes under Food, then My recipes, show here.</span> : null}
           {theirRecipes.map((r) => {
             const t = recipePerServing(r, theirFoods);
             return (
@@ -314,7 +314,6 @@ export default async function NutritionPage({ params, searchParams }: { params: 
             );
           })}
         </div>
-      ) : null}
 
       <div className="card">
         <h2>Eating out</h2>
