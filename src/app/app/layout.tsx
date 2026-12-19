@@ -98,10 +98,16 @@ export default async function ClientLayout({ children }: { children: React.React
               </form>
             </div>
           ) : (
-            <form action={backToCoach}>
-              <input type="hidden" name="to" value={mode === "view" ? "client" : "coach"} />
-              <button className="btn small">Back to coaching</button>
-            </form>
+            // A coach in My training or View as client: back to the coach side, or sign out from here.
+            <div className="capp-top-right">
+              <form action={backToCoach}>
+                <input type="hidden" name="to" value={mode === "view" ? "client" : "coach"} />
+                <button className="btn small">Back to coaching</button>
+              </form>
+              <form action={signOut}>
+                <button className="link small">Sign out</button>
+              </form>
+            </div>
           )}
         </div>
         {logging ? (
