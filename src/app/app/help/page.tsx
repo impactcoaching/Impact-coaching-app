@@ -1,3 +1,4 @@
+import { loadFeatures } from "@/lib/features-server";
 import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { ARTICLES, CATEGORIES, MOST_ASKED, articlesFor, helpPlanFor, usesSupportForm } from "@/lib/help";
@@ -12,7 +13,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   const { COACH_NAME } = await getBrand();
   const { supabase, user, profile } = await requireClientView();
   const plan = helpPlanFor(profile.status);
-  const all = articlesFor(plan, await loadExtraArticles(supabase));
+  const all = articlesFor(plan, await loadExtraArticles(supabase), await loadFeatures(supabase, profile.id));
   const catKey = (await searchParams).cat;
   const cat = CATEGORIES.find((c) => c.key === catKey);
   const form = usesSupportForm(plan);
