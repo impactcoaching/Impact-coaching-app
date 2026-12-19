@@ -43,9 +43,9 @@ type NewCoach = { userId: string; email: string; fullName: string; businessName:
  * Makes the coach's own business, once their email is confirmed: a coaches row (their id), with their name on the
  * branding, then makes their account its coach. Safe to call twice. Returns the web address it got.
  */
-export async function createCoachBusiness(c: NewCoach): Promise<{ ok: true; slug: string } | { ok: false; error: string }> {
+export async function createCoachBusiness(c: NewCoach): Promise<{ ok: true; slug: string } | { ok: false; error: string; why?: string }> {
   const db = adminClient();
-  if (!db) return { ok: false, error: "The app isn't set up for coach sign-ups yet (SUPABASE_SERVICE_ROLE_KEY)." };
+  if (!db) return { ok: false, error: "The app isn't set up for coach sign-ups yet (SUPABASE_SERVICE_ROLE_KEY).", why: "no service key" };
   const { data: existing } = await db.from("coaches").select("id, slug").eq("id", c.userId).maybeSingle<{ id: string; slug: string | null }>();
   let slug = existing?.slug ?? c.slug;
   if (!existing) {
@@ -67,14 +67,14 @@ export async function createCoachBusiness(c: NewCoach): Promise<{ ok: true; slug
     });
     if (error) {
       console.error("[coach-signup] coaches insert", error);
-      return { ok: false, error: error.code === "42703" || error.code === "PGRST204" ? "Run 0080_coach_signup.sql in Supabase first." : "Couldn't set up your business. Please try again." };
+      return { ok: false, error: error.code === "42703" || error.code === "PGRST204" ? "Run 0080_coach_signup.sql in Supabase first." : "Couldn't set up your business. Please try again.", why: `business ${error.code ?? ""} ${error.message ?? ""}` };
     }
   }
   // Their account becomes the business's coach. coach_id first, so 0078's trigger doesn't put them in the owner's.
   const { error: pe } = await db.from("profiles").update({ coach_id: c.userId, role: "coach", status: "active" }).eq("id", c.userId);
   if (pe) {
     console.error("[coach-signup] profile update", pe);
-    return { ok: false, error: "Couldn't finish setting up your account. Please try again." };
+    return { ok: false, error: "Couldn't finish setting up your account. Please try again.", why: `account ${pe.code ?? ""} ${pe.message ?? ""}` };
   }
   await addVercelDomain(`${slug}.${PLATFORM_DOMAIN}`, c.businessName);
   return { ok: true, slug };
