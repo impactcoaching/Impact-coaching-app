@@ -159,6 +159,20 @@ export const COACH_ARTICLES: CoachArticle[] = [
     covers: ["src/app/coach/billing/page.tsx", "src/app/actions/coach-signup.ts", "src/lib/coach-billing.ts"],
     checked: "2026-12-11",
   },
+  {
+    slug: "client-payments",
+    title: "Taking payments from your clients",
+    category: "money",
+    keywords: "client payments stripe card subscription bank transfer kahunas move over recurring charge",
+    intro: ["Card payments in the app are on the way. Each coach will connect their own Stripe account, so clients pay you directly."],
+    tips: [
+      "For now, keep taking payments your usual way. Clients are never asked to pay in the app.",
+      "Moving from another app? If your clients already pay by Stripe, their subscriptions sit in your own Stripe account. Check they show as Active under Customers in Stripe before you close the old app, and ask the old app whether closing it cancels them.",
+    ],
+    paidOnly: true,
+    covers: ["src/app/coach/payments/page.tsx", "src/lib/coach-billing-server.ts"],
+    checked: "2026-12-11",
+  },
   // Getting started
   {
     slug: "first-steps",
