@@ -36,6 +36,8 @@ export type CoachingSub = {
   stripe_customer_id?: string | null;
   package_id?: string | null;
   choice?: string | null;
+  /** The coach's own Stripe account it lives in (Stripe Connect, 0089); null is the platform's. */
+  stripe_account?: string | null;
 };
 
 export type PayState =

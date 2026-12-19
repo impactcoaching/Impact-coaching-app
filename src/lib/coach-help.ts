@@ -159,6 +159,28 @@ export const COACH_ARTICLES: CoachArticle[] = [
     covers: ["src/app/coach/billing/page.tsx", "src/app/actions/coach-signup.ts", "src/lib/coach-billing.ts"],
     checked: "2026-12-11",
   },
+  {
+    slug: "client-payments",
+    title: "Taking payments from your clients",
+    category: "money",
+    keywords: "client payments stripe connect card subscription bank transfer kahunas move over recurring charge disconnect",
+    intro: ["Connect your own Stripe account and clients pay you by card in the app. The money goes straight to you."],
+    steps: [
+      "Open Payments and tap Connect Stripe.",
+      "Sign in to your Stripe account, or make one. Allow the connection.",
+      "If Stripe asks for more details, finish them in Stripe, then tap Check again.",
+      "Add your packages, then set each client's package on their Overview.",
+    ],
+    tips: [
+      "Stripe's card fees come out of each payment. Refunds, receipts and payouts are in your Stripe dashboard.",
+      "Moving from another app? Clients already paying you through Stripe can stay as they are. Leave them on not managed in the app and they're never paused. Check they show as Active under Customers in Stripe before you close the old app, and ask the old app whether closing it cancels them.",
+      "Disconnecting moves card clients to not managed in the app. Anything already running in your Stripe carries on.",
+    ],
+    link: { href: "/coach/payments", label: "Open Payments" },
+    paidOnly: true,
+    covers: ["src/app/coach/payments/page.tsx", "src/lib/coach-billing-server.ts", "src/lib/stripe-connect.ts"],
+    checked: "2026-12-11",
+  },
   // Getting started
   {
     slug: "first-steps",
@@ -306,7 +328,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["The one thing you can do in there is log a workout with them in person: tap Start on a session in Train.", "It switches off by itself after 4 hours."],
     covers: ["src/app/actions/modes.ts", "src/app/app/layout.tsx", "src/app/coach/clients/[id]/page.tsx"],
-    checked: "2026-12-14",
+    checked: "2026-12-11",
   },
   {
     slug: "my-training",
