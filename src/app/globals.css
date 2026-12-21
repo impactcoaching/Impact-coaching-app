@@ -1512,3 +1512,58 @@ span.tour-link { opacity: 0.85; }
 .screencheck dl div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px; }
 .screencheck dt { color: var(--muted); }
 .screencheck dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
+
+/* ---------- coach pages: calmer, flatter look (Adam, 21 Dec 2026) ----------
+   Coach pages read as a professional tool: flat dark cards, upright headings in sentence case, grey labels,
+   and pink kept for the main action buttons. No glow, diagonal texture or frosted glass. The IMPACT. wordmark
+   (or the coach's logo) stays as it is. The client app keeps the signature look. Mock-up: current vs refined
+   coach client Overview. Everything here is scoped to .coach, the coach layout's wrapper. */
+body:has(.coach) .stage { background: #0b0b0c; }
+body:has(.coach) .stage::before { display: none; }
+.coach {
+  --surface: #141416; --surface-hi: #1a1a1d; --line: #232327; --muted: #9a9aa1;
+  --pink-glow: transparent; --pink-soft: rgba(255, 255, 255, 0.06);
+  --display: var(--body);
+  background: #0b0b0c;
+}
+/* Upright type everywhere except the wordmark, quotes and emphasis */
+.coach :not(em, i, cite, .brand, .brand *) { font-style: normal; }
+.coach .brand, .coach .brand * { font-family: var(--font-display), "Arial Narrow", Impact, sans-serif; }
+.coach h1, .coach .ov h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; text-transform: none; }
+.coach h1 span { color: var(--muted); -webkit-text-stroke: 0; }
+.coach h2, .coach .ov h2 { font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.3; text-transform: none; }
+.coach h3 { font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.3; text-transform: none; }
+.coach :is(.ov-tile b, .rm-row > summary b, .peakday legend b, .pday .top b, .cv-cap b, .wipbar-text b, .start-dev, .btn.big) { text-transform: none; letter-spacing: 0; }
+.coach :is(.ov-tile b, .home-big, .ov-streaks b, .hist-stats b, .st-n, .cardio-tot b, .wkmins b, .pnums b, .bx-head .lbl, .fq-n, .fscale b, .prog-target .big, .cv-cap b, .home-stepper b, .kleft b, .rm-row > summary b) { font-weight: 600; letter-spacing: -0.01em; }
+.coach .ov-tile b { font-size: 24px; }
+.coach .eyebrow, .coach .ov .eyebrow, .coach .kitgroup-head { color: var(--muted); font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.coach .brand small { font-family: var(--body); letter-spacing: 0; font-weight: 500; text-transform: none; }
+
+/* Flat surfaces */
+.coach .card, .coach .ov-tile { background: var(--surface); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 14px; }
+.coach .side { background: #0e0e10; border-right-color: #1c1c20; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.coach .side nav a[aria-current="page"], .coach .coach-tabbar a[aria-current="page"] { background: #1c1c20; color: var(--fg); }
+.coach .side nav a[aria-current="page"] svg, .coach .coach-tabbar a[aria-current="page"] svg { color: var(--fg); }
+.coach .modeswitch { background: #18181b; }
+.coach .modeswitch span { background: #2a2a2f; }
+
+/* Links and labels go white and grey; pink stays for the main buttons */
+.coach a, .coach .link { color: var(--fg); text-decoration-color: rgba(255, 255, 255, 0.35); text-underline-offset: 3px; }
+.coach .link { text-decoration-line: underline; }
+.coach .btn { background: var(--surface); }
+.coach .btn.primary { background: var(--pink); color: #fff; box-shadow: none; }
+.coach .ptabs { gap: 20px; padding-bottom: 0; }
+.coach .ptabs a { padding: 10px 0; border: 0; border-radius: 0; }
+.coach .ptabs a[aria-current="page"] { color: var(--fg); background: none; box-shadow: inset 0 -2px 0 var(--fg); }
+.coach .wtabs a[aria-current="page"], .coach .week-plan .today, .coach .choice:has(input:checked) { border-color: var(--fg); }
+.coach .week-plan .today b, .coach .week-plan .wp-tick, .coach .ov-row .d.today, .coach .bx-head .lbl { color: var(--fg); }
+.coach .chip.pink { border-color: #3a3a40; color: var(--fg); background: transparent; }
+.coach .alert.ok { border-color: var(--line); }
+.coach .steps i.on { background: var(--fg); }
+.coach .ov-tile.hot { border-color: #3a3a40; }
+.coach .ov-box.on { background: var(--fg); border-color: var(--fg); color: #0b0b0c; }
+.coach .ov-new { background: var(--fg); color: #0b0b0c; }
+.coach .ov-row .go { color: #c9c9ce; }
+.coach a.ov-row:hover .n b { color: var(--fg); text-decoration: underline; }
+.coach details.fold > summary::after { border-color: var(--muted); }
+.coach .ov-days i em { background: #d9d9de; }
