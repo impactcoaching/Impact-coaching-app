@@ -273,10 +273,11 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "New features arrive switched on.",
       "To set one client differently, see Features for one client.",
       "A greyed-out switch isn't part of your plan. Get in touch if you'd like it.",
+      "Train tab and Nutrition tab hide those whole tabs. Handy for clients you only train in person: you can still log sessions with them.",
     ],
     link: { href: "/coach/settings", label: "Open Settings" },
     covers: ["src/lib/features.ts", "src/components/FeatureSwitches.tsx", "src/app/coach/settings/page.tsx"],
-    checked: "2026-12-16",
+    checked: "2026-12-21",
   },
   {
     slug: "features-one-client",
@@ -291,7 +292,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["The card's summary shows how many are set differently, so you can spot it later.", "Switched-off tabs disappear from that client's page too."],
     covers: ["src/components/FeatureSwitches.tsx", "src/app/coach/clients/[id]/page.tsx", "src/components/ClientTabs.tsx"],
-    checked: "2026-12-14",
+    checked: "2026-12-21",
   },
   {
     slug: "view-as-client",
@@ -306,7 +307,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["The one thing you can do in there is log a workout with them in person: tap Start on a session in Train.", "It switches off by itself after 4 hours."],
     covers: ["src/app/actions/modes.ts", "src/app/app/layout.tsx", "src/app/coach/clients/[id]/page.tsx"],
-    checked: "2026-12-14",
+    checked: "2026-12-21",
   },
   {
     slug: "my-training",
@@ -322,13 +323,68 @@ export const COACH_ARTICLES: CoachArticle[] = [
 
   // Your clients
   {
+    slug: "onboard-client",
+    title: "Onboard a client: in person, online or both",
+    category: "clients",
+    keywords: "onboard onboarding consult new client in person online both hybrid pt personal training questionnaire portfolio sign up together",
+    intro: ["Go through a consult and the sign-up questions with a new client, in the gym or on a call. The steps change with how you coach them."],
+    steps: [
+      "Go to Clients and tap Onboard a client.",
+      "Pick In person, Online or Both, and fill in their name, email and basics.",
+      "Do the consult together. Only you see it, and your takeaways sit at the top of their profile.",
+      "Work through the steps. In person: goal, health check, session times, payment and what they get in the app. Online: the full questionnaire (or send them the link), check-ins and package. Both: everything, plus sessions.",
+      "For the health check and consent, hand them your phone or tablet to tick and type their name.",
+      "Tap Add client. In person, they scan the QR code with their phone camera and pick a password. Online, send the link.",
+    ],
+    tips: [
+      "In-person-only clients see only what you tick, plus their next session, sessions left and what you log together. Change it later under Features on their profile.",
+      "Pick No app and they don't get a login. Their records still live on your side.",
+      "Every two weeks check-ins turn off the weekly check-in reminder for that client.",
+      "Change how a client is coached, or their session times, from the Sessions card on their profile.",
+      "The full consult is on their profile under Consult. You can add to it any time.",
+    ],
+    link: { href: "/coach/clients/onboard", label: "Onboard a client" },
+    covers: [
+      "src/app/coach/clients/onboard/page.tsx",
+      "src/app/coach/clients/onboard/OnboardWizard.tsx",
+      "src/app/actions/onboard.ts",
+      "src/lib/consult.ts",
+      "src/lib/in-person.ts",
+      "src/app/coach/clients/[id]/consult/page.tsx",
+      "src/components/InviteQr.tsx",
+      "src/lib/invite-server.ts",
+    ],
+    checked: "2026-12-21",
+  },
+  {
+    slug: "session-packs",
+    title: "Session packs and prices",
+    category: "clients",
+    keywords: "session pack price pay as you go in person pt sessions left late cancellation bank transfer card stripe",
+    intro: ["For clients you train in person: set your prices once, add packs or single sessions, and the app counts them down as you log workouts with them."],
+    steps: [
+      "Set your prices on the Sessions page under Your session prices (or on the Payment step when you onboard someone).",
+      "On the client's profile, open Sessions. Pick a pack, one session or a late cancellation, and how they pay, then tap Add.",
+      "Bank transfer: tap Mark paid when it arrives. Card: they pay from their Home screen.",
+    ],
+    tips: [
+      "Sessions left = sessions bought, less late cancellations, less workouts you've logged with them since their first pack.",
+      "Pay as you go clients show sessions to pay for once they've had more than they've paid for.",
+      "The client's Home shows their next session, sessions left and anything to pay.",
+      "Sessions coming up this week are listed at the top of your Sessions page.",
+    ],
+    link: { href: "/coach/sessions#prices", label: "Set your prices" },
+    covers: ["src/app/coach/clients/[id]/SessionsFold.tsx", "src/lib/in-person-server.ts", "src/components/home/SessionsCard.tsx", "src/app/api/stripe/webhook/route.ts", "src/app/coach/sessions/page.tsx"],
+    checked: "2026-12-21",
+  },
+  {
     slug: "add-client",
     title: "Add a client yourself",
     category: "clients",
     keywords: "add client new invite link email set up existing move over transfer",
-    intro: ["Best for clients you already coach elsewhere. You add them, then send them a link to pick a password and fill in their details."],
+    intro: ["Best for clients you already coach elsewhere. You add them, then send them a link to pick a password and fill in their details. To go through a consult and the questions with them yourself, use Onboard a client instead."],
     steps: [
-      "Go to Clients and tap Add client.",
+      "Go to Clients and tap Quick add.",
       "Type their name and email, then tap Add client.",
       "Copy the link, or the ready-written message, and send it to them however you normally talk.",
       "When they've filled in their details, they go straight to Active. There's no review step, as you've already said yes.",
@@ -341,7 +397,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/clients/new", label: "Add a client" },
     covers: ["src/app/coach/clients/new/AddClientForm.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/invite.ts", "src/components/InviteLink.tsx", "src/components/NewInviteLink.tsx", "src/lib/invite-days.ts", "src/app/actions/intake.ts"],
-    checked: "2026-12-16",
+    checked: "2026-12-21",
   },
   {
     slug: "add-clients-bulk",
@@ -363,7 +419,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/clients/bulk", label: "Add several clients" },
     covers: ["src/app/coach/clients/bulk/page.tsx", "src/app/coach/clients/bulk/BulkAddClients.tsx", "src/lib/bulk-clients.ts", "src/app/actions/invite.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-21",
   },
   {
     slug: "sign-up-link",
@@ -410,7 +466,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Ended: coaching has stopped and their app is locked. Everything is kept.",
     ],
     covers: ["src/app/coach/clients/page.tsx", "src/components/StatusControl.tsx", "src/components/ManageClient.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-21",
   },
   {
     slug: "client-cant-sign-in",
@@ -602,7 +658,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Exercise notes show under the exercise for the client, e.g. \"Feet mid-platform\".",
     ],
     covers: ["src/app/coach/clients/[id]/training/Builder.tsx", "src/components/IntensifierPanel.tsx", "src/lib/training.ts", "src/lib/features.ts"],
-    checked: "2026-12-17",
+    checked: "2026-12-21",
   },
   {
     slug: "warmups",
@@ -670,9 +726,14 @@ export const COACH_ARTICLES: CoachArticle[] = [
     keywords: "in person session pt personal training log workout with client gym face to face sessions",
     intro: ["Training someone face to face? Log it on your phone as you go, and it lands in their history like any workout."],
     steps: ["Open the client and tap Log a workout.", "Tap Start on the session and log each set.", "Finish as normal."],
-    tips: ["Your Sessions page lists every workout you've logged with clients, by month.", "The client sees it under Sessions with you on their Training."],
-    covers: ["src/app/coach/clients/[id]/page.tsx", "src/app/actions/modes.ts", "src/app/coach/sessions/page.tsx"],
-    checked: "2026-12-14",
+    tips: [
+      "Your Sessions page lists every workout you've logged with clients, by month, and the sessions coming up this week.",
+      "The client sees it under Sessions with you on their Training, and as Last session on their Home.",
+      "Each workout you log counts one off their session pack. See Session packs and prices.",
+      "Their Train tab can be off and this still works.",
+    ],
+    covers: ["src/app/coach/clients/[id]/page.tsx", "src/app/actions/modes.ts", "src/app/coach/sessions/page.tsx", "src/app/app/layout.tsx"],
+    checked: "2026-12-21",
   },
 
   // Nutrition (week 2)
@@ -740,7 +801,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Nutrition and scroll to Eating out.", "Each menu shows with what was left of their day and the picks they got.", "Add a note if you like, e.g. Good pick. Next time try extra veg. They see it on their Food page."],
     tips: ["Switch it off in Settings > Features (Eating out help) if you don't want it."],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/lib/features.ts"],
-    checked: "2026-12-19",
+    checked: "2026-12-21",
   },
 
   // Check-ins and messages (week 2)

@@ -387,6 +387,18 @@ export const ARTICLES: HelpArticle[] = [
     body: ["Coaching is paid by bank transfer. Pay 3 months upfront and you get 10% off. Your bank details are in your welcome message, or ask me in Messages."],
   },
   {
+    slug: "sessions-in-person",
+    title: "Sessions with me in person",
+    category: "train",
+    plans: ["coached"],
+    keywords: "session in person gym pt personal training pack sessions left next session cancel book",
+    body: [
+      "If we train together in the gym, your Home shows your next session, how many sessions are left in your pack and what we did last time. I log the session as we go, so you don't need to.",
+      "Can't make it? Let me know in good time. Your Home says how much notice I need.",
+      "If anything's left to pay, it shows on your Home too.",
+    ],
+  },
+  {
     slug: "ending-coaching",
     title: "Pausing or ending coaching",
     category: "bill",
