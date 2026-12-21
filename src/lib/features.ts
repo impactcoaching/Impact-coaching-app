@@ -19,6 +19,7 @@ export const FEATURE_GROUPS = [
   {
     name: "Training",
     items: [
+      { key: "train", label: "Train tab", hint: "Their programme and own workouts. Off: you still log sessions with them" },
       { key: "intensifiers", label: "Intensifiers", hint: "Drop sets, rest-pause and so on" },
       { key: "clientint", label: "Clients add intensifiers", hint: "On their own workouts" },
       { key: "videos", label: "Set videos", hint: "Clients send form clips" },
@@ -32,6 +33,7 @@ export const FEATURE_GROUPS = [
   {
     name: "Nutrition",
     items: [
+      { key: "food", label: "Nutrition tab", hint: "Plan, food diary and swaps" },
       { key: "eatout", label: "Eating out help", hint: "Menu photo picks" },
       { key: "shopping", label: "Shopping list and stock" },
       { key: "supps", label: "Supplements" },
@@ -124,6 +126,8 @@ const PAGES: [RegExp, FeatureKey][] = [
   [/^\/app\/vault(\/|$)/, "vault"],
   [/^\/app\/food\/shopping(\/|$)/, "shopping"],
   [/^\/app\/train\/compare(\/|$)/, "videos"],
+  [/^\/app\/food(\/|$)/, "food"],
+  [/^\/app\/train(\/|$)/, "train"],
 ];
 export function featureForPath(path: string): FeatureKey | null {
   return PAGES.find(([re]) => re.test(path))?.[1] ?? null;

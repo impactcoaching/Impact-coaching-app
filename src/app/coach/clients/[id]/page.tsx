@@ -13,6 +13,8 @@ import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
 import { PaymentFold } from "./PaymentFold";
+import { SessionsFold } from "./SessionsFold";
+import { TAKEAWAYS } from "@/lib/consult";
 import { ClientFeatureSwitches } from "@/components/FeatureSwitches";
 import { loadClientFeatureMap, loadCoachFeatures, loadFeatures } from "@/lib/features-server";
 import { addTask } from "@/app/actions/tasks";
@@ -47,13 +49,13 @@ const CONSENT_LABEL: Record<string, string> = {
   marketing_contact: "Contact after the trial",
 };
 
-export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string }> }) {
+export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ pay?: string; sess?: string }> }) {
   const { id } = await params;
-  const { pay: payNote } = await searchParams;
+  const { pay: payNote, sess: sessNote } = await searchParams;
   const { supabase, profile } = await requireCoach();
   // Speed: the client and everything about them in one go. The id is checked against a real client before anything shows.
   const today = await coachToday(profile.time_zone);
-  const [{ data: c }, { data: intake }, { data: gyms }, { data: consents }, { tasks, ready: tasksReady }, fs, authUser] = await Promise.all([
+  const [{ data: c }, { data: intake }, { data: gyms }, { data: consents }, { tasks, ready: tasksReady }, fs, authUser, consult] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).eq("role", "client").maybeSingle(),
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("gyms").select("*, custom_equipment(*)").eq("client_id", id).order("is_main", { ascending: false }),
@@ -63,6 +65,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
     Promise.all([loadCoachFeatures(supabase), loadFeatures(supabase), loadClientFeatureMap(supabase, id)]).then(([r, everyone, mine]) => ({ ready: r.ready, everyone, mine })),
     // Their sign-in record: where they found us (Instagram bio link) and, for an invite, whether it's been used.
     adminClient()?.auth.admin.getUserById(id).then((r) => r.data?.user ?? null, () => null) ?? Promise.resolve(null),
+    // The consult (0095), coach only. Before that SQL: none.
+    supabase.from("client_consults").select("answers").eq("client_id", id).maybeSingle().then((r) => (r.error ? undefined : ((r.data?.answers ?? null) as Record<string, string | number> | null))),
   ]);
   if (!c) notFound();
   // Latest answer per consent kind
@@ -134,6 +138,29 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
 
       <ClientTabs id={c.id} active="overview" />
       {invite ? <NewInviteLink id={c.id} name={c.full_name ?? ""} started={invite.started} /> : null}
+      {consult !== undefined ? (
+        <Fold
+          id="ov-consult"
+          title="Consult"
+          open={TAKEAWAYS.some((q) => consult?.[q.id])}
+          sum={consult && Object.keys(consult).length ? (typeof consult.why === "string" ? consult.why : "Notes saved") : "No consult notes yet"}
+        >
+          {TAKEAWAYS.some((q) => consult?.[q.id]) ? (
+            <dl className="facts">
+              {TAKEAWAYS.filter((q) => consult?.[q.id]).map((q) => (
+                <div key={q.id} style={{ display: "contents" }}>
+                  <dt>{q.q}</dt>
+                  <dd style={{ whiteSpace: "pre-line" }}>{String(consult![q.id])}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          <Link href={`/coach/clients/${c.id}/consult`} className="small">
+            {consult && Object.keys(consult).length ? "Open the full consult ›" : "Add consult notes ›"}
+          </Link>
+        </Fold>
+      ) : null}
+      <SessionsFold supabase={supabase} clientId={c.id} timeZone={profile.time_zone} note={sessNote} />
       {tasksReady && c.status !== "signing_up" ? (
         <Fold id="ov-tasks" title="Your tasks" open={tasks.length > 0} sum={tasks.length ? `${tasks.length} open${nextTask ? (nextTask.due_on! < today ? " · overdue" : ` · next ${/^(Today|Tomorrow)$/.test(dueLabel(nextTask.due_on, today)) ? dueLabel(nextTask.due_on, today).toLowerCase() : dueLabel(nextTask.due_on, today)}`) : ""}` : "none"}>
           <TaskList tasks={tasks} today={today} back={`/coach/clients/${c.id}`} showClient={false} />

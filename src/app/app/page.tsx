@@ -40,8 +40,11 @@ import { openFormsFor } from "@/lib/forms-server";
 import { FormCards } from "@/components/home/FormCards";
 import { DailyCheckinCard } from "@/components/home/DailyCheckinCard";
 import { loadDailyToday, loadDailyWeek } from "@/lib/daily-checkin-server";
+import { loadInPerson } from "@/lib/in-person-server";
+import { seesYou } from "@/lib/in-person";
+import { SessionsCard } from "@/components/home/SessionsCard";
 
-export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string; sessions?: string }> }) {
   const { COACH_NAME, HE, HIM } = await getBrand();
   const { supabase, user, profile, readOnly } = await requireClientView();
   const sp = await searchParams;
@@ -53,7 +56,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   const selfGuided = profile.status === "self_guided";
   // Speed: everything Home needs is fetched in one go rather than one after another.
   // Anything a feature switch hides is still dropped below; it just costs nothing extra to ask at the same time.
-  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap, forms, daily] = await Promise.all([
+  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap, forms, daily, ip] = await Promise.all([
     loadHome(supabase, profile),
     // Feature switches (0075).
     loadFeatures(supabase, user.id),
@@ -107,6 +110,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
             ]);
             return { entry, days: week.days };
           }),
+    // Sessions with the coach in person (0095).
+    pending ? Promise.resolve(null) : loadInPerson(supabase, user.id),
   ]);
   // Cards whose feature is off aren't offered in Edit home either.
   const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps], ["daily", f.daily && (selfGuided || f.checkins)]] as const).filter(([, on]) => !on).map(([id]) => id);
@@ -204,6 +209,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         </Link>
       ) : null}
 
+      {ip && seesYou(ip.coaching) ? <SessionsCard ip={ip} today={today} tz={profile.time_zone} readOnly={readOnly} note={sp.sessions} /> : null}
+
       <FormCards forms={forms} coachName={COACH_NAME} />
 
       {showBanner ? <HolidayBanner holiday={holiday!} away={away} /> : null}
@@ -244,7 +251,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       {h.weighIns === "daily" ? <WeighInCard date={today} logs={h.weights} unit={h.weightUnit} readOnly={readOnly} /> : null}
       {sg?.started && on("streaks") ? <StreakCard weigh={sg.weigh} food={sg.food} today={today} /> : null}
       {showPrep && prep ? <PrepCard done={prep.done} total={prep.total} next={prep.next} /> : null}
-      {on("food") && holidayFood === "simple" ? (
+      {!f.food ? null : on("food") && holidayFood === "simple" ? (
         <HolidayFoodCard protein={h.food.eaten.protein_g} proteinTarget={h.food.target?.protein_g ?? null} steps={h.steps.today} stepsTarget={h.steps.target ?? null} />
       ) : on("food") && holidayFood === "track" ? (
         <FoodCard
@@ -257,8 +264,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           waiting={!h.food.hasPlan}
         />
       ) : null}
-      {!pending ? <TrainDaysAskCard supabase={supabase} clientId={user.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} /> : null}
-      {on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
+      {!pending && f.train ? <TrainDaysAskCard supabase={supabase} clientId={user.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} /> : null}
+      {f.train && on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
       {on("tiles") ? (() => {
         const check = sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : f.checkins ? <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} /> : null;
         // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.
@@ -278,7 +285,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       {on("water") && f.water ? <WaterCard date={today} ml={h.water.ml} target={h.water.target} peak={inPeak} readOnly={readOnly} /> : null}
       {on("habits") && f.habits ? <HabitsToday date={today} habits={h.habits.pinned} values={h.habits.values} total={h.habits.all.length} readOnly={readOnly} /> : null}
       {on("supps") && f.supps ? <SupplementsToday date={today} items={suppsToday} values={h.habits.values} readOnly={readOnly} /> : null}
-      {on("week") ? <WeekCard days={h.week} todayIndex={h.todayIndex} /> : null}
+      {on("week") && (f.train || f.food) ? <WeekCard days={h.week} todayIndex={h.todayIndex} /> : null}
 
       {sg?.breakUntil && sg.breakUntil > today ? (
         <div className="card">
