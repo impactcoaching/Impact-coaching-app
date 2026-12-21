@@ -1,17 +1,22 @@
 // The 14-day free trial: lengths, prices and the joining offer, in one place.
 
+/**
+ * New free trials are closed (Adam, 16 Dec 2026). Nobody new can start one: trial links go to Apply instead.
+ * Clients already on a trial carry on as before. Set back to true to offer trials again.
+ */
+export const TRIAL_OPEN = false;
+
 export const TRIAL_DAYS = 14;
 /** Days after the trial ends before a trial account that didn't join is deleted. */
 export const DELETE_AFTER_DAYS = 30;
 export const TRIAL_PLACES = 8;
 
-/** Prices are in pounds. Overseas amounts are rough guides only; everyone pays in pounds. */
+/** Prices are in pounds. Everyone pays in pounds; the overseas guides on /coaching come from daily rates (src/lib/fx.ts). */
 export const PLANS = [
   {
     key: "lifestyle",
     name: "Lifestyle coaching",
     monthly: 150,
-    approx: "about NZ$330, A$290 or US$195",
     includes: [
       "Your own training programme, built around your gym",
       "Your own calorie and macro targets or meal plan",
@@ -25,7 +30,6 @@ export const PLANS = [
     key: "prep",
     name: "Prep coaching",
     monthly: 200,
-    approx: "about NZ$440, A$390 or US$260",
     includes: [
       "Everything in Lifestyle coaching",
       "More of my time: extra check-ins and contact as your show gets closer",

@@ -6,6 +6,7 @@ import { requireProfile } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
 import { ALLERGIES, ALL_EQUIPMENT, CLASS_FOCUS, EATS, FOCUS_AREAS, INJURY_AREAS, MAX_FOCUS_AREAS, POLICY_VERSION, SCREENING, programmeClass } from "@/lib/options";
 import { getBrand } from "@/lib/brand-server";
+import { TRIAL_OPEN } from "@/lib/trial";
 
 export type IntakeState = { error?: string } | undefined;
 
@@ -73,6 +74,7 @@ export async function saveIntake(_: IntakeState, form: FormData): Promise<Intake
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
   if (!IS_IMPACT) d.start = "apply"; // a copy for another coach has no free trial or self-guided tier
+  if (d.start === "trial" && !TRIAL_OPEN) d.start = "apply"; // new free trials are closed
 
   const equipment = form.getAll("equipment").map(String).filter((k) => (ALL_EQUIPMENT as string[]).includes(k));
   // Up to two areas for non-competitors, from the body figure.

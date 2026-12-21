@@ -54,7 +54,8 @@ export default async function ClientLayout({ children }: { children: React.React
       : "Your subscription isn't active, so you can look back at everything but not add anything new.";
   const blocked = pay?.state === "blocked" ? pay : null;
   const offKey = featureForPath(path);
-  if (offKey && !f[offKey]) redirect("/app");
+  // Train off (an in-person client): the coach still logs sessions with them from Train while viewing as them.
+  if (offKey && !f[offKey] && !(offKey === "train" && mode === "view")) redirect("/app");
   if (/^\/app\/checkin(\/|$)/.test(path) && !f.checkins && !selfGuided) redirect("/app");
   if (/^\/app\/train\/mine(\/|$)/.test(path) && !f.own && !selfGuided) redirect("/app/train");
   const onHome = path === "/app" || !path;
@@ -156,8 +157,8 @@ export default async function ClientLayout({ children }: { children: React.React
         <div className="tabbar">
         <nav aria-label="Main">
           <NavLink href="/app" exact>{Icon.home}Home</NavLink>
-          <NavLink href="/app/train">{Icon.train}Train</NavLink>
-          <NavLink href="/app/food">{Icon.food}Nutrition</NavLink>
+          {f.train || mode === "view" ? <NavLink href="/app/train">{Icon.train}Train</NavLink> : null}
+          {f.food ? <NavLink href="/app/food">{Icon.food}Nutrition</NavLink> : null}
           {f.checkins || selfGuided ? <NavLink href="/app/checkin">{Icon.checkin}Check-in</NavLink> : null}
           {selfGuided ? (
             <NavLink href="/app/subscribe">{Icon.me}Account</NavLink>

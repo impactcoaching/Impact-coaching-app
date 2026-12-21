@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { saveFood, searchCatalogue, searchSupermarket } from "@/app/actions/nutrition";
-import { cookedText, energyText, forGrams, suggestSwaps, swapMacroWord, type Diet, type Food, type FoundFood } from "@/lib/nutrition";
+import { amountText, cookedText, energyText, forGrams, suggestSwaps, swapMacroWord, unitGrams, unitWord, type Diet, type Food, type FoundFood } from "@/lib/nutrition";
+import { NumField } from "./NumField";
 import { searchOff } from "@/lib/openfoodfacts";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { Icon } from "./Icons";
@@ -51,6 +52,8 @@ export function FoodPicker({
   const [found, setFound] = useState<FoundFood[] | null>(null);
   const [chosen, setChosen] = useState<Picked | null>(null);
   const [grams, setGrams] = useState("100");
+  /** Counted foods (eggs, slices…) are picked by number unless they'd rather weigh them. */
+  const [byWeight, setByWeight] = useState(false);
   const [own, setOwn] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [ownCode, setOwnCode] = useState<string | null>(null);
@@ -99,8 +102,9 @@ export function FoodPicker({
   function choose(f: Picked, exact?: number) {
     setChosen(f);
     setMsg(null);
+    setByWeight(false);
     const g = exact ?? (f.id && startGrams ? startGrams(f as Food) : (f.serving_g ?? 100));
-    setGrams(String(Math.round(Number(g))));
+    setGrams(String(unitGrams(f) ? Math.round(Number(g) * 10) / 10 : Math.round(Number(g))));
   }
 
   // Search from the phone first (its own rate limit), then via our server.
@@ -156,7 +160,7 @@ export function FoodPicker({
 
   function confirm() {
     const g = num(grams);
-    if (!chosen || !g || g <= 0 || g > 5000) return setMsg("Enter an amount in grams.");
+    if (!chosen || !g || g <= 0 || g > 5000) return setMsg(per ? "Enter how many." : "Enter an amount in grams.");
     start(async () => {
       let food = chosen as Food;
       if (!chosen.id) {
@@ -174,6 +178,7 @@ export function FoodPicker({
   }
 
   const preview = chosen && num(grams) ? forGrams(chosen, num(grams)!) : null;
+  const per = chosen && !byWeight ? unitGrams(chosen) : null;
 
   return createPortal(
     <>
@@ -206,12 +211,41 @@ export function FoodPicker({
                 {chosen.sodium_mg != null ? ` · sodium ${Math.round(Number(chosen.sodium_mg))} mg` : ""}
               </span>
             </div>
-            <label className="field">
-              <span>Amount in grams{chosen.cooked_ratio ? ", weighed raw" : ""}</span>
-              <input className="ctl num" inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value)} autoFocus />
-              {cookedText(chosen, num(grams) ?? 0) ? <span className="muted small">{cookedText(chosen, num(grams) ?? 0)}</span> : null}
-            </label>
-            {chosen.serving_g ? (
+            {per ? (
+              <label className="field">
+                <span>How many {unitWord(chosen.unit_name!, 2)}?</span>
+                <NumField
+                  className="ctl num"
+                  decimal
+                  min={0}
+                  autoFocus
+                  value={num(grams) != null ? Math.round((num(grams)! / per) * 100) / 100 : null}
+                  onValue={(n) => setGrams(n == null ? "" : String(Math.round(n * per * 10) / 10))}
+                />
+                <span className="muted small">
+                  {num(grams) ? `${num(grams)} g · ` : ""}
+                  <button type="button" className="link small" onClick={() => setByWeight(true)}>
+                    Weigh it instead
+                  </button>
+                </span>
+              </label>
+            ) : (
+              <label className="field">
+                <span>Amount in grams{chosen.cooked_ratio ? ", weighed raw" : ""}</span>
+                <input className="ctl num" inputMode="decimal" value={grams} onChange={(e) => setGrams(e.target.value)} autoFocus />
+                {cookedText(chosen, num(grams) ?? 0) ? <span className="muted small">{cookedText(chosen, num(grams) ?? 0)}</span> : null}
+                {unitGrams(chosen) && num(grams) ? <span className="muted small">{amountText(chosen, num(grams)!)}</span> : null}
+              </label>
+            )}
+            {per ? (
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                {[1, 2, 3, 4].map((m) => (
+                  <button key={m} className="mini" onClick={() => setGrams(String(Math.round(per * m * 10) / 10))}>
+                    {m} {unitWord(chosen.unit_name!, m)}
+                  </button>
+                ))}
+              </div>
+            ) : chosen.serving_g ? (
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 {[0.5, 1, 2].map((m) => (
                   <button key={m} className="mini" onClick={() => setGrams(String(Math.round(Number(chosen.serving_g) * m)))}>
@@ -243,7 +277,7 @@ export function FoodPicker({
               <div className="swap-ideas">
                 <span className="eyebrow">Recommended swaps</span>
                 <span className="muted small">
-                  For {swapFrom.food.name}, {Math.round(swapFrom.grams)} g
+                  For {swapFrom.food.name}, {amountText(swapFrom.food, swapFrom.grams)}
                   {cookedText(swapFrom.food, swapFrom.grams) ? ` (${cookedText(swapFrom.food, swapFrom.grams)})` : ""} · {energyText(forGrams(swapFrom.food, swapFrom.grams).kcal, kj)} ·{" "}
                   {forGrams(swapFrom.food, swapFrom.grams).protein_g} g protein
                 </span>
@@ -263,7 +297,7 @@ export function FoodPicker({
                           <span>
                             <b>{label(i.food)}</b>
                             <small>
-                              {i.grams} g{cookedText(i.food, i.grams) ? ` · ${cookedText(i.food, i.grams)}` : ""} · {energyText(i.kcal, kj)} · {i.protein_g} g protein
+                              {amountText(i.food, i.grams)}{cookedText(i.food, i.grams) ? ` · ${cookedText(i.food, i.grams)}` : ""} · {energyText(i.kcal, kj)} · {i.protein_g} g protein
                             </small>
                           </span>
                           <span className={`chip${Math.abs(i.diff) <= 15 ? " pink" : ""}`}>
@@ -397,6 +431,7 @@ function OwnFood({
     sodium_mg: "",
     salt: "",
     serving_g: "",
+    unit_name: "",
   });
   const [kjIn, setKjIn] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -406,6 +441,7 @@ function OwnFood({
   function save() {
     const energy = num(v.kcal);
     if (!v.name.trim() || energy == null) return setMsg("Add a name and the energy per 100 g.");
+    if (v.unit_name.trim() && !num(v.serving_g)) return setMsg("Add the grams in one, so we can count them.");
     // Labels give salt in the UK and sodium in NZ and Australia. Salt ÷ 2.5 = sodium.
     const sodium = num(v.sodium_mg) ?? (num(v.salt) != null ? Math.round((num(v.salt)! / 2.5) * 1000) : null);
     start(async () => {
@@ -419,7 +455,8 @@ function OwnFood({
         fibre_g: num(v.fibre_g),
         sodium_mg: sodium,
         serving_g: num(v.serving_g),
-        serving_name: null,
+        serving_name: v.unit_name.trim() ? `1 ${v.unit_name.trim()}` : null,
+        unit_name: v.unit_name.trim() || null,
         barcode,
         source: "client",
       });
@@ -487,6 +524,10 @@ function OwnFood({
         <label>
           Serving (g)
           <input className="ctl num" inputMode="decimal" value={v.serving_g} onChange={set("serving_g")} />
+        </label>
+        <label>
+          Counted as <span className="hint">(optional)</span>
+          <input className="ctl" maxLength={30} placeholder="e.g. slice, egg" value={v.unit_name} onChange={set("unit_name")} />
         </label>
       </div>
       {msg ? <p className="alert error small">{msg}</p> : null}

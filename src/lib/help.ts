@@ -143,9 +143,23 @@ export const ARTICLES: HelpArticle[] = [
     keywords: "check-in checkin due when week reply photos",
     body: [
       "Fill it in on the Check-in tab. Honest answers help far more than perfect ones, so tell me how the week really went.",
+      "As soon as you send it, you'll see your week at a glance: your weight change, sessions done, steps and which scores went up or down.",
       "I read every one and reply, often with a video. Going away? Holiday mode pauses check-ins while you're off.",
     ],
     link: { href: "/app/checkin", label: "Go to Check-in" },
+  },
+  {
+    slug: "daily-check-in",
+    title: "Daily check-in",
+    category: "plan",
+    plans: ["coached", "self"],
+    keywords: "daily check-in mini quick scores every day energy mood sleep note",
+    body: [
+      "Prefer to note how each day went rather than remember the whole week? Tap Score today on the Daily check-in card on Home. A few taps and an optional note, about 30 seconds.",
+      "When you do your main check-in, your scores start at your averages from those days and your days are listed, so you don't repeat yourself. Change any score that doesn't sum up the week.",
+      "It's optional. Don't want it? Hide the card with Edit home.",
+    ],
+    link: { href: "/app", label: "Go to Home" },
   },
   {
     slug: "forms",
@@ -202,6 +216,21 @@ export const ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    slug: "change-an-earlier-day",
+    title: "Changing an earlier day",
+    category: "plan",
+    keywords: "edit past day yesterday forgot missed log change fix wrong steps weight weigh-in food water workout cardio class habits history",
+    body: [
+      "Forgot to log something, or put it in wrong? Most things can be fixed after the day has gone.",
+      "Steps, weight and habits: tap History at the top of the screen, pick the day on the week strip (use ‹ Week before for older ones), then tap Add or Change.",
+      "Food and water: on Food, tap the ‹ arrow beside the date to go back a day, then log or change it as normal. From History, See or change this day's food takes you straight there.",
+      "Workouts: on Train, open it under Recent workouts to fix a weight, reps or your note. A workout can't be logged to an earlier day yet, so log it on the day if you can.",
+      "Cardio: forgot to log it? In History, pick the day and tap + Add cardio. If it was one of your set sessions, choose it under Which one? so it's ticked off. Tap Edit on any cardio there to change or remove it. On Train, + Log extra cardio also lets you pick a day this week.",
+      "Classes: tap Edit on it in this week's list on Train to change the minutes or move it to another day this week.",
+    ],
+    link: { href: "/app/history", label: "Open History" },
+  },
+  {
     slug: "going-on-holiday",
     title: "Going on holiday",
     category: "plan",
@@ -240,7 +269,28 @@ export const ARTICLES: HelpArticle[] = [
     title: "Logging food quicker",
     category: "food",
     keywords: "log food quick fast saved meals same as yesterday diary",
-    body: ["Eat the same breakfast most days? Save it as a meal and add it in one tap, or use Same as yesterday. Your recent foods show first when you search."],
+    body: [
+      "Eat the same breakfast most days? Save it as a meal and add it in one tap, or use Same as yesterday. Your recent foods show first when you search.",
+      "Eggs, bread, bananas, rice cakes and other whole foods are counted, so just type how many. Want to weigh it? Tap Weigh it instead.",
+    ],
+  },
+  {
+    slug: "my-recipes",
+    title: "Making your own recipes",
+    category: "food",
+    keywords: "recipe recipes own make create cook batch ingredients servings portions macros log",
+    body: [
+      "On Food, tap My recipes, name your recipe and tap Create recipe. Add everything that goes in for the whole recipe, and how many portions it makes. The macros per portion are worked out for you.",
+      "To log it, tap My recipes under any meal in your diary, choose how many portions, and tap Log it. Each ingredient goes in on its own, so you can change any amount after.",
+      "Your recipes are private to you and your coach.",
+    ],
+  },
+  {
+    slug: "logging-water",
+    title: "Logging water",
+    category: "food",
+    keywords: "water drink ml litres bottle log amount other",
+    body: ["Tap + 250, + 500 or + 750 ml on Home or Food. For anything else, type the amount in ml in the Other amount box and tap Add. Logged too much? Type it in and tap − to take it off."],
   },
 
   // Training
@@ -335,6 +385,18 @@ export const ARTICLES: HelpArticle[] = [
     plans: ["coached"],
     keywords: "pay payment bank transfer charged price",
     body: ["Coaching is paid by bank transfer. Pay 3 months upfront and you get 10% off. Your bank details are in your welcome message, or ask me in Messages."],
+  },
+  {
+    slug: "sessions-in-person",
+    title: "Sessions with me in person",
+    category: "train",
+    plans: ["coached"],
+    keywords: "session in person gym pt personal training pack sessions left next session cancel book",
+    body: [
+      "If we train together in the gym, your Home shows your next session, how many sessions are left in your pack and what we did last time. I log the session as we go, so you don't need to.",
+      "Can't make it? Let me know in good time. Your Home says how much notice I need.",
+      "If anything's left to pay, it shows on your Home too.",
+    ],
   },
   {
     slug: "ending-coaching",

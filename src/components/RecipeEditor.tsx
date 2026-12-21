@@ -2,18 +2,39 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { FoodPicker } from "@/components/FoodPicker";
 import { NumField } from "@/components/NumField";
-import { saveRecipe } from "@/app/actions/recipes";
+import { saveOwnRecipe, saveRecipe } from "@/app/actions/recipes";
 import { uploadFile } from "@/lib/upload";
-import { cookedText, energyText, showsKj, type Food } from "@/lib/nutrition";
+import { cookedText, energyText, gramsNote, showsKj, type Food } from "@/lib/nutrition";
+import { AmountField } from "@/components/AmountField";
 import { SHARES, type VaultShare } from "@/lib/vault";
 import { RECIPE_BUCKET, RECIPE_PHOTO_ACCEPT, RECIPE_PHOTO_MAX_MB, RECIPE_TAGS, recipePhotoUrl, recipeTotals, type Recipe, type RecipeItem } from "@/lib/recipes";
 
 type Client = { id: string; name: string; status: string };
 
-/** Everything about one recipe. Macros update as the grams change. */
-export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, country }: { recipe: Recipe; foods: Food[]; clients: Client[]; chosen: string[]; country: string | null }) {
+/**
+ * Everything about one recipe. Macros update as the grams change.
+ * own: a client's own recipe (0093), so no photo, no line underneath and no sharing.
+ */
+export function RecipeEditor({
+  recipe,
+  foods: initialFoods,
+  clients = [],
+  chosen = [],
+  country,
+  own = false,
+  recent,
+}: {
+  recipe: Recipe;
+  foods: Food[];
+  clients?: Client[];
+  chosen?: string[];
+  country: string | null;
+  own?: boolean;
+  recent?: Food[];
+}) {
   const router = useRouter();
   const kj = showsKj(country);
   const [foods, setFoods] = useState(initialFoods);
@@ -59,7 +80,17 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
 
   function save() {
     start(async () => {
-      const r = await saveRecipe({
+      const r = own
+        ? await saveOwnRecipe({
+            id: recipe.id,
+            title,
+            serves: s,
+            minutes,
+            tags: tags as (typeof RECIPE_TAGS)[number][],
+            method: method.trim() || null,
+            items: items.filter((i) => i.grams > 0),
+          })
+        : await saveRecipe({
         id: recipe.id,
         title,
         blurb: blurb.trim() || null,
@@ -85,6 +116,7 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="card stack" style={{ gap: 12 }}>
+        {!own ? (
         <div className="recipe-photo-edit">
           {photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -104,14 +136,17 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
             ) : null}
           </div>
         </div>
+        ) : null}
         <label className="field">
           Name
           <input className="ctl" value={title} maxLength={100} onChange={(e) => touch(setTitle)(e.target.value)} />
         </label>
-        <label className="field">
-          Line underneath (optional)
-          <input className="ctl" value={blurb} maxLength={300} placeholder="e.g. Batch cook on Sunday, freezes well" onChange={(e) => touch(setBlurb)(e.target.value)} />
-        </label>
+        {!own ? (
+          <label className="field">
+            Line underneath (optional)
+            <input className="ctl" value={blurb} maxLength={300} placeholder="e.g. Batch cook on Sunday, freezes well" onChange={(e) => touch(setBlurb)(e.target.value)} />
+          </label>
+        ) : null}
         <div className="grid2">
           <label className="field">
             Makes (servings)
@@ -159,7 +194,11 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
 
       <div className="card stack" style={{ gap: 8 }}>
         <h2>Ingredients</h2>
-        <span className="muted small">Raw weights for the whole recipe. Clients see them scaled to their servings, with a rough cooked weight.</span>
+        <span className="muted small">
+          {own
+            ? "Add everything that goes in, for the whole recipe. Weigh meat, rice and pasta raw if you can, it's more accurate."
+            : "Raw weights for the whole recipe. Clients see them scaled to their servings, with a rough cooked weight."}
+        </span>
         {items.map((it, i) => {
           const f = byId.get(it.food_id);
           return (
@@ -167,18 +206,9 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
               <span>
                 <b>{f?.name ?? "Food"}</b>
                 {f?.brand ? <span className="muted small"> · {f.brand}</span> : null}
-                {cookedText(f, it.grams) ? <span className="cooked">{cookedText(f, it.grams)}</span> : null}
+                {gramsNote(f, it.grams) || cookedText(f, it.grams) ? <span className="cooked">{[gramsNote(f, it.grams), cookedText(f, it.grams)].filter(Boolean).join(" · ")}</span> : null}
               </span>
-              <NumField
-                className="ctl num"
-                decimal
-                min={0}
-                fallback={0}
-                aria-label="Grams"
-                value={it.grams}
-                onValue={(n) => touch(setItems)(items.map((x, k) => (k === i ? { ...x, grams: n ?? 0 } : x)))}
-              />
-              <span className="muted small">g</span>
+              <AmountField food={f} grams={it.grams} onGrams={(g) => touch(setItems)(items.map((x, k) => (k === i ? { ...x, grams: g } : x)))} />
               <button className="iconbtn" aria-label="Remove food" onClick={() => touch(setItems)(items.filter((_, k) => k !== i))}>
                 ✕
               </button>
@@ -195,11 +225,12 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
       <div className="card stack" style={{ gap: 8 }}>
         <h2>Method</h2>
         <label className="field">
-          One step per line
+          {own ? "One step per line (optional)" : "One step per line"}
           <textarea className="ctl" rows={7} maxLength={6000} value={method} placeholder={"Cook the rice.\nFry the chicken and peppers.\nServe with a spoon of yoghurt."} onChange={(e) => touch(setMethod)(e.target.value)} />
         </label>
       </div>
 
+      {!own ? (
       <div className="card stack" style={{ gap: 8 }}>
         <span className="small" style={{ fontWeight: 700 }}>
           Who sees it in their Vault
@@ -235,9 +266,20 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
         ) : null}
         <span className="muted small">Clients with this recipe in their plan can always open it.</span>
       </div>
+      ) : null}
 
       {msg?.error ? <p className="alert error small" style={{ margin: 0 }}>{msg.error}</p> : null}
-      {msg?.ok && !dirty ? <p className="alert ok small" style={{ margin: 0 }}>{msg.ok}</p> : null}
+      {msg?.ok && !dirty ? (
+        <p className="alert ok small" style={{ margin: 0 }}>
+          {msg.ok}
+          {own ? (
+            <>
+              {" "}
+              <Link href={`/app/food/recipes/${recipe.id}`}>See it and log it ›</Link>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <div className="savebar">
         <button className="btn primary" onClick={save} disabled={saving || uploading || !dirty || !title.trim()}>
           {saving ? "Saving…" : dirty ? "Save recipe" : "Saved"}
@@ -248,6 +290,7 @@ export function RecipeEditor({ recipe, foods: initialFoods, clients, chosen, cou
         <FoodPicker
           title="Add an ingredient"
           foods={foods}
+          recent={recent}
           country={country}
           kj={kj}
           onSaved={(f) => setFoods((cur) => (cur.some((x) => x.id === f.id) ? cur : [...cur, f]))}

@@ -12,7 +12,7 @@ import { Diary, type LogRow, type SavedMeal } from "./Diary";
 import { SupplementsList } from "@/components/SupplementsList";
 import { readSupplements } from "@/lib/supplements";
 import { getBrand } from "@/lib/brand-server";
-import { loadClientRecipes, recipeFoods } from "@/lib/recipes-server";
+import { loadClientRecipes, loadOwnRecipes, recipeFoods } from "@/lib/recipes-server";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -77,7 +77,8 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const loggedDays = [...new Set((weekLogs ?? []).map((r) => r.log_date as string))];
 
   // Recipe library (0067): the recipes they can see. Empty before the SQL.
-  const [{ data: dayRows }, { recipes }] = await Promise.all([
+  // Their own recipes (0093) too, whether or not they have a plan.
+  const [{ data: dayRows }, { recipes }, { recipes: myRecipes }] = await Promise.all([
     plan
       ? supabase
           .from("day_types")
@@ -86,6 +87,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
           .order("position")
       : Promise.resolve({ data: null }),
     plan ? loadClientRecipes(supabase, profile) : Promise.resolve({ recipes: [] }),
+    loadOwnRecipes(supabase, user.id),
   ]);
 
   // Which plan meals were made from a recipe, meal options 2 to 5 (0070), and the recipes' foods.
@@ -93,7 +95,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const [{ data: links }, mealOptions, recipeFoodList] = await Promise.all([
     mealIds.length ? supabase.from("plan_meals").select("id, recipe_id, recipe_servings").in("id", mealIds).not("recipe_id", "is", null) : Promise.resolve({ data: null }),
     loadMealOptions(supabase, mealIds),
-    recipeFoods(supabase, recipes),
+    recipeFoods(supabase, [...recipes, ...myRecipes]),
   ]);
   const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
 
@@ -183,9 +185,14 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       eats={(intake?.eats as string | null | undefined) ?? null}
       allergies={(intake?.allergies as string[] | null | undefined) ?? []}
       recipes={recipes}
+      myRecipes={myRecipes}
       showWater={f.water}
     />
       {f.supps && profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
+      <Link href="/app/food/recipes" className="shop-link">
+        <span>My recipes{myRecipes.length ? ` (${myRecipes.length})` : ""}</span>
+        <span aria-hidden="true">›</span>
+      </Link>
       {f.shopping ? (
         <Link href="/app/food/shopping" className="shop-link">
           <span>Shopping list &amp; stock</span>

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireCoach, requireProfile } from "@/lib/auth";
-import { isDate } from "@/lib/nutrition";
+import { isDate, todayIn } from "@/lib/nutrition";
 import { parseCardioForm } from "@/lib/cardio-form";
 
 const uuid = z.string().uuid();
@@ -18,6 +18,12 @@ const text = (max: number) => z.preprocess((v) => String(v ?? "").trim().slice(0
 function refresh(clientId: string) {
   revalidatePath(`/coach/clients/${clientId}/cardio`);
   revalidatePath("/app/train");
+}
+
+/** Client pages that show cardio logs. */
+function refreshClient() {
+  revalidatePath("/app/train");
+  revalidatePath("/app/history");
 }
 
 // ---------- coach: targets and sessions ----------
@@ -62,13 +68,15 @@ const logInput = z.object({
   note: text(500),
 });
 
+/** Log cardio for today or any earlier day (History lets them add a day they missed). */
 export async function logCardio(_prev: CardioResult, form: FormData): Promise<CardioResult> {
-  const { supabase, user } = await requireProfile();
+  const { supabase, user, profile } = await requireProfile();
   const p = logInput.safeParse(Object.fromEntries(["session_id", "log_date", "kind", "minutes", "avg_hr", "distance_km", "effort", "note"].map((k) => [k, form.get(k)])));
   if (!p.success) return { error: "Add your minutes (1 to 600). Heart rate and distance are optional." };
+  if (p.data.log_date > todayIn(profile.time_zone ?? null)) return { error: "That day hasn't happened yet. Pick today or an earlier day." };
   const { error } = await supabase.from("cardio_logs").insert({ ...p.data, client_id: user.id });
   if (error) return { error: error.message.includes("row-level security") ? "Your free trial has finished, so you can't add new cardio." : "Couldn't save that. Please try again." };
-  revalidatePath("/app/train");
+  refreshClient();
   return { ok: `${p.data.minutes} minutes logged. Nice one.` };
 }
 
@@ -76,13 +84,14 @@ const editInput = logInput.omit({ session_id: true }).extend({ id: uuid });
 
 /** Fix a cardio entry the client got wrong. A set session keeps its link to the session. */
 export async function updateCardioLog(_prev: CardioResult, form: FormData): Promise<CardioResult> {
-  const { supabase, user } = await requireProfile();
+  const { supabase, user, profile } = await requireProfile();
   const p = editInput.safeParse(Object.fromEntries(["id", "log_date", "kind", "minutes", "avg_hr", "distance_km", "effort", "note"].map((k) => [k, form.get(k)])));
   if (!p.success) return { error: "Minutes should be 1 to 600. Heart rate and distance are optional." };
+  if (p.data.log_date > todayIn(profile.time_zone ?? null)) return { error: "That day hasn't happened yet. Pick today or an earlier day." };
   const { id, ...fields } = p.data;
   const { data, error } = await supabase.from("cardio_logs").update(fields).eq("id", id).eq("client_id", user.id).select("id");
   if (error || !data?.length) return { error: "Couldn't save that change. Please try again." };
-  revalidatePath("/app/train");
+  refreshClient();
   return { ok: "Updated." };
 }
 
@@ -91,7 +100,7 @@ export async function deleteCardioLog(form: FormData) {
   const id = uuid.safeParse(form.get("id"));
   if (!id.success) return;
   await supabase.from("cardio_logs").delete().eq("id", id.data).eq("client_id", user.id);
-  revalidatePath("/app/train");
+  refreshClient();
 }
 
 export async function saveSteps(_prev: CardioResult, form: FormData): Promise<CardioResult> {

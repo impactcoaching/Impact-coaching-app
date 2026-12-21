@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { sendClientReset, setClientPassword, type ClientSignInResult } from "@/app/actions/client-sign-in";
+import { sendClientReset, setClientEmail, setClientPassword, type ClientSignInResult } from "@/app/actions/client-sign-in";
 
 function Submit({ label, busy, disabled }: { label: string; busy: string; disabled?: boolean }) {
   const { pending } = useFormStatus();
@@ -36,11 +36,13 @@ function Note({ s }: { s: ClientSignInResult }) {
   return null;
 }
 
-/** For a client who can't sign in: email them a reset link, or set a new password for them. Inside a fold on the client's Overview. */
+/** For a client who can't sign in: email them a reset link, set a new password, or fix their sign-in email. Inside a fold on the client's Overview. */
 export function ClientSignIn({ id, email }: { id: string; email: string | null }) {
   const [resetState, resetAction] = useActionState<ClientSignInResult, FormData>(sendClientReset, {});
   const [pwState, pwAction] = useActionState<ClientSignInResult, FormData>(setClientPassword, {});
+  const [emailState, emailAction] = useActionState<ClientSignInResult, FormData>(setClientEmail, {});
   const [pw, setPw] = useState("");
+  const [newEmail, setNewEmail] = useState("");
 
   return (
     <section className="stack">
@@ -93,6 +95,30 @@ export function ClientSignIn({ id, email }: { id: string; email: string | null }
           </div>
         </form>
         <Note s={pwState} />
+      </div>
+
+      <div className="stack" style={{ gap: 8 }}>
+        <h3 style={{ margin: 0 }}>Change sign-in email</h3>
+        <p className="muted small" style={{ margin: 0 }}>
+          Works straight away. Their password stays the same.
+        </p>
+        <form action={emailAction} className="row" style={{ gap: 8 }}>
+          <input type="hidden" name="id" value={id} />
+          <input
+            name="email"
+            type="email"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="New email"
+            aria-label="New sign-in email"
+            value={newEmail}
+            onChange={(e) => setNewEmail(e.target.value)}
+            style={{ flex: 1, minWidth: 180 }}
+          />
+          <Submit label="Change email" busy="Saving…" disabled={!newEmail.includes("@")} />
+        </form>
+        <Note s={emailState} />
       </div>
     </section>
   );

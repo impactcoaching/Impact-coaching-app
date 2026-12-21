@@ -67,7 +67,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </Link>
         {IS_IMPACT ? (
           <Link className="small no-play" href="/coaching" style={{ textAlign: "center", padding: "10px 0" }}>
-            Coaching options and the free trial ›
+            Coaching options and prices ›
           </Link>
         ) : null}
       </div>

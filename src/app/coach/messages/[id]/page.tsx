@@ -19,7 +19,7 @@ export default async function CoachConversation({ params }: { params: Promise<{ 
       </Link>
       <h1>{c.full_name || "Client"}</h1>
       <ClientTabs id={c.id} active="messages" />
-      <Chat clientId={c.id} meId={user.id} otherName={first} messages={messages} />
+      <Chat clientId={c.id} meId={user.id} otherName={first} messages={messages} coach />
     </>
   );
 }

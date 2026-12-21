@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { requireClientView } from "@/lib/auth";
 import { DEFAULT_MEALS, PORTIONS, addDays, dayLabel, energyText, isDate, pickDayType, showsKj, sum, todayIn, type DayType } from "@/lib/nutrition";
-import { weekOf, type CardioLog } from "@/lib/cardio";
-import { classTypeLabel } from "@/lib/classes";
+import { weekOf, type CardioLog, type CardioSession } from "@/lib/cardio";
 import { dateIn, partsText } from "@/lib/training";
 import { average, habitOnTrack, readHabits, weightText, type WeightUnit } from "@/lib/home";
 import { loadWorkoutLogs, type LoggedSet } from "@/lib/workout-logs-server";
 import { getBrand } from "@/lib/brand-server";
+import { DayLogEdit } from "@/components/history/DayLogEdit";
+import { DayCardio } from "@/components/history/DayCardio";
+import { loadFeatures } from "@/lib/features-server";
+import { HabitsToday } from "@/components/home/HabitsToday";
 
 type FoodRow = { log_date: string; meal: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number; eating_out: boolean };
 type DayRow = DayType & { plan_meals: { name: string; position: number }[] };
@@ -18,11 +21,12 @@ const setText = (s: LoggedSet) => {
   return `${s.weight_kg != null ? Number(s.weight_kg) : "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}`;
 };
 
-/** Everything a client logged, a day at a time: weight, steps, water, habits, food, workouts, cardio and classes. Read only. */
+/** Everything a client logged, a day at a time: weight, steps, water, habits, food, workouts, cardio and classes.
+ *  Weight, steps and habits can be added or changed for any past day here; food and water on the Food page. */
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { COACH_NAME } = await getBrand();
   const sp = await searchParams;
-  const { supabase, user, profile } = await requireClientView();
+  const { supabase, user, profile, readOnly } = await requireClientView();
   const id = user.id;
   const tz = profile.time_zone ?? null;
   const kj = showsKj(profile.country);
@@ -30,7 +34,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const day = isDate(sp.d) && sp.d <= today ? sp.d : today;
   const week = weekOf(day);
 
-  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, { data: cardioRows }, { data: steps }, { data: cplan }, { data: weights }, { data: habitLogs }, { data: settings }, { data: prefs }, { data: checkins }] =
+  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, { data: cardioRows }, { data: steps }, { data: cplan }, { data: weights }, { data: habitLogs }, { data: settings }, { data: prefs }, { data: checkins }, { data: cSessions }, f] =
     await Promise.all([
       supabase.from("food_logs").select("log_date, meal, kcal, protein_g, carbs_g, fat_g, eating_out").eq("client_id", id).gte("log_date", week.start).lte("log_date", week.end).limit(2000),
       supabase.from("nutrition_days").select("log_date, day_type_id, water_ml, portions").eq("client_id", id).gte("log_date", week.start).lte("log_date", week.end),
@@ -45,6 +49,8 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       supabase.from("client_settings").select("*").eq("client_id", id).maybeSingle(),
       supabase.from("home_prefs").select("weight_unit").eq("client_id", id).maybeSingle(),
       supabase.from("checkins").select("id, created_at").eq("client_id", id).gte("created_at", `${addDays(week.start, -1)}T00:00:00Z`).lt("created_at", `${addDays(week.end, 2)}T00:00:00Z`),
+      supabase.from("cardio_sessions").select("*").eq("client_id", id).order("position"),
+      loadFeatures(supabase, id),
     ]);
 
   const { data: dayRows } = plan ? await supabase.from("day_types").select("*, plan_meals(name, position)").eq("plan_id", plan.id).order("position") : { data: null };
@@ -90,6 +96,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const habitsDone = habits.filter((h) => habitOnTrack(h, hv.get(h.id) ?? 0));
   const dayLogs = logs.filter((l) => dateIn(l.started_at, tz) === day).sort((a, b) => a.started_at.localeCompare(b.started_at));
   const dayCardio = cardio.filter((l) => l.log_date === day);
+  // Set sessions not yet logged that week, so a missed one can be added to this day.
+  const doneSessions = new Set(cardio.map((l) => l.session_id).filter(Boolean));
+  const openSessions = ((cSessions ?? []) as CardioSession[]).filter((x) => !doneSessions.has(x.id));
+  const dayWord = day === today || day === addDays(today, -1) ? dayLabel(day, today).toLowerCase() : dayLabel(day, today);
   const dayCheckin = (checkins ?? []).some((c) => dateIn(c.created_at as string, tz) === day);
 
   const short = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
@@ -170,26 +180,29 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       <h2 style={{ margin: "4px 0 -4px" }}>{dayLabel(day, today)}</h2>
 
       <div className="card" style={{ gap: 2 }}>
-        <div className="hist-row">
-          <b>Weight</b>
-          <span>{weight ? weightText(Number(weight.weight_kg), unit) : "Not logged"}</span>
-        </div>
-        <div className="hist-row">
-          <b>Steps</b>
-          <span>
-            {daySteps != null ? fmt(daySteps) : "Not logged"}
-            {daySteps != null && stepTarget ? ` of ${fmt(stepTarget)}` : ""}
-            {daySteps != null && stepTarget && daySteps >= stepTarget ? <b className="tick"> ✓</b> : null}
-          </span>
-        </div>
+        <DayLogEdit
+          key={day}
+          date={day}
+          label={dayWord}
+          weightKg={weight ? Number(weight.weight_kg) : null}
+          steps={daySteps ?? null}
+          stepTarget={stepTarget}
+          unit={unit}
+          readOnly={readOnly}
+        />
         <div className="hist-row">
           <b>Water</b>
           <span>
             {water ? `${litres(water)} L` : "Not logged"}
             {wTarget ? ` of ${litres(wTarget)} L` : ""}
+            {readOnly ? null : (
+              <Link href={`/app/food?d=${day}`} className="link small hist-edit">
+                {water ? "Change" : "Add"}
+              </Link>
+            )}
           </span>
         </div>
-        {habits.length ? (
+        {habits.length && readOnly ? (
           <div className="hist-row">
             <b>Habits</b>
             <span>
@@ -199,6 +212,10 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           </div>
         ) : null}
       </div>
+
+      {habits.length && !readOnly ? (
+        <HabitsToday key={day} date={day} habits={habits} values={Object.fromEntries(hv)} total={habits.length} readOnly={false} title={day === today ? "Today's habits" : "Habits that day"} />
+      ) : null}
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
@@ -301,23 +318,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
 
       <div className="card">
         <h2>Cardio and classes</h2>
-        {dayCardio.length ? (
-          dayCardio.map((l) => (
-            <div key={l.id} className="dl-item">
-              <span>
-                {l.kind}
-                {l.class_type ? <span className="muted"> · {classTypeLabel(l.class_type)} class</span> : null}
-              </span>
-              <span className="m">
-                {[`${l.minutes} min`, l.effort ? `effort ${l.effort}/10` : null, l.avg_hr ? `${l.avg_hr} bpm` : null, l.distance_km ? `${Number(l.distance_km)} km` : null].filter(Boolean).join(" · ")}
-              </span>
-            </div>
-          ))
-        ) : (
-          <p className="muted" style={{ margin: 0 }}>
-            None logged.
-          </p>
-        )}
+        <DayCardio key={day} date={day} label={dayWord} logs={dayCardio} openSessions={openSessions} readOnly={readOnly || !f.cardio} />
       </div>
 
       <Link href="/app/checkin" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>

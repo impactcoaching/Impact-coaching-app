@@ -5,7 +5,7 @@ import { readSupplements, supplementDetail } from "@/lib/supplements";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientNote } from "@/lib/notes";
 import { effortText, groupName, intensifierText, repsText, setLabels, workoutDays, daysText, type Intensifier, type PlanExercise } from "@/lib/training";
-import { cookedText, dayTypeLabel, forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
+import { cookedText, dayTypeLabel, gramsNote, unitsText, forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
 import { intensityText, sessionMinutes, type CardioPlan, type CardioSession } from "@/lib/cardio";
 import type { PdfCardio, PdfData, PdfDayType, PdfNutrition, PdfProgramme, PdfTheme, PdfWorkout } from "./PlanPdf";
 
@@ -139,7 +139,7 @@ async function loadNutrition(supabase: SupabaseClient, clientId: string, asCoach
         .sort((a, b) => a.position - b.position)
         .filter((m) => m.plan_meal_items?.length)
         .flatMap((m) => {
-          const row = (f: Food, grams: number) => ({ food: f.brand ? `${f.name} (${f.brand})` : f.name, amount: `${grams} g`, kcal: forGrams(f, grams).kcal, cooked: cookedText(f, grams) || undefined });
+          const row = (f: Food, grams: number) => ({ food: f.brand ? `${f.name} (${f.brand})` : f.name, amount: unitsText(f, grams) || `${grams} g`, kcal: forGrams(f, grams).kcal, cooked: [gramsNote(f, grams), cookedText(f, grams)].filter(Boolean).join(" · ") || undefined });
           const items = [...m.plan_meal_items]
             .sort((a, b) => a.position - b.position)
             .filter((it) => it.food)

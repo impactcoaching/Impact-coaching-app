@@ -3,6 +3,7 @@ import { getBrand } from "@/lib/brand-server";
 import { COACH_OFFER as O } from "@/lib/coach-offer";
 import { coachYearlyReady } from "@/lib/coach-billing-server";
 import { TOUR } from "@/lib/coach-tour";
+import { approxText, ratesFrom } from "@/lib/fx";
 import { CoachNav } from "./Nav";
 import { EnquiryForm } from "./EnquiryForm";
 import { Laptop, Phone } from "./Shots";
@@ -21,6 +22,8 @@ export async function CoachSite({ sent, error }: { sent?: string; error?: string
   const { CONTACT_EMAIL } = await getBrand();
   const err = errors(CONTACT_EMAIL)[error ?? ""];
   const dash = byId("dashboard");
+  // Rough conversions for coaches overseas, from daily rates. Stripe charges NZ$ and their bank converts it.
+  const approx = approxText(O.monthlyNzd, await ratesFrom("NZD"), ["GBP", "AUD", "USD"]);
 
   return (
     <main className="cw">
@@ -98,7 +101,7 @@ export async function CoachSite({ sent, error }: { sent?: string; error?: string
               NZ${O.monthlyNzd}
               <small> a month</small>
             </div>
-            <div className="muted">{O.approx[0].toUpperCase() + O.approx.slice(1)}</div>
+            <div className="muted">{approx[0].toUpperCase() + approx.slice(1)}</div>
             {coachYearlyReady() ? <div className="muted small no-play">or NZ${O.yearlyNzd.toLocaleString("en-NZ")} paid today for 12 months, 2 months free</div> : null}
           </div>
           <ul>

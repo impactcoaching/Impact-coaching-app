@@ -54,7 +54,7 @@ export default async function StartPage() {
           <Link href={SIGN_UP} className="btn primary block">
             Create my account
           </Link>
-          <p className="muted small">This takes you to the sign-up for current clients, so you won&apos;t end up in the free trial by mistake.</p>
+          <p className="muted small">This takes you to the sign-up for current clients.</p>
         </div>
       </div>
 

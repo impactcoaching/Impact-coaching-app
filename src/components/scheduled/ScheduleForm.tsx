@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { MemberPicker, type PickClient } from "@/components/MemberPicker";
 import { useZoneCookie } from "@/components/tasks/TaskForm";
+import { TourLinkButton } from "@/components/TourLinkButton";
 import { FIRST_NAME, niceMoment, niceTime, nowIn, safeZone, zonedMoment, zonePlace } from "@/lib/scheduled";
 
 export type ZonedClient = PickClient & { tz: string | null };
@@ -152,9 +153,12 @@ export function ScheduleForm({
       <label className="stack" style={{ gap: 4 }}>
         <span className="row" style={{ justifyContent: "space-between" }}>
           <b className="small">Message</b>
-          <button type="button" className="btn small" onClick={insertName}>
-            + first name
-          </button>
+          <span className="row" style={{ gap: 6 }}>
+            <button type="button" className="btn small" onClick={insertName}>
+              + first name
+            </button>
+            <TourLinkButton className="btn small" onInsert={(t) => setBody((cur) => (cur.trim() ? `${cur.replace(/\s+$/, "")}\n${t}` : t))} />
+          </span>
         </span>
         <textarea ref={text} className="ctl" name="body" rows={4} maxLength={4000} required value={body} onChange={(e) => setBody(e.target.value)} placeholder="Morning {first name}! Big leg day today…" />
       </label>

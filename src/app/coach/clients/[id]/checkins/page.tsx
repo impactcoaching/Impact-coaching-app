@@ -13,6 +13,8 @@ import { SaveButton } from "@/components/SaveButton";
 import { addDays } from "@/lib/nutrition";
 import { countedMinutes } from "@/lib/cardio";
 import { withCoach } from "@/lib/brand";
+import { loadDailyWeek } from "@/lib/daily-checkin-server";
+import { DAILY_SCORES, dailyDate } from "@/lib/daily-checkin";
 
 type Answers = Record<string, string | number>;
 
@@ -103,13 +105,15 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   const fmt = (d: string) => new Date(d).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: tz });
   // Cardio and steps logged in the 7 days up to this check-in.
   const ciDate = cur ? new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(cur.created_at)) : null;
-  const [{ data: cPlan }, { data: cLogs }, { data: cSteps }] = ciDate
+  const [{ data: cPlan }, { data: cLogs }, { data: cSteps }, daily] = ciDate
     ? await Promise.all([
         supabase.from("cardio_plans").select("weekly_minutes, daily_steps, extra_counts").eq("client_id", id).maybeSingle(),
         supabase.from("cardio_logs").select("minutes, session_id, class_type").eq("client_id", id).gte("log_date", addDays(ciDate, -6)).lte("log_date", ciDate),
         supabase.from("step_logs").select("steps").eq("client_id", id).gte("log_date", addDays(ciDate, -6)).lte("log_date", ciDate),
+        // Daily mini check-ins gathered into this one (0094).
+        loadDailyWeek(supabase, id, { after: (prev?.created_at as string | undefined) ?? null, upTo: cur!.created_at as string, upToDate: ciDate }),
       ])
-    : [{ data: null }, { data: null }, { data: null }];
+    : [{ data: null }, { data: null }, { data: null }, null];
   const cardioMins = countedMinutes(cLogs ?? [], cPlan?.extra_counts ?? true);
   const stepAvg = cSteps?.length ? Math.round(cSteps.reduce((a, x) => a + x.steps, 0) / cSteps.length) : null;
   const curMod = (cur?.module as ModuleKey | undefined) ?? module;
@@ -176,6 +180,34 @@ export default async function ClientCheckins({ params, searchParams }: { params:
             <Trend points={weights} />
             <AnswerRows qs={GENERAL} now={cur.answers as Answers} before={(prev?.answers as Answers) ?? null} />
           </div>
+
+          {daily?.days ? (
+            <div className="card">
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+                <h2>Daily check-ins</h2>
+                <span className="small muted">
+                  {daily.days} day{daily.days === 1 ? "" : "s"}
+                </span>
+              </div>
+              <dl className="facts">
+                {DAILY_SCORES.filter((x) => daily.exact[x.key] != null).map((x) => (
+                  <div key={x.key} style={{ display: "contents" }}>
+                    <dt>{x.short}</dt>
+                    <dd className="num">
+                      {daily.exact[x.key]} average
+                      <span className="muted small"> ({daily.rows.map((r) => r.scores[x.key] ?? "–").join(", ")})</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {daily.notes.map((n) => (
+                <p key={n.date} className="small" style={{ margin: 0 }}>
+                  <b>{dailyDate(n.date)}</b> “{n.note}”
+                </p>
+              ))}
+              <span className="muted small">{first}&apos;s scores above started at these averages and could be changed before sending.</span>
+            </div>
+          ) : null}
 
           {MODULES[curMod]?.questions.length && Object.keys(cur.module_answers ?? {}).length ? (
             <div className="card">

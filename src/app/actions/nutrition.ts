@@ -67,6 +67,8 @@ const foodInput = z.object({
   serving_name: z.string().trim().max(40).nullable(),
   barcode: z.string().max(20).nullable(),
   cooked_ratio: z.number().gt(0).lt(10).nullable().optional(),
+  /** Counted foods (SQL 0092): one is serving_g grams, e.g. "egg" or "slice". */
+  unit_name: z.string().trim().max(30).nullable().optional(),
   source: z.enum(["coach", "client", "off", "foodfiles"]),
 });
 
@@ -79,7 +81,7 @@ export async function saveFood(input: z.input<typeof foodInput>): Promise<{ food
   const { supabase, user, profile } = await requireProfile();
   const parsed = foodInput.safeParse(input);
   if (!parsed.success) return { error: "Check the numbers: they're per 100 g, so protein, carbs and fat can't be over 100." };
-  const d = parsed.data;
+  const { unit_name, ...d } = parsed.data;
   if (d.protein_g + d.carbs_g + d.fat_g > 102) return { error: "Protein, carbs and fat add up to more than 100 g in 100 g. Check the label." };
   const coach = profile.role === "coach";
   const owner = coach ? null : user.id;
@@ -98,7 +100,8 @@ export async function saveFood(input: z.input<typeof foodInput>): Promise<{ food
   }
   const { data, error } = await supabase
     .from("foods")
-    .insert({ ...d, source: d.source === "off" || d.source === "foodfiles" ? d.source : coach ? "coach" : "client", owner_id: owner })
+    // unit_name only when set, so saving still works before SQL 0092 is run.
+    .insert({ ...d, ...(unit_name && d.serving_g ? { unit_name } : {}), source: d.source === "off" || d.source === "foodfiles" ? d.source : coach ? "coach" : "client", owner_id: owner })
     .select("*")
     .single<Food>();
   if (error || !data) return { error: "Couldn't save that food. Please try again." };

@@ -9,7 +9,8 @@ import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, show
 import { PlanBuilder } from "./PlanBuilder";
 import { loadMealOptions, templateCandidates } from "@/lib/meal-options-server";
 import { recipeCandidates } from "@/lib/meal-options";
-import { loadAllRecipes } from "@/lib/recipes-server";
+import { loadAllRecipes, loadOwnRecipes, recipeFoods } from "@/lib/recipes-server";
+import { recipePerServing, scaleRecipe, servingsText } from "@/lib/recipes";
 import { IntakeAverageCard } from "@/components/IntakeAverageCard";
 import { AiDraft } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
@@ -76,10 +77,13 @@ export default async function NutritionPage({ params, searchParams }: { params: 
 
   // Recipe library (0067): the recipes, and which meals were made from one. Both empty before the SQL is run.
   const mealIds = ((days ?? []) as unknown as DayRow[]).flatMap((d) => d.plan_meals.map((m) => m.id));
-  const [{ recipes }, { data: links }] = await Promise.all([
+  // Plus the client's own recipes (0093), so the coach can see what they're logging.
+  const [{ recipes }, { data: links }, { recipes: theirRecipes }] = await Promise.all([
     loadAllRecipes(supabase),
     mealIds.length ? supabase.from("plan_meals").select("id, recipe_id, recipe_servings").in("id", mealIds).not("recipe_id", "is", null) : Promise.resolve({ data: null }),
+    loadOwnRecipes(supabase, id),
   ]);
+  const theirFoods = new Map((await recipeFoods(supabase, theirRecipes)).map((f) => [f.id, f]));
   const linkOf = new Map(((links ?? []) as { id: string; recipe_id: string; recipe_servings: number | null }[]).map((l) => [l.id, l]));
 
   const options = await loadMealOptions(supabase, mealIds);
@@ -280,6 +284,36 @@ export default async function NutritionPage({ params, searchParams }: { params: 
           ) : null}
         </div>
       ) : null}
+
+      <div className="card" style={{ gap: 8 }}>
+          <span className="eyebrow">Their own recipes</span>
+          {!theirRecipes.length ? <span className="muted small">None yet. Recipes {first} makes under Food, then My recipes, show here.</span> : null}
+          {theirRecipes.map((r) => {
+            const t = recipePerServing(r, theirFoods);
+            return (
+              <details key={r.id}>
+                <summary className="row" style={{ justifyContent: "space-between", cursor: "pointer" }}>
+                  <span>
+                    <b>{r.title}</b>
+                    <span className="muted small num" style={{ display: "block" }}>
+                      Per serving {Math.round(t.kcal).toLocaleString("en-GB")} kcal · {Math.round(t.protein_g)}P · {Math.round(t.carbs_g)}C · {Math.round(t.fat_g)}F · makes {servingsText(r.serves)}
+                    </span>
+                  </span>
+                  <span className="chip">View</span>
+                </summary>
+                <div className="stack small" style={{ gap: 4, paddingTop: 6 }}>
+                  <span className="muted">
+                    Whole recipe:{" "}
+                    {scaleRecipe(r, r.serves)
+                      .map((it) => `${theirFoods.get(it.food_id)?.name ?? "Food"} ${it.grams}g`)
+                      .join(", ") || "no ingredients yet"}
+                  </span>
+                  {r.method ? <span style={{ whiteSpace: "pre-line" }}>{r.method}</span> : null}
+                </div>
+              </details>
+            );
+          })}
+        </div>
 
       <div className="card">
         <h2>Eating out</h2>

@@ -26,6 +26,8 @@ export type Food = {
   /** A usual pack size (SQL 0072) for the shopping list, e.g. 500 and "500 g pot". */
   pack_g?: number | null;
   pack_name?: string | null;
+  /** Foods eaten whole (SQL 0092), e.g. "large egg" or "slice": plans show "2 large eggs" first, with grams beside. serving_g is one unit's weight. */
+  unit_name?: string | null;
 };
 
 export type FoodGroup = "protein" | "dairy" | "milk" | "cheese" | "shake" | "legume" | "carb" | "fruit" | "veg" | "fat" | "sauce" | "drink" | "other";
@@ -176,6 +178,68 @@ export function cookedText(f: Pick<Food, "cooked_ratio"> | null | undefined, gra
   return g ? `roughly ${g} g cooked` : "";
 }
 
+// ---------- whole foods counted in units (eggs, slices of bread, bananas…) ----------
+
+type UnitFood = Pick<Food, "unit_name" | "serving_g">;
+
+/** Grams in one unit, or null when the food is weighed rather than counted. */
+export const unitGrams = (f: UnitFood | null | undefined) => (f?.unit_name?.trim() && Number(f.serving_g) > 0 ? Number(f.serving_g) : null);
+
+/** Halves make sense for some things (half a banana, half a bagel), not others (half an egg). */
+const HALVES = /banana|bagel|wrap|scoop|\bbar\b|avocado|apple|orange|pitta|muffin/i;
+export const unitStep = (f: UnitFood) => (HALVES.test(f.unit_name ?? "") ? 0.5 : 1);
+
+const SAME_PLURAL = /(kiwifruit|fish|sheep)$/i;
+export function unitWord(unit: string, n: number) {
+  const u = unit.trim();
+  if (n <= 1 || SAME_PLURAL.test(u)) return u;
+  if (/(s|x|z|ch|sh)$/i.test(u)) return `${u}es`;
+  if (/[^aeiou]y$/i.test(u)) return `${u.slice(0, -1)}ies`;
+  return `${u}s`;
+}
+
+const countText = (n: number) => {
+  const whole = Math.floor(n);
+  const half = n - whole >= 0.5;
+  return whole ? `${whole}${half ? "½" : ""}` : half ? "½" : "0";
+};
+
+/** How many units a weight is, rounded to the food's step (whole or half). */
+export function unitCount(f: UnitFood, grams: number) {
+  const per = unitGrams(f);
+  if (!per || !(grams > 0)) return null;
+  const step = unitStep(f);
+  return Math.round(grams / per / step) * step;
+}
+
+/** "2 large eggs", "about 1½ bananas", or "" for foods that are weighed. */
+export function unitsText(f: UnitFood | null | undefined, grams: number) {
+  const per = unitGrams(f);
+  if (!f || !per) return "";
+  const n = unitCount(f, grams);
+  if (!n) return "";
+  const exact = Math.abs(n * per - grams) <= grams * 0.05;
+  return `${exact ? "" : "about "}${countText(n)} ${unitWord(f.unit_name!, n)}`;
+}
+
+/** "2 large eggs (110 g)" for counted foods, "110 g" for the rest. */
+export function amountText(f: UnitFood | null | undefined, grams: number) {
+  const g = `${Math.round(grams * 10) / 10} g`;
+  const u = unitsText(f, grams);
+  return u ? `${u} (${g})` : g;
+}
+
+/** "110 g" under a counted food's name in the builders, where the box holds the count. "" for weighed foods. */
+export const gramsNote = (f: UnitFood | null | undefined, grams: number) => (unitGrams(f) ? `${Math.round(grams * 10) / 10} g` : "");
+
+/** Rounds a weight to whole (or half) units for counted foods, so a swap reads "2 slices", not 87 g. */
+export function toUnits(f: UnitFood, grams: number) {
+  const per = unitGrams(f);
+  if (!per) return grams;
+  const n = Math.max(unitStep(f), unitCount(f, grams) ?? 0);
+  return Math.round(n * per * 10) / 10;
+}
+
 /** Foods named as cooked ("Basmati rice, cooked", "Chicken breast, grilled"). Adam writes plans in raw weights. */
 export const isCookedName = (name: string) => /,\s*(cooked|grilled|boiled|roasted)\b/i.test(name);
 
@@ -243,7 +307,7 @@ export function suggestSwaps(
     const key = base(f.name);
     if (seen.has(key)) continue;
     if (isCookedName(f.name) && rawBases.has(key)) continue;
-    const g = opts.match === "kcal" ? Math.max(5, Math.round(fromKcal / Math.max(1, Number(f.kcal)) * 20) * 5) : swapGrams(from, grams, f);
+    const g = toUnits(f, opts.match === "kcal" ? Math.max(5, Math.round(fromKcal / Math.max(1, Number(f.kcal)) * 20) * 5) : swapGrams(from, grams, f));
     // Leave out swaps that would mean a silly amount, or a big jump in calories.
     if (g > Math.max(300, grams * 2.5)) continue;
     const kcal = Math.round((Number(f.kcal) * g) / 100);

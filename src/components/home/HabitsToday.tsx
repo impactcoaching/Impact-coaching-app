@@ -12,12 +12,15 @@ export function HabitsToday({
   values: initial,
   total,
   readOnly,
+  title = "Today's habits",
 }: {
   date: string;
   habits: Habit[];
   values: Record<string, number>;
   total: number;
   readOnly: boolean;
+  /** History uses it for other days. */
+  title?: string;
 }) {
   const [values, setValues] = useState(initial);
   const [err, setErr] = useState("");
@@ -41,7 +44,7 @@ export function HabitsToday({
   return (
     <section className="card" data-tour="home-habits" style={{ gap: 12 }}>
       <div className="home-head">
-        <span className="eyebrow">Today&apos;s habits</span>
+        <span className="eyebrow">{title}</span>
         <span className="small muted">
           {onTrack} of {habits.length} {habits.some((h) => h.kind !== "tick") ? "on track" : "done"}
         </span>

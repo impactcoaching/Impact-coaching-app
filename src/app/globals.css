@@ -123,7 +123,8 @@ legend { padding: 0; }
 .narrow { max-width: 520px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 16px 64px; display: flex; flex-direction: column; gap: 18px; }
 
 /* ---------- client app shell ---------- */
-/* --vp-lag: set by ViewportFix when an iPhone home-screen app stays shrunk after the keyboard closes. 0 otherwise. */
+/* --vp-lag: set by ViewportFix when an iPhone leaves the bottom of the screen out of line after the keyboard closes
+   (positive = drop the bars, negative = lift them). 0 otherwise. Every bar or sheet pinned to the bottom uses it. */
 .capp { max-width: 520px; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 16px 120px; display: flex; flex-direction: column; gap: 16px; }
 .capp-top { display: flex; justify-content: space-between; align-items: center; }
 .tabbar { position: fixed; left: 0; right: 0; bottom: calc(0px - var(--vp-lag, 0px)); z-index: 20; display: flex; justify-content: center; transform: translateZ(0);
@@ -629,7 +630,7 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .ttools summary b { margin-right: 6px; }
 
 /* PDF download sheet (portalled to body so nothing can clip it) */
-.pdfsheet-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.pdfsheet-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: max(0px, calc(max(16px, env(safe-area-inset-bottom)) - var(--vp-lag, 0px))); }
 @media (min-width: 700px) { .pdfsheet-back { align-items: center; } }
 .pdfsheet { width: 100%; max-width: 420px; background: #141214; border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.8); }
 .pdfsheet-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-hi); color: var(--fg); min-height: 56px; }
@@ -660,7 +661,7 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .int-main { grid-template-columns: 84px 1fr; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.03); }
 .int-main span:first-child { font-weight: 800; color: var(--muted); }
 @media (max-width: 640px) {
-  .panel.sheet { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 72dvh; border-left: 0; border-top: 1px solid var(--line);
+  .panel.sheet { top: auto; left: 0; right: 0; bottom: calc(0px - var(--vp-lag, 0px)); width: 100%; max-height: 72dvh; border-left: 0; border-top: 1px solid var(--line);
     border-radius: 22px 22px 0 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); gap: 12px; box-shadow: 0 -20px 60px -20px var(--pink-glow);
     animation: sheet-up .22s ease-out; }
   .sheet-grab { display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 2px; flex: none; }
@@ -1219,6 +1220,7 @@ a.ov-row:hover .n b { color: var(--pink-hi); }
 .rm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 560px) { .rm-grid { grid-template-columns: 1fr; } }
 .rm-add { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-add-date { max-width: 260px; }
 .rm-mlist { display: flex; flex-direction: column; gap: 8px; }
 .rm-mrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .rm-tick { width: 26px; height: 26px; border-radius: 7px; border: 1.5px solid var(--pink-hi); background: none; transform: rotate(45deg) scale(0.8); padding: 0; cursor: pointer; }
@@ -1462,3 +1464,106 @@ button.shop-line.done .shop-name { text-decoration: line-through; }
 .prog-weeks .ctl { width: 76px; min-height: 34px; padding: 4px 6px; text-align: center; }
 .prog-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .prog-rules li { display: flex; align-items: center; gap: 8px; }
+/* History: Add / Change beside a past day's weight, steps or water. */
+.hist-row .hist-edit { margin-left: 10px; color: var(--pink-hi); font-weight: 600; font-size: 13px; padding: 4px 0; }
+
+/* Water: type any amount (Home + Food) */
+.water-other { display: grid; grid-template-columns: minmax(0, 1fr) 52px 72px; gap: 8px; align-items: center; margin-top: 8px; }
+.water-other-box { position: relative; display: block; }
+.water-other-box input.ctl { padding: 8px 40px 8px 12px; min-height: 40px; }
+.water-other-box span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.water-other .mini { min-height: 40px; font-size: 13px; }
+.water-other .mini:first-of-type { font-size: 18px; }
+
+/* ---------- Week at a glance after a check-in ---------- */
+.week-glance { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
+.wg-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
+.wg-tiles > div { display: flex; flex-direction: column; gap: 2px; }
+.wg-tiles b { font-size: 20px; }
+.wg-scores { margin: 0; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; }
+.wg-scores > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.wg-scores dd { margin: 0; font-weight: 600; }
+.wg-scores dd.good { color: #6be3a4; }
+.wg-scores dd.bad { color: var(--pink-lite); }
+.wg-scores dd.same { color: var(--muted); }
+
+/* Daily mini check-in sheet: tighter score rows so all of them fit with little scrolling */
+.daily-q { gap: 4px; }
+.daily-q .scale button { min-height: 40px; font-size: 13px; }
+.daily-q .scale-ends { font-size: 11px; }
+.daily-gather { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid rgba(var(--pink-rgb), .35); border-radius: 12px; background: rgba(var(--pink-rgb), .06); }
+.daily-gather summary { cursor: pointer; color: var(--pink-hi); font-weight: 600; }
+.daily-days { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+
+/* Feature tour links in messages */
+.tour-link { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0; padding: 8px 12px; border-radius: 999px; background: linear-gradient(90deg, var(--pink), var(--pink-hi)); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+span.tour-link { opacity: 0.85; }
+.tourpick-list { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- screen check (?screencheck, src/components/ScreenCheck.tsx) ---------- */
+.screencheck { position: fixed; z-index: 2000; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 8px; right: 8px; max-width: 420px; margin: 0 auto;
+  background: rgba(12, 12, 14, 0.94); border: 1px solid var(--pink); border-radius: 12px; padding: 8px 10px; font-size: 11px; line-height: 1.35; color: var(--fg);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.screencheck-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.screencheck-head span { display: flex; gap: 6px; }
+.screencheck-head button { background: var(--pink-soft); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.screencheck p { margin: 4px 0 6px; color: var(--muted); }
+.screencheck dl { margin: 0; display: grid; gap: 1px; }
+.screencheck dl div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 6px; }
+.screencheck dt { color: var(--muted); }
+.screencheck dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
+
+/* ---------- coach pages: calmer, flatter look (Adam, 21 Dec 2026) ----------
+   Coach pages read as a professional tool: flat dark cards, upright headings in sentence case, grey labels,
+   and pink kept for the main action buttons. No glow, diagonal texture or frosted glass. The IMPACT. wordmark
+   (or the coach's logo) stays as it is. The client app keeps the signature look. Mock-up: current vs refined
+   coach client Overview. Everything here is scoped to .coach, the coach layout's wrapper. */
+body:has(.coach) .stage { background: #0b0b0c; }
+body:has(.coach) .stage::before { display: none; }
+.coach {
+  --surface: #141416; --surface-hi: #1a1a1d; --line: #232327; --muted: #9a9aa1;
+  --pink-glow: transparent; --pink-soft: rgba(255, 255, 255, 0.06);
+  --display: var(--body);
+  background: #0b0b0c;
+}
+/* Upright type everywhere except the wordmark, quotes and emphasis */
+.coach :not(em, i, cite, .brand, .brand *) { font-style: normal; }
+.coach .brand, .coach .brand * { font-family: var(--font-display), "Arial Narrow", Impact, sans-serif; }
+.coach h1, .coach .ov h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; text-transform: none; }
+.coach h1 span { color: var(--muted); -webkit-text-stroke: 0; }
+.coach h2, .coach .ov h2 { font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.3; text-transform: none; }
+.coach h3 { font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.3; text-transform: none; }
+.coach :is(.ov-tile b, .rm-row > summary b, .peakday legend b, .pday .top b, .cv-cap b, .wipbar-text b, .start-dev, .btn.big) { text-transform: none; letter-spacing: 0; }
+.coach :is(.ov-tile b, .home-big, .ov-streaks b, .hist-stats b, .st-n, .cardio-tot b, .wkmins b, .pnums b, .bx-head .lbl, .fq-n, .fscale b, .prog-target .big, .cv-cap b, .home-stepper b, .kleft b, .rm-row > summary b) { font-weight: 600; letter-spacing: -0.01em; }
+.coach .ov-tile b { font-size: 24px; }
+.coach .eyebrow, .coach .ov .eyebrow, .coach .kitgroup-head { color: var(--muted); font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.coach .brand small { font-family: var(--body); letter-spacing: 0; font-weight: 500; text-transform: none; }
+
+/* Flat surfaces */
+.coach .card, .coach .ov-tile { background: var(--surface); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 14px; }
+.coach .side { background: #0e0e10; border-right-color: #1c1c20; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.coach .side nav a[aria-current="page"], .coach .coach-tabbar a[aria-current="page"] { background: #1c1c20; color: var(--fg); }
+.coach .side nav a[aria-current="page"] svg, .coach .coach-tabbar a[aria-current="page"] svg { color: var(--fg); }
+.coach .modeswitch { background: #18181b; }
+.coach .modeswitch span { background: #2a2a2f; }
+
+/* Links and labels go white and grey; pink stays for the main buttons */
+.coach a, .coach .link { color: var(--fg); text-decoration-color: rgba(255, 255, 255, 0.35); text-underline-offset: 3px; }
+.coach .link { text-decoration-line: underline; }
+.coach .btn { background: var(--surface); }
+.coach .btn.primary { background: var(--pink); color: #fff; box-shadow: none; }
+.coach .ptabs { gap: 20px; padding-bottom: 0; }
+.coach .ptabs a { padding: 10px 0; border: 0; border-radius: 0; }
+.coach .ptabs a[aria-current="page"] { color: var(--fg); background: none; box-shadow: inset 0 -2px 0 var(--fg); }
+.coach .wtabs a[aria-current="page"], .coach .week-plan .today, .coach .choice:has(input:checked) { border-color: var(--fg); }
+.coach .week-plan .today b, .coach .week-plan .wp-tick, .coach .ov-row .d.today, .coach .bx-head .lbl { color: var(--fg); }
+.coach .chip.pink { border-color: #3a3a40; color: var(--fg); background: transparent; }
+.coach .alert.ok { border-color: var(--line); }
+.coach .steps i.on { background: var(--fg); }
+.coach .ov-tile.hot { border-color: #3a3a40; }
+.coach .ov-box.on { background: var(--fg); border-color: var(--fg); color: #0b0b0c; }
+.coach .ov-new { background: var(--fg); color: #0b0b0c; }
+.coach .ov-row .go { color: #c9c9ce; }
+.coach a.ov-row:hover .n b { color: var(--fg); text-decoration: underline; }
+.coach details.fold > summary::after { border-color: var(--muted); }
+.coach .ov-days i em { background: #d9d9de; }

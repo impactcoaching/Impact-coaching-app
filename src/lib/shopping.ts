@@ -1,5 +1,5 @@
 // Shopping list and food stock (SQL 0072): adding up a plan's week and rounding it to packs.
-import type { DayType, Food, PlanItem } from "./nutrition";
+import { unitGrams, unitWord, type DayType, type Food, type PlanItem } from "./nutrition";
 import { pickedMeal } from "./meal-options";
 
 export const AISLES = ["Meat, fish & eggs", "Dairy", "Fruit & veg", "Bread", "Cupboard", "Frozen", "Drinks", "Other"] as const;
@@ -36,6 +36,14 @@ export function aisleOf(f: Pick<Food, "name" | "food_group">): Aisle {
 }
 
 /** "350 g", "1.25 kg". */
+/** "12 large eggs" for counted foods (rounded up, it's a shopping list), else grams or kg. */
+export function needText(f: Pick<Food, "unit_name" | "serving_g">, g: number, up = true) {
+  const per = unitGrams(f);
+  if (!per) return gramsText(g);
+  const n = up ? Math.max(1, Math.ceil(g / per - 0.05)) : Math.round(g / per);
+  return `${n} ${unitWord(f.unit_name!, n)}`;
+}
+
 export function gramsText(g: number) {
   const r = Math.round(g);
   if (r < 1000) return `${r} g`;

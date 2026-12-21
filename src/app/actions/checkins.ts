@@ -6,11 +6,15 @@ import { z } from "zod";
 import { requireCoach, requireProfile } from "@/lib/auth";
 import { CYCLE_PHASES, GENERAL, MODULES, PERIOD_CHANGES, templatePoses, type ModuleKey } from "@/lib/checkins";
 import { hasConsent, moduleFor } from "@/lib/checkins-server";
-import { todayIn } from "@/lib/nutrition";
+import { addDays, todayIn } from "@/lib/nutrition";
 import { POLICY_VERSION } from "@/lib/options";
 import { runSelfGuidedReview, type SgReview } from "@/lib/self-guided-server";
 import { checkinFormsFor } from "@/lib/forms-server";
 import { cleanAnswers, type Answers } from "@/lib/forms";
+import { buildWeekSummary, type WeekSummary } from "@/lib/checkin-summary";
+import type { WeightUnit } from "@/lib/home";
+import type { createClient } from "@/lib/supabase/server";
+import { loadDailyWeek } from "@/lib/daily-checkin-server";
 
 const uuid = z.string().uuid();
 // ---------- client ----------
@@ -32,7 +36,42 @@ const checkinInput = z.object({
   forms: z.array(z.object({ form_id: uuid, answers: z.record(z.string().max(20), z.unknown()) })).max(10).optional(),
 });
 
-export type CheckinResult = { error?: string; ok?: boolean; review?: SgReview; nextOn?: string; note?: string };
+export type CheckinResult = { error?: string; ok?: boolean; review?: SgReview; nextOn?: string; note?: string; summary?: WeekSummary };
+
+/** Their week at a glance from their own logs, for the screen straight after sending. Rules only, no AI. */
+async function weekSummary(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  clientId: string,
+  checkinId: string,
+  tz: string | null,
+  now: { weight_kg: number | null; answers: Record<string, unknown> },
+): Promise<WeekSummary> {
+  const today = todayIn(tz);
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const [{ data: prev }, { data: logs }, { data: prog }, { data: steps }, { data: plan }, { data: prefs }] = await Promise.all([
+    supabase.from("checkins").select("weight_kg, answers, created_at").eq("client_id", clientId).neq("id", checkinId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("workout_logs").select("id").eq("client_id", clientId).not("finished_at", "is", null).gte("started_at", since),
+    supabase.from("programmes").select("workouts(weekdays)").eq("client_id", clientId).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("step_logs").select("steps").eq("client_id", clientId).gte("log_date", addDays(today, -6)).lte("log_date", today),
+    supabase.from("cardio_plans").select("daily_steps").eq("client_id", clientId).maybeSingle(),
+    supabase.from("home_prefs").select("weight_unit").eq("client_id", clientId).maybeSingle(),
+  ]);
+  // Daily mini check-ins that went into this one (0094).
+  const daily = await loadDailyWeek(supabase, clientId, { after: (prev?.created_at as string | undefined) ?? null, upToDate: today });
+  const workouts = ((prog as { workouts?: { weekdays: number[] | null }[] } | null)?.workouts ?? []);
+  const planned = workouts.reduce((n, w) => n + (w.weekdays?.length ?? 0), 0);
+  return buildWeekSummary({
+    weightKg: now.weight_kg,
+    answers: now.answers,
+    previous: prev ? { weightKg: prev.weight_kg != null ? Number(prev.weight_kg) : null, answers: (prev.answers ?? {}) as Record<string, unknown> } : null,
+    sessionsDone: logs?.length ?? 0,
+    sessionsPlanned: planned || null,
+    steps: (steps ?? []).map((x) => x.steps),
+    stepTarget: plan?.daily_steps ?? null,
+    unit: ((prefs?.weight_unit as WeightUnit | null) ?? "kg") as WeightUnit,
+    dailyDays: daily.days,
+  });
+}
 
 export async function submitCheckin(input: z.input<typeof checkinInput>): Promise<CheckinResult> {
   const { supabase, user, profile } = await requireProfile();
@@ -106,7 +145,13 @@ export async function submitCheckin(input: z.input<typeof checkinInput>): Promis
       return { ok: true, note: "Your check-in is saved. Your targets will update at your next check-in." };
     }
   }
-  return { ok: true };
+  // Coached and trial: their week at a glance straight away. A failure just leaves it out.
+  try {
+    return { ok: true, summary: await weekSummary(supabase, user.id, row.id, profile.time_zone, { weight_kg: d.weight_kg, answers: d.answers }) };
+  } catch (err) {
+    console.error("[checkin summary]", err);
+    return { ok: true };
+  }
 }
 
 export async function addPhotos(input: { photos: z.input<typeof photo>[] }): Promise<{ error?: string }> {

@@ -3,6 +3,7 @@ import { Brand } from "@/components/Brand";
 import { SignOutLink } from "@/components/AccountLinks";
 import { requireProfile } from "@/lib/auth";
 import { IntakeForm } from "./IntakeForm";
+import { TRIAL_OPEN } from "@/lib/trial";
 
 export default async function WelcomePage() {
   const { profile, user } = await requireProfile();
@@ -16,7 +17,7 @@ export default async function WelcomePage() {
         <Brand sub="COACHING" />
         <SignOutLink />
       </div>
-      <IntakeForm firstName={firstName} start={user.user_metadata?.start === "trial" ? "trial" : user.user_metadata?.start === "self" ? "self" : "apply"} />
+      <IntakeForm firstName={firstName} start={user.user_metadata?.start === "trial" && TRIAL_OPEN ? "trial" : user.user_metadata?.start === "self" ? "self" : "apply"} />
     </main>
   );
 }

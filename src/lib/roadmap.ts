@@ -28,6 +28,8 @@ export type Phase = {
   note: string | null;
   auto_switch: boolean;
   switched_at: string | null;
+  /** Set length in weeks (0091). Only used for the last phase: any other phase ends where the next starts. */
+  length_weeks?: number | null;
 };
 
 export type Milestone = {
@@ -41,12 +43,17 @@ export type Milestone = {
 };
 
 export type PhaseSpan = Phase & {
-  ends_on: string | null; // the day before the next phase starts; null when it's the last one
+  ends_on: string | null; // the day before the next phase starts; for the last one, from its set length (null when open-ended)
   state: "past" | "now" | "next";
   weeks: number | null; // whole length in weeks (rounded up); null when open-ended
   week: number | null; // which week they're in, for the current phase
   progress: number | null; // 0..1 through the current phase
 };
+
+/** Where the phase after this one would start: the day after it ends, or after its usual length when open-ended. */
+export function followOn(p: Pick<Phase, "kind" | "starts_on" | "length_weeks">) {
+  return addDays(p.starts_on, (p.length_weeks || kindWeeks(p.kind)) * 7);
+}
 
 const dayNum = (d: string) => Math.round(Date.parse(`${d}T12:00:00Z`) / 86_400_000);
 export const daysBetween = (a: string, b: string) => dayNum(b) - dayNum(a);
@@ -56,7 +63,7 @@ export function timeline(phases: Phase[], today: string): PhaseSpan[] {
   const sorted = [...phases].sort((a, b) => (a.starts_on === b.starts_on ? 0 : a.starts_on < b.starts_on ? -1 : 1));
   return sorted.map((p, i) => {
     const next = sorted[i + 1];
-    const ends_on = next ? addDays(next.starts_on, -1) : null;
+    const ends_on = next ? addDays(next.starts_on, -1) : p.length_weeks ? addDays(p.starts_on, p.length_weeks * 7 - 1) : null;
     const len = ends_on ? daysBetween(p.starts_on, ends_on) + 1 : null;
     const state: PhaseSpan["state"] = p.starts_on > today ? "next" : ends_on && ends_on < today ? "past" : "now";
     const into = daysBetween(p.starts_on, today);

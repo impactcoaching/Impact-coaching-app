@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { setSteps } from "@/app/actions/home";
 import { Sheet } from "./Sheet";
@@ -62,6 +63,9 @@ export function StepsTile({ date, steps: initial, target, readOnly }: { date: st
           <p className="muted small" style={{ margin: 0 }}>
             Copy today&apos;s total from your phone&apos;s health app or your watch.
           </p>
+          <Link href="/app/history" className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+            Forgot an earlier day? Add it in History ›
+          </Link>
           {err ? (
             <p className="alert error small" role="alert" style={{ margin: 0 }}>
               {err}

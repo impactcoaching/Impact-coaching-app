@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
 import { getBrand } from "@/lib/brand-server";
-import { DEFAULT_MEALS, showsKj, todayIn } from "@/lib/nutrition";
-import { loadClientRecipes, recipeFoods } from "@/lib/recipes-server";
+import { showsKj, todayIn } from "@/lib/nutrition";
+import { loadClientRecipes, mealsToLogTo, recipeFoods } from "@/lib/recipes-server";
 import { recipePhotoUrl } from "@/lib/recipes";
 import { RecipeView } from "./RecipeView";
 
@@ -18,14 +18,7 @@ export default async function ClientRecipePage({ params, searchParams }: { param
   if (!recipe) notFound();
   const foods = await recipeFoods(supabase, [recipe]);
 
-  // Meals to log it to: the plan's meal names when they follow a meal plan, otherwise the usual four.
-  const { data: plan } = await supabase.from("nutrition_plans").select("id, style").eq("client_id", user.id).eq("is_live", true).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  let meals = DEFAULT_MEALS;
-  if (plan?.style === "plan") {
-    const { data: rows } = await supabase.from("plan_meals").select("name, position, day_types!inner(plan_id)").eq("day_types.plan_id", plan.id).order("position");
-    const names = [...new Set((rows ?? []).map((r) => r.name as string))];
-    if (names.length) meals = [...names, ...(names.includes("Snacks") ? [] : ["Snacks"])];
-  }
+  const meals = await mealsToLogTo(supabase, user.id);
   const s = Number(sp.s);
   return (
     <>
