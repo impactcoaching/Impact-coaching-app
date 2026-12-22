@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireCoach } from "@/lib/auth";
+import { loadFeatures } from "@/lib/features-server";
+import { ClientsTabs } from "@/components/leads/ClientsTabs";
 import { fmtShort } from "@/lib/stage";
 import { COACHING_TYPES, coachingLabel, type CoachingType } from "@/lib/in-person";
 
@@ -14,6 +16,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     .eq("role", "client")
     .order("full_name");
   const all = data ?? [];
+  const f = await loadFeatures(supabase);
   // In person, online or both (0095). Before that SQL there's no column: everyone is online and there's no filter.
   const { data: kinds, error: kindsErr } = await supabase.from("client_settings").select("client_id, coaching");
   const typeOf: Record<string, CoachingType> = {};
@@ -33,7 +36,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const ended = all.filter((c) => c.status === "ended");
   return (
     <>
-      <span className="eyebrow">Clients</span>
+      {f.leads ? <ClientsTabs active="clients" /> : <span className="eyebrow">Clients</span>}
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <h1>
           Clients<span>{current.length} current</span>

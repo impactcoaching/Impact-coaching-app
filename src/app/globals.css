@@ -1567,3 +1567,39 @@ body:has(.coach) .stage::before { display: none; }
 .coach a.ov-row:hover .n b { color: var(--fg); text-decoration: underline; }
 .coach details.fold > summary::after { border-color: var(--muted); }
 .coach .ov-days i em { background: #d9d9de; }
+
+/* Lead tracker (0096): Clients > Leads */
+.lead-group { display: flex; flex-direction: column; gap: 10px; }
+.coach .lead-group > h2 { font-size: 17px; }
+a.card.lead { gap: 5px; padding: 13px 14px; color: var(--fg); text-decoration: none; }
+.lead-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.lead-top b { font-size: 16px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.lead-top .chip { flex: none; }
+.lead-wants { overflow-wrap: anywhere; }
+.coach .card.lead.due { border-color: rgba(var(--pink-rgb), 0.55); }
+.lead-form { display: flex; flex-direction: column; gap: 16px; }
+.lead-form > label, .lead-form fieldset { display: flex; flex-direction: column; gap: 6px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.lead-form > label > span, .lead-form legend { font-weight: 600; padding: 0; }
+.lead-form legend { margin-bottom: 6px; }
+.lead-form small { color: var(--muted); font-size: 13px; }
+.lead-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.lead-picks label { position: relative; flex: 1 1 auto; }
+.lead-picks form { display: flex; flex: 1 1 auto; }
+.lead-picks input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.lead-picks label > span, .lead-picks button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35); color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.lead-picks input:checked + span, .lead-picks button[aria-pressed="true"] { border-color: var(--pink); background: rgba(var(--pink-rgb), 0.16); color: var(--fg); }
+.lead-picks input:focus-visible + span { outline: 2px solid var(--pink); outline-offset: 2px; }
+.lead-picks.stages { gap: 6px; }
+.lead-picks.stages button { padding: 0 8px; }
+.lead-msg { overflow-wrap: anywhere; }
+.lead-note-form { display: flex; flex-direction: column; gap: 8px; }
+.lead-note-form textarea.ctl { min-height: 64px; }
+.lead-note-form .btn { align-self: flex-start; }
+.lead-note { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding-top: 10px; border-top: 1px solid var(--line); }
+.lead-note > span:first-child { line-height: 22px; }
+.lead-note > span:nth-child(2) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lead-x { width: 44px; height: 44px; margin: -11px -12px -11px 0; border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+.lead-delete { text-align: center; }
+.lead-delete > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; color: var(--muted); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.lead-delete > summary::-webkit-details-marker { display: none; }

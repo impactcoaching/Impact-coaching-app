@@ -69,6 +69,7 @@ export const FEATURE_GROUPS = [
     name: "Coach tools",
     coachOnly: true,
     items: [
+      { key: "leads", label: "Leads", hint: "People asking about coaching, and when to follow up" },
       { key: "tasks", label: "Tasks" },
       { key: "vault", label: "Vault" },
       { key: "sessions", label: "In-person sessions" },
