@@ -29,9 +29,9 @@ export const DEFAULT_REMIND = 7;
 
 /**
  * Delete lost leads this many months after they were marked lost. null = off: they stay until the coach deletes them.
- * Off until Adam decides (deleting is for good). The daily job, the lead page and the privacy policy all follow this.
+ * 6 months chosen by Adam, 23 Dec 2026 NZ. The daily job, the lead page and the privacy policy all follow this.
  */
-export const LOST_MONTHS: number | null = null;
+export const LOST_MONTHS: number | null = 6;
 
 export type Lead = {
   id: string;

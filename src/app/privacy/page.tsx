@@ -190,7 +190,7 @@ export default async function PrivacyPage() {
             <b>Free trial, if you don&apos;t join:</b> your trial lasts 14 days. After that your account is read-only, and 30 days after the trial ends we delete your account and everything in it, including your health answers, logs and photos. You can ask us to delete it sooner. We only contact you after your trial if you ticked the box to say we can.
           </li>
           <li>
-            <b>If you ask about coaching but don&apos;t join:</b> we {LOST_MONTHS === null ? "delete your details and our notes once we no longer need them" : `delete your details and our notes within ${LOST_MONTHS} months of the conversation ending`}, or sooner if you ask.
+            <b>If you ask about coaching but don&apos;t join:</b> we {LOST_MONTHS === null ? "delete your details and our notes once we no longer need them" : `delete your details and our notes ${LOST_MONTHS} months after we close your enquiry`}, or sooner if you ask.
           </li>
           <li>
             <b>Progress and posing photos:</b> deleted with the rest of your coaching data, or straight away if you ask.
