@@ -30,11 +30,14 @@ const num = (v: string, min: number, max: number) => {
 };
 const oneOf = <T extends string>(v: string, list: readonly { value: T }[]) => list.find((x) => x.value === v)?.value ?? null;
 
+/** "NZ$75" or "NZD 75" reads as 75. */
+const cleanMoney = (v: FormDataEntryValue | null) => String(v ?? "").replace(/^\s*[a-z]{0,3}/i, "");
+
 /** Prices from the Payment step: kept as the coach's own for next time. */
 function pricesFromForm(form: FormData): PtPrices | null {
   return readPrices({
-    single: toMinor(form.get("pt_single")),
-    pack: toMinor(form.get("pt_pack")),
+    single: toMinor(cleanMoney(form.get("pt_single"))),
+    pack: toMinor(cleanMoney(form.get("pt_pack"))),
     pack_size: Number(form.get("pt_pack_size")),
     minutes: Number(form.get("sess_minutes")),
     currency: CURRENCIES.some((c) => c.value === form.get("pt_currency")) ? form.get("pt_currency") : "nzd",
@@ -78,7 +81,7 @@ export async function onboardClient(_prev: OnboardResult, form: FormData): Promi
 
   const ptChoice = s(form, "pt_choice", 10);
   if (sees && (ptChoice === "pack" || ptChoice === "single") && !pricesFromForm(form))
-    return { error: "Add your prices: one session, a pack, and how many sessions are in a pack.", step: "payment" };
+    return { error: "Add your prices on the Payment step: one session, a pack, and how many sessions are in a pack.", step: "payment" };
 
   // ---- room under the client cap, then the account ----
   const { data: room } = await supabase.rpc("my_client_room");
