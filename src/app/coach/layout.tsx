@@ -32,6 +32,7 @@ function ModeSwitch() {
 const NAV = [
   { href: "/coach", label: "Dashboard", icon: Icon.dash, exact: true },
   { href: "/coach/clients", label: "Clients", icon: Icon.clients },
+  { href: "/coach/leads", label: "Leads", icon: Icon.leads },
   { href: "/coach/checkins", label: "Check-ins", icon: Icon.checkin },
   { href: "/coach/forms", label: "Forms", icon: Icon.tasks },
   { href: "/coach/self-guided", label: "Self-guided", icon: Icon.me },
@@ -49,7 +50,8 @@ const NAV = [
 ];
 // Coach pages that a feature switch can hide (0075).
 // Check-ins and Messages stay: a client can have them switched on even when everyone else is off.
-const SWITCHED: Record<string, "tasks" | "vault" | "sessions"> = {
+const SWITCHED: Record<string, "leads" | "tasks" | "vault" | "sessions"> = {
+  "/coach/leads": "leads",
   "/coach/tasks": "tasks",
   "/coach/vault": "vault",
   "/coach/sessions": "sessions",
@@ -126,11 +128,12 @@ export default async function CoachLayout({
         </div>
         <div className="tabbar coach-tabbar">
           <nav aria-label="Coach menu">
-            {/* Five fit on a phone; Self-guided, Forms, Tasks, Sessions, Payments, Support, Vault, Settings and Help are on the Dashboard there. */}
+            {/* Five fit on a phone; Leads (also a tab on Clients), Self-guided, Forms, Tasks, Sessions, Payments, Support, Vault, Settings and Help are on the Dashboard there. */}
             {nav
               .filter(
                 (n) =>
                   ![
+                    "/coach/leads",
                     "/coach/self-guided",
                     "/coach/forms",
                     "/coach/tasks",

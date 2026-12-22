@@ -214,11 +214,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "To do today lists tasks due now or overdue.",
       "New sign-ups to review and Check-ins to reply to are the ones to clear first.",
       "New form answers counts forms clients have sent back that you haven't opened yet.",
-      "Cards for switched-off features (Tasks, Vault, Sessions) disappear.",
-      "On a phone, the bottom bar holds Dashboard, Clients, Check-ins and Messages. Everything else is on the dashboard.",
+      "Leads shows how many people you're following up, and who's due today.",
+      "Cards for switched-off features (Leads, Tasks, Vault, Sessions) disappear.",
+      "On a phone, the bottom bar holds Dashboard, Clients, Check-ins, Messages and Library. Leads is a tab on Clients. Everything else is on the dashboard.",
     ],
     covers: ["src/app/coach/page.tsx", "src/app/coach/layout.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-23",
   },
   {
     slug: "two-step",
@@ -277,7 +278,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/settings", label: "Open Settings" },
     covers: ["src/lib/features.ts", "src/components/FeatureSwitches.tsx", "src/app/coach/settings/page.tsx"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
   {
     slug: "features-one-client",
@@ -318,7 +319,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Tap My training at the top of the menu.", "Use it like a client would.", "Tap Back to coaching to return."],
     tips: ["Your own plan is written from Clients, like anyone else's."],
     covers: ["src/app/actions/modes.ts", "src/app/coach/layout.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-23",
   },
 
   // Your clients
@@ -450,7 +451,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["A yes on the health questions isn't a no. It's a nudge to ask before you programme around it."],
     covers: ["src/components/StatusControl.tsx", "src/app/coach/clients/[id]/page.tsx", "src/app/coach/page.tsx"],
-    checked: "2026-12-14",
+    checked: "2026-12-23",
   },
   {
     slug: "client-statuses",
@@ -466,7 +467,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Ended: coaching has stopped and their app is locked. Everything is kept.",
     ],
     covers: ["src/app/coach/clients/page.tsx", "src/components/StatusControl.tsx", "src/components/ManageClient.tsx"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
   {
     slug: "client-cant-sign-in",
@@ -658,7 +659,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Exercise notes show under the exercise for the client, e.g. \"Feet mid-platform\".",
     ],
     covers: ["src/app/coach/clients/[id]/training/Builder.tsx", "src/components/IntensifierPanel.tsx", "src/lib/training.ts", "src/lib/features.ts"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
   {
     slug: "warmups",
@@ -801,7 +802,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Nutrition and scroll to Eating out.", "Each menu shows with what was left of their day and the picks they got.", "Add a note if you like, e.g. Good pick. Next time try extra veg. They see it on their Food page."],
     tips: ["Switch it off in Settings > Features (Eating out help) if you don't want it."],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/lib/features.ts"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
 
   // Check-ins and messages (week 2)
@@ -956,6 +957,31 @@ export const COACH_ARTICLES: CoachArticle[] = [
     tips: ["Sets show as weight × reps. A + means they did the intensifier.", "Eggs, slices of bread and other whole foods show as a number, with grams beside.", "The week strip shows calories each day and a dot on days they trained.", "If they did a daily check-in that day, its scores and note show at the top."],
     covers: ["src/app/coach/clients/[id]/diary/page.tsx"],
     checked: "2026-12-16",
+  },
+  {
+    slug: "leads",
+    title: "Leads: keep track of people asking about coaching",
+    category: "clients",
+    keywords: "lead leads tracker prospect enquiry enquiries follow up reminder instagram dm sales pipeline won lost spreadsheet",
+    intro: ["Keep everyone who's asked about coaching in one place, with a date to follow each one up. Only you can see your leads."],
+    steps: [
+      "Open Clients and tap Leads, then Add a lead.",
+      "Add their name, Instagram handle or email, where they found you and what they want. Pick when to be reminded, then Save lead.",
+      "When they show under Follow up today, open them and tap Message.",
+      "Tap Done, remind me in a week (or 2 days, or 2 weeks). They move to Coming up until then.",
+      "Tap New, Chatting, Trial, Won or Lost as things move along.",
+    ],
+    tips: [
+      "Reminders show in the app only, on Leads and your Dashboard. Nothing is emailed or sent to the lead.",
+      "Won and Lost stop the reminders. For a win, tap Onboard as a client to set them up.",
+      "Goals only: leave health details out until they sign up and give consent.",
+      "Lost leads are deleted for good, notes included, 6 months after you mark them lost. The lead shows the date. Moving them back to another stage stops it.",
+      "Delete this lead removes someone straight away, for example if they ask.",
+      "Don't need it? Turn Leads off in Settings, under Coach tools.",
+    ],
+    link: { href: "/coach/leads", label: "Open Leads" },
+    covers: ["src/app/coach/leads/page.tsx", "src/app/coach/leads/[id]/page.tsx", "src/components/leads/LeadForm.tsx", "src/app/actions/leads.ts", "src/lib/leads.ts", "src/app/api/cron/leads/route.ts"],
+    checked: "2026-12-23",
   },
   {
     slug: "tasks",
