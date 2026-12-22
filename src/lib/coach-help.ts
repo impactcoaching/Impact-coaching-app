@@ -219,7 +219,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "On a phone, the bottom bar holds Dashboard, Clients, Check-ins, Messages and Library. Leads is a tab on Clients. Everything else is on the dashboard.",
     ],
     covers: ["src/app/coach/page.tsx", "src/app/coach/layout.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-23",
   },
   {
     slug: "two-step",
@@ -278,7 +278,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     link: { href: "/coach/settings", label: "Open Settings" },
     covers: ["src/lib/features.ts", "src/components/FeatureSwitches.tsx", "src/app/coach/settings/page.tsx"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
   {
     slug: "features-one-client",
@@ -319,7 +319,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Tap My training at the top of the menu.", "Use it like a client would.", "Tap Back to coaching to return."],
     tips: ["Your own plan is written from Clients, like anyone else's."],
     covers: ["src/app/actions/modes.ts", "src/app/coach/layout.tsx"],
-    checked: "2026-12-10",
+    checked: "2026-12-23",
   },
 
   // Your clients
@@ -451,7 +451,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["A yes on the health questions isn't a no. It's a nudge to ask before you programme around it."],
     covers: ["src/components/StatusControl.tsx", "src/app/coach/clients/[id]/page.tsx", "src/app/coach/page.tsx"],
-    checked: "2026-12-14",
+    checked: "2026-12-23",
   },
   {
     slug: "client-statuses",
@@ -467,7 +467,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Ended: coaching has stopped and their app is locked. Everything is kept.",
     ],
     covers: ["src/app/coach/clients/page.tsx", "src/components/StatusControl.tsx", "src/components/ManageClient.tsx"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
   {
     slug: "client-cant-sign-in",
@@ -659,7 +659,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Exercise notes show under the exercise for the client, e.g. \"Feet mid-platform\".",
     ],
     covers: ["src/app/coach/clients/[id]/training/Builder.tsx", "src/components/IntensifierPanel.tsx", "src/lib/training.ts", "src/lib/features.ts"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
   {
     slug: "warmups",
@@ -802,7 +802,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Nutrition and scroll to Eating out.", "Each menu shows with what was left of their day and the picks they got.", "Add a note if you like, e.g. Good pick. Next time try extra veg. They see it on their Food page."],
     tips: ["Switch it off in Settings > Features (Eating out help) if you don't want it."],
     covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/lib/features.ts"],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
 
   // Check-ins and messages (week 2)
