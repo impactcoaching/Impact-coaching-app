@@ -20,6 +20,7 @@ import { allowedWhenBlocked, longDay } from "@/lib/payments";
 import { todayIn } from "@/lib/nutrition";
 import { loadFeatures } from "@/lib/features-server";
 import { featureForPath } from "@/lib/features";
+import { ViewBar, ViewLock } from "@/components/ViewLock";
 import { WrongAddress } from "@/components/WrongAddress";
 import { accessState } from "@/lib/auth";
 
@@ -59,8 +60,6 @@ export default async function ClientLayout({ children }: { children: React.React
   if (/^\/app\/checkin(\/|$)/.test(path) && !f.checkins && !selfGuided) redirect("/app");
   if (/^\/app\/train\/mine(\/|$)/.test(path) && !f.own && !selfGuided) redirect("/app/train");
   const onHome = path === "/app" || !path;
-  // Viewing as a client, a workout can be logged with them in person. Everything else stays read only.
-  const logging = mode === "view" && /^\/app\/train\/[0-9a-f-]{36}$/i.test(path);
   // Paused for payment: Home (which says why and how to pay), paying, and Help only.
   if (blocked && mode === "client" && path && !allowedWhenBlocked(path)) redirect("/app");
   const payNote =
@@ -105,14 +104,8 @@ export default async function ClientLayout({ children }: { children: React.React
             </form>
           )}
         </div>
-        {logging ? (
-          <div className="modebar view">
-            <b>Logging for {name}.</b> Finish workout saves it to their Recent workouts.
-          </div>
-        ) : mode === "view" ? (
-          <div className="modebar view">
-            <b>Viewing as {name}.</b> Read only. To log a workout with them, tap Start on a session in Train.
-          </div>
+        {mode === "view" ? (
+          <ViewBar name={name} />
         ) : mode === "me" ? (
           <div className="modebar">
             <b>My training.</b> You&apos;re using the app as a client.{" "}
@@ -142,10 +135,10 @@ export default async function ClientLayout({ children }: { children: React.React
             {payNote} <b>Sort it here ›</b>
           </Link>
         ) : null}
-        {mode === "view" && !logging ? (
-          <fieldset disabled className="readonly">
+        {mode === "view" ? (
+          <ViewLock>
             {blocked && onHome ? <PaymentBlocked state={blocked} first={first || "there"} readOnly /> : children}
-          </fieldset>
+          </ViewLock>
         ) : blocked && onHome ? (
           <PaymentBlocked state={blocked} first={first || "there"} readOnly={false} />
         ) : (

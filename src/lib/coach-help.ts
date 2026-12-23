@@ -307,8 +307,8 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Tap Back to coaching when you're done.",
     ],
     tips: ["The one thing you can do in there is log a workout with them in person: tap Start on a session in Train.", "It switches off by itself after 4 hours."],
-    covers: ["src/app/actions/modes.ts", "src/app/app/layout.tsx", "src/app/coach/clients/[id]/page.tsx"],
-    checked: "2026-12-21",
+    covers: ["src/app/actions/modes.ts", "src/app/app/layout.tsx", "src/components/ViewLock.tsx", "src/app/coach/clients/[id]/page.tsx"],
+    checked: "2026-12-23",
   },
   {
     slug: "my-training",
@@ -355,7 +355,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "src/components/InviteQr.tsx",
       "src/lib/invite-server.ts",
     ],
-    checked: "2026-12-21",
+    checked: "2026-12-23",
   },
   {
     slug: "session-packs",
@@ -733,8 +733,8 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Each workout you log counts one off their session pack. See Session packs and prices.",
       "Their Train tab can be off and this still works.",
     ],
-    covers: ["src/app/coach/clients/[id]/page.tsx", "src/app/actions/modes.ts", "src/app/coach/sessions/page.tsx", "src/app/app/layout.tsx"],
-    checked: "2026-12-21",
+    covers: ["src/app/coach/clients/[id]/page.tsx", "src/app/actions/modes.ts", "src/app/coach/sessions/page.tsx", "src/app/app/layout.tsx", "src/components/ViewLock.tsx"],
+    checked: "2026-12-23",
   },
 
   // Nutrition (week 2)
