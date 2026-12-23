@@ -790,12 +790,13 @@ function Inner({ prices, currency, cardOk, packages, again }: Parameters<typeof 
           ) : (
             <span />
           )}
+          {/* Separate keys: without them React turns Next into Add client mid-tap, and the same tap adds the client. */}
           {last ? (
-            <button className="btn primary" disabled={pending} aria-busy={pending}>
+            <button key="add" className="btn primary" disabled={pending} aria-busy={pending}>
               {pending ? "Adding…" : "Add client"}
             </button>
           ) : (
-            <button type="button" className="btn primary" onClick={next}>
+            <button key="next" type="button" className="btn primary" onClick={next}>
               Next
             </button>
           )}
