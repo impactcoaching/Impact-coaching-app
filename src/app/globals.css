@@ -1603,3 +1603,22 @@ a.card.lead { gap: 5px; padding: 13px 14px; color: var(--fg); text-decoration: n
 .lead-delete { text-align: center; }
 .lead-delete > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; color: var(--muted); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .lead-delete > summary::-webkit-details-marker { display: none; }
+
+/* Use as a meal plan (Diary) and From their diary (plan builder) */
+.lp-set { margin: 0; padding: 0; border: 0; min-width: 0; }
+.lp-set legend { padding: 0 0 8px; font-weight: 600; }
+.lp-meal { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.lp-meal input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--pink); }
+.lp-meal > span:nth-child(2) { flex: 1; min-width: 0; }
+.lp-meal > span:nth-child(2) > * { display: block; overflow-wrap: anywhere; }
+.lp-meal > .num { white-space: nowrap; }
+.lp-days { align-items: center; }
+.lp-days > span { flex: none; }
+.lp-days .mini { min-height: 40px; }
+.bx .frow.swaps:has(.ctl) { grid-template-columns: minmax(0, 1fr) 84px auto auto auto; }
+.frow.swaps .mini { min-height: 40px; }
+/* On phones the food's name gets its own line, with the amount, Swap and remove under it. */
+@media (max-width: 640px) {
+  .bx .frow.swaps:has(.ctl) { grid-template-columns: 84px minmax(0, 1fr) auto auto; }
+  .frow.swaps > span:first-child { grid-column: 1 / -1; }
+}

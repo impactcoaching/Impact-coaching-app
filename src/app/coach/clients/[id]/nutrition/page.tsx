@@ -5,7 +5,7 @@ import { ClientTabs } from "@/components/ClientTabs";
 import { createNutritionPlan, replyEatingOut, setNutritionLive, setOwnDays } from "@/app/actions/nutrition";
 import { ALLERGIES, EATS, NUTRITION_STYLES } from "@/lib/options";
 import { DietaryEdit } from "@/components/DietaryEdit";
-import { STYLES, addDays, dayLabel, energyText, intakeAverage, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
+import { STYLES, addDays, dayLabel, energyText, intakeAverage, isDate, pickDayType, showsKj, sum, todayIn, type DayType, type Food, type Style } from "@/lib/nutrition";
 import { PlanBuilder } from "./PlanBuilder";
 import { loadMealOptions, templateCandidates } from "@/lib/meal-options-server";
 import { recipeCandidates } from "@/lib/meal-options";
@@ -17,6 +17,7 @@ import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
 import { copyTargets, templateChoices } from "@/lib/templates-server";
 import { withCoach } from "@/lib/brand";
+import { loggedMeals, type LoggedRow } from "@/lib/logged-plan";
 
 type DayRow = Omit<DayType, "meals"> & {
   id: string;
@@ -26,7 +27,7 @@ type DayRow = Omit<DayType, "meals"> & {
 
 const pct = (a: number, b: number | null) => (b ? Math.round((a / b) * 100) : null);
 
-export default async function NutritionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ drafted?: string; copied?: string; missing?: string }> }) {
+export default async function NutritionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ drafted?: string; copied?: string; missing?: string; logged?: string; day?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
@@ -43,7 +44,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
     supabase.from("client_intake").select("*").eq("client_id", id).maybeSingle(),
     supabase.from("nutrition_plans").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${id}`).order("name"),
-    supabase.from("food_logs").select("log_date, kcal, protein_g, carbs_g, fat_g, fibre_g, sodium_mg, eating_out").eq("client_id", id).gte("log_date", from).lte("log_date", today),
+    supabase.from("food_logs").select("log_date, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fibre_g, sodium_mg, eating_out").eq("client_id", id).gte("log_date", from).lte("log_date", today).order("created_at"),
     supabase.from("nutrition_days").select("log_date, day_type_id, water_ml").eq("client_id", id).gte("log_date", from).lte("log_date", today),
     supabase.from("eating_out").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     templateChoices(supabase, "nutrition"),
@@ -106,6 +107,21 @@ export default async function NutritionPage({ params, searchParams }: { params: 
     };
   });
 
+  // What they logged, meal by meal, so a meal can be filled from their diary. Plus the day a draft was made from, if it's older.
+  const madeFrom = isDate(sp.logged) ? sp.logged : null;
+  const { data: olderRows } =
+    madeFrom && madeFrom < from ? await supabase.from("food_logs").select("log_date, meal, food_id, name, grams, kcal, eating_out").eq("client_id", id).eq("log_date", madeFrom).order("created_at") : { data: null };
+  const loggedRows = [...(olderRows ?? []), ...(logs ?? [])] as LoggedRow[];
+  // The food list stops at the database's row limit, so fetch any food that's logged or planned but not in it.
+  const known = new Set(((foods ?? []) as Food[]).map((f) => f.id));
+  const wanted = [...new Set([...loggedRows.map((r) => r.food_id), ...dayTypes.flatMap((d) => d.meals.flatMap((m) => m.items.map((i) => i.food_id)))])].filter((x): x is string => !!x && !known.has(x));
+  const allFoods = [...((foods ?? []) as Food[])];
+  if (plan) for (let i = 0; i < wanted.length; i += 150) allFoods.push(...(((await supabase.from("foods").select("*").in("id", wanted.slice(i, i + 150))).data ?? []) as Food[]));
+  const allIds = new Set(allFoods.map((f) => f.id));
+  const logged = plan ? loggedMeals(loggedRows, (fid) => allIds.has(fid)) : [];
+  // A meal with nothing in it can't go live (e.g. a logged meal that was eaten out).
+  const emptyMeals = plan && !plan.is_live && plan.style === "plan" ? dayTypes.flatMap((d) => d.meals.filter((m) => !m.items.length && !m.notes?.trim()).map((m) => `${m.name} (${d.name})`)) : [];
+
   // Signed links for menu photos (valid for an hour).
   const paths = (outs ?? []).map((o) => o.photo_path).filter((p): p is string => !!p);
   const signed: Record<string, string> = {};
@@ -165,6 +181,7 @@ export default async function NutritionPage({ params, searchParams }: { params: 
       <IntakeAverageCard a={average} first={first} kj={kj} weightKg={startKg && startKg > 0 ? startKg : null} hasPlan={!!plan?.is_live} />
 
       {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check the targets and any meals, set sodium and water if you use them, then make it live.</p> : null}
+      {madeFrom && plan && !plan.is_live ? <p className="alert ok small" style={{ margin: 0 }}>Draft made from what {first} logged on {new Date(`${madeFrom}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}. Adjust it below, then make it live.</p> : null}
       <CopiedNote name={sp.copied} missing={sp.missing} what="nutrition plan" />
       <AiDraft kind="nutrition" clientId={c.id} first={first} style={(plan?.style as Style | undefined) ?? defaultStyle} aiOn={aiEnabled()} />
       <TemplateTools kind="nutrition" clientId={c.id} planId={plan?.id ?? null} first={first} templates={templates} targets={targets} open={!plan && !!templates?.length} />
@@ -199,9 +216,10 @@ export default async function NutritionPage({ params, searchParams }: { params: 
               <form action={setNutritionLive}>
                 <input type="hidden" name="plan_id" value={plan.id} />
                 <input type="hidden" name="live" value={plan.is_live ? "false" : "true"} />
-                <button className={`btn${plan.is_live ? "" : " primary"}`}>{plan.is_live ? "Hide from client" : `Make live for ${first}`}</button>
+                <button className={`btn${plan.is_live ? "" : " primary"}`} disabled={emptyMeals.length > 0}>{plan.is_live ? "Hide from client" : `Make live for ${first}`}</button>
               </form>
             </div>
+            {emptyMeals.length ? <span className="warnline">Nothing in {emptyMeals.join(", ")} yet. Add some food or remove the meal and save, then you can make this live.</span> : null}
             {templates !== null ? (
               <div className="row" style={{ justifyContent: "flex-end" }}>
                 <SaveAsTemplate kind="nutrition" clientId={c.id} planId={plan.id} />
@@ -217,7 +235,9 @@ export default async function NutritionPage({ params, searchParams }: { params: 
             initialStyle={plan.style as Style}
             initialNotes={plan.notes}
             initialDays={dayTypes}
-            foods={(foods ?? []) as Food[]}
+            foods={allFoods}
+            logged={logged}
+            from={madeFrom && !plan.is_live ? { date: madeFrom, day: Number(sp.day) || 0 } : null}
             candidates={candidates}
             rules={{ eats: intake?.eats ?? null, dietaryNeeds: intake?.dietary_needs ?? null, allergies: (intake?.allergies as string[] | null) ?? [], country: c.country }}
             clientFirst={first}
