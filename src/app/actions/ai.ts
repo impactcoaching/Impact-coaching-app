@@ -8,9 +8,11 @@ import { z } from "zod";
 import { z as z4 } from "zod/v4";
 import { requireCoach, requireProfile } from "@/lib/auth";
 import { aiEnabled, draftWithAi } from "@/lib/ai";
-import { COUNTRIES, missingKit } from "@/lib/options";
+import { ALLERGIES, COUNTRIES, EATS, missingKit } from "@/lib/options";
 import { getBrand } from "@/lib/brand-server";
 import { SETS, isAbs, workingSets } from "@/lib/own-plans";
+import { suits, type FoodRules } from "@/lib/meal-options";
+import { planDiet, type Food } from "@/lib/nutrition";
 
 const countryName = (c: string | null | undefined) => (c && c !== "other" ? (COUNTRIES.find((x) => x.value === c)?.label ?? null) : null);
 
@@ -359,7 +361,52 @@ const NutritionDraft = z4.object({
   ),
 });
 
-/** Draft targets (and meals, for meal plan clients). Sodium and water are left blank for Adam. */
+/** Foods this client can eat, going by their sign-up answers: the same rules as meal options and swaps. */
+async function foodsFor(supabase: Supa, clientId: string) {
+  const [{ data: foods }, { data: intake }, { data: prof }] = await Promise.all([
+    supabase.from("foods").select("*").or(`owner_id.is.null,owner_id.eq.${clientId}`).order("name"),
+    supabase.from("client_intake").select("*").eq("client_id", clientId).maybeSingle(),
+    supabase.from("profiles").select("country").eq("id", clientId).maybeSingle(),
+  ]);
+  const all = (foods ?? []) as Food[];
+  const byId = new Map(all.map((f) => [f.id, f]));
+  const rules: FoodRules = {
+    diet: planDiet(intake?.eats, intake?.dietary_needs, []),
+    allergies: (intake?.allergies as string[] | null) ?? [],
+    said: intake?.dietary_needs ?? null,
+    country: prof?.country ?? null,
+  };
+  const eats = EATS.find((e) => e.value === rules.diet)?.label;
+  const allergies = rules.allergies.map((a) => ALLERGIES.find((x) => x.value === a)?.label ?? a).join(", ");
+  return {
+    foods: all.filter((f) => suits([{ food_id: f.id, grams: 100 }], byId, rules)),
+    about: [eats ? `Eats: ${eats}` : null, `Allergies and intolerances: ${allergies || "none ticked"}`].filter(Boolean).join("\n"),
+  };
+}
+
+/** The targets the client has now (their live plan, else the latest draft), so a meal plan can be built to them. */
+async function currentTargets(supabase: Supa, clientId: string) {
+  const { data: plan } = await supabase
+    .from("nutrition_plans")
+    .select("id")
+    .eq("client_id", clientId)
+    .order("is_live", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!plan) return "";
+  const { data: days } = await supabase.from("day_types").select("name, weekdays, kcal, protein_g, carbs_g, fat_g, fibre_g").eq("plan_id", plan.id).eq("client_made", false).order("position");
+  return (days ?? [])
+    .filter((d) => d.kcal || d.protein_g)
+    .map((d) => {
+      const g = (label: string, v: number | null) => (v == null ? null : `${label} ${v} g`);
+      const targets = [d.kcal ? `${d.kcal} kcal` : null, g("protein", d.protein_g), g("carbs", d.carbs_g), g("fat", d.fat_g), g("fibre", d.fibre_g)].filter(Boolean).join(", ");
+      return `- ${d.name} (weekdays ${(d.weekdays as number[] | null)?.join(", ") || "not set"}): ${targets}`;
+    })
+    .join("\n");
+}
+
+/** Draft targets, with meals when the coach picks a meal plan. Sodium and water are left blank for Adam. */
 export async function draftNutrition(_prev: AiFormResult, form: FormData): Promise<AiFormResult> {
   const { COACH_NAME } = await getBrand();
   const { supabase } = await requireCoach();
@@ -370,8 +417,10 @@ export async function draftNutrition(_prev: AiFormResult, form: FormData): Promi
   const about = await clientBrief(supabase, clientId.data);
   if (!about) return { error: "This client hasn't finished sign-up, so there's nothing to plan from yet." };
 
-  const { data: foods } = style === "plan" ? await supabase.from("foods").select("id, name, kcal, protein_g, carbs_g, fat_g").or(`owner_id.is.null,owner_id.eq.${clientId.data}`).order("name") : { data: [] };
-  const foodIds = new Set((foods ?? []).map((f) => f.id as string));
+  const [menu, now] = style === "plan" ? await Promise.all([foodsFor(supabase, clientId.data), currentTargets(supabase, clientId.data)]) : [null, ""];
+  const foods = menu?.foods ?? [];
+  if (menu && !foods.length) return { error: "No foods in the library fit this client's allergies and food needs, so there's nothing to build meals from." };
+  const foodIds = new Set(foods.map((f) => f.id));
 
   const styleText =
     style === "plan"
@@ -383,12 +432,12 @@ export async function draftNutrition(_prev: AiFormResult, form: FormData): Promi
   const prompt = `Draft nutrition targets for this client, as ${styleText}
 
 About the client:
-${about}
-
+${about}${menu ? `\n${menu.about}` : ""}
+${now ? `\nTheir targets now. Build the meals to these and keep the same day types, weekdays and numbers, unless the brief asks for something different:\n${now}\n` : ""}
 ${COACH_NAME}'s brief: ${brief || "Use your judgement from the client's goal. Usually a training day and a rest day."}
-${style === "plan" ? `\nFoods (per 100 g: kcal, protein, carbs, fat). Use only these, by id:\n${(foods ?? []).map((f) => `${f.id} | ${f.name} | ${f.kcal} | ${f.protein_g} | ${f.carbs_g} | ${f.fat_g}`).join("\n")}\n` : ""}
+${style === "plan" ? `\nFoods (per 100 g: kcal, protein, carbs, fat). Use only these, by id:\n${foods.map((f) => `${f.id} | ${f.name} | ${f.kcal} | ${f.protein_g} | ${f.carbs_g} | ${f.fat_g}`).join("\n")}\n` : ""}
 Rules for the draft:
-- 1 to 4 day types (e.g. Training day, Rest day). weekdays uses 1 = Monday to 7 = Sunday; every day of the week belongs to exactly one day type.
+${style === "plan" ? "- Grams are raw or dry weights. Where a food is listed both raw (or dry) and cooked, use the raw or dry one.\n- Never use a food that clashes with their allergies, diet or dietary needs, even if it's in the list.\n" : ""}- 1 to 4 day types (e.g. Training day, Rest day). weekdays uses 1 = Monday to 7 = Sunday; every day of the week belongs to exactly one day type.
 - Protein around 1.6 to 2.2 g per kg of body weight. Keep fat at least 0.6 g per kg. Fibre 25 to 40 g.
 - A sensible, sustainable deficit or surplus for the goal. Never below 1,200 kcal for women or 1,500 kcal for men.
 - Do not include water, sodium or salt anywhere, not even in notes.
@@ -400,6 +449,7 @@ Rules for the draft:
   const d = res.data;
   const dayTypes = d.day_types.slice(0, 4);
   if (!dayTypes.length) return { error: "The draft came back empty. Please try again." };
+  if (style === "plan" && !dayTypes.some((t) => t.meals.some((m) => m.items.some((it) => foodIds.has(it.food_id) && it.grams > 0)))) return { error: "The draft came back without any meals. Please try again." };
 
   const { data: plan, error } = await supabase
     .from("nutrition_plans")
