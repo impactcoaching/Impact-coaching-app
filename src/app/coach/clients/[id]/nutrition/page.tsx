@@ -164,9 +164,9 @@ export default async function NutritionPage({ params, searchParams }: { params: 
 
       <IntakeAverageCard a={average} first={first} kj={kj} weightKg={startKg && startKg > 0 ? startKg : null} hasPlan={!!plan?.is_live} />
 
-      {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check the targets, set sodium and water if you use them, then make it live.</p> : null}
+      {sp.drafted ? <p className="alert ok small" style={{ margin: 0 }}>AI draft ready below. Check the targets and any meals, set sodium and water if you use them, then make it live.</p> : null}
       <CopiedNote name={sp.copied} missing={sp.missing} what="nutrition plan" />
-      <AiDraft kind="nutrition" clientId={c.id} first={first} style={(plan?.style as string | undefined) ?? defaultStyle} aiOn={aiEnabled()} />
+      <AiDraft kind="nutrition" clientId={c.id} first={first} style={(plan?.style as Style | undefined) ?? defaultStyle} aiOn={aiEnabled()} />
       <TemplateTools kind="nutrition" clientId={c.id} planId={plan?.id ?? null} first={first} templates={templates} targets={targets} open={!plan && !!templates?.length} />
 
       {!plan ? (

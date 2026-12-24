@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { draftNutrition, draftProgramme, reviseProgramme, type AiFormResult } from "@/app/actions/ai";
+import { STYLES, type Style } from "@/lib/nutrition";
 
 function Go({ label, busy = "Drafting… this takes up to a minute" }: { label: string; busy?: string }) {
   const { pending } = useFormStatus();
@@ -14,15 +15,18 @@ function Go({ label, busy = "Drafting… this takes up to a minute" }: { label: 
 }
 
 /** "Draft with AI" for the coach. Saves a new draft that the client can't see until Adam makes it live. */
-export function AiDraft({ kind, clientId, first, style, aiOn }: { kind: "training" | "nutrition"; clientId: string; first: string; style?: string; aiOn: boolean }) {
+export function AiDraft({ kind, clientId, first, style, aiOn }: { kind: "training" | "nutrition"; clientId: string; first: string; style?: Style; aiOn: boolean }) {
   const [state, action] = useActionState<AiFormResult, FormData>(kind === "training" ? draftProgramme : draftNutrition, null);
+  // Starts on the style they have now, but any style can be drafted (e.g. a meal plan for a client on macros).
+  const [pick, setPick] = useState<Style>(style ?? "macros");
+  const goLabel = kind === "training" ? "Draft a programme" : pick === "plan" ? "Draft a meal plan" : "Draft targets";
   return (
     <details className="card aidraft">
       <summary className="row" style={{ justifyContent: "space-between", cursor: "pointer" }}>
         <span>
           <span className="eyebrow">✨ Draft with AI</span>
           <br />
-          <span className="small muted">{kind === "training" ? "A first go at a programme, from their sign-up answers and gym kit." : "A first go at targets, from their sign-up answers."}</span>
+          <span className="small muted">{kind === "training" ? "A first go at a programme, from their sign-up answers and gym kit." : "A first go at a meal plan or targets, from their sign-up answers."}</span>
         </span>
       </summary>
       {!aiOn ? (
@@ -32,7 +36,22 @@ export function AiDraft({ kind, clientId, first, style, aiOn }: { kind: "trainin
       ) : (
         <form action={action} className="stack" style={{ gap: 10 }}>
           <input type="hidden" name="client_id" value={clientId} />
-          {style ? <input type="hidden" name="style" value={style} /> : null}
+          {kind === "nutrition" ? (
+            <>
+              <input type="hidden" name="style" value={pick} />
+              <div className="stack" style={{ gap: 6 }}>
+                <span className="small">What to draft</span>
+                <div className="seg" role="group" aria-label="What to draft" style={{ alignSelf: "flex-start" }}>
+                  {(Object.keys(STYLES) as Style[]).map((s) => (
+                    <button key={s} type="button" className={pick === s ? "on" : ""} aria-pressed={pick === s} onClick={() => setPick(s)}>
+                      {STYLES[s].label}
+                    </button>
+                  ))}
+                </div>
+                {pick === "plan" ? <span className="muted small">Full meals with amounts, built to the targets they have now if there are any. Once it&apos;s live they see the meals and can still log against the targets.</span> : null}
+              </div>
+            </>
+          ) : null}
           <label className="field">
             <span>
               Your brief <span className="hint">(optional)</span>
@@ -41,14 +60,14 @@ export function AiDraft({ kind, clientId, first, style, aiOn }: { kind: "trainin
               className="ctl"
               name="brief"
               rows={2}
-              placeholder={kind === "training" ? "e.g. 4-day upper/lower, glute focus, keep it under an hour" : "e.g. 300 kcal deficit, higher carbs on leg days"}
+              placeholder={kind === "training" ? "e.g. 4-day upper/lower, glute focus, keep it under an hour" : pick === "plan" ? "e.g. 4 meals a day, quick lunches, no fish" : "e.g. 300 kcal deficit, higher carbs on leg days"}
             />
           </label>
           <p className="muted small" style={{ margin: 0 }}>
             It saves as a new draft. {first} keeps seeing their current {kind === "training" ? "programme" : "plan"} until you check this one and make it live.
-            {kind === "nutrition" ? " Sodium and water are left blank for you to set." : ""} The AI sees {first}&apos;s goal, stats, injuries and health notes, but not their name or contact details.
+            {kind === "nutrition" ? " Sodium and water are left blank for you to set." : ""} The AI sees {first}&apos;s goal, stats, injuries, health notes and food needs, but not their name or contact details.
           </p>
-          <Go label={kind === "training" ? "Draft a programme" : "Draft targets"} />
+          <Go label={goLabel} />
           {state?.error ? (
             <p className="alert error small" role="alert" style={{ margin: 0 }}>
               {state.error}
