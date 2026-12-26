@@ -27,6 +27,9 @@ export type GymPlanData = {
   planName: string;
   personName: string | null;
   startDate: string | null;
+  /** Typed when printing. Empty = lines to write on. */
+  goal: string | null;
+  measure: string | null;
   notes: string | null;
   daysPerWeek: number;
   weeks: { date: string | null; note: string }[];
@@ -38,6 +41,7 @@ export type GymPlanData = {
 const INK = "#8d868b"; // lines to write on: dark enough for a cheap printer
 
 const g = StyleSheet.create({
+  tight: { marginTop: 13 }, // keeps the front page to one side
   fill: { flexDirection: "row", gap: 16, marginBottom: 14 },
   fillItem: { flexGrow: 1, flexBasis: 0, flexDirection: "row", alignItems: "flex-end" },
   fillLabel: { fontSize: 8.5, fontWeight: 700, marginRight: 6 },
@@ -92,6 +96,20 @@ function Fill({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
+/** What was typed, or lines to write it on by hand. */
+function GoalBox({ label, value }: { label: string; value: string | null }) {
+  return (
+    <View style={{ flexGrow: 1, flexBasis: 0 }}>
+      <Text style={{ fontSize: 8.5, fontWeight: 700 }}>{label}</Text>
+      {value ? (
+        <Text style={{ fontSize: 10, marginTop: 4 }}>{value}</Text>
+      ) : (
+        [0, 1].map((i) => <View key={i} style={{ height: 19, borderBottomWidth: 0.9, borderBottomColor: INK }} />)
+      )}
+    </View>
+  );
+}
+
 function FrontPage({ st, d }: { st: S; d: GymPlanData }) {
   const s = st.s;
   const all = d.sessions.flatMap((x) => x.exercises);
@@ -118,6 +136,16 @@ function FrontPage({ st, d }: { st: S; d: GymPlanData }) {
 
       <View style={{ marginTop: 6 }} wrap={false}>
         <View style={s.sectionHead}>
+          <Text style={s.h2}>Your goal</Text>
+        </View>
+        <View style={{ flexDirection: "row", gap: 16 }}>
+          <GoalBox label="What I want from these four weeks" value={d.goal} />
+          <GoalBox label="How I'll know I've got there" value={d.measure} />
+        </View>
+      </View>
+
+      <View style={[s.section, g.tight]} wrap={false}>
+        <View style={s.sectionHead}>
           <Text style={s.h2}>Your four weeks</Text>
           <Text style={s.chip}>
             {d.daysPerWeek} {d.daysPerWeek === 1 ? "session" : "sessions"} a week
@@ -132,7 +160,7 @@ function FrontPage({ st, d }: { st: S; d: GymPlanData }) {
         ))}
       </View>
 
-      <View style={s.section} wrap={false}>
+      <View style={[s.section, g.tight]} wrap={false}>
         <View style={s.sectionHead}>
           <Text style={s.h2}>Your sessions</Text>
           <Text style={s.chip}>Tick them off</Text>
@@ -140,8 +168,10 @@ function FrontPage({ st, d }: { st: S; d: GymPlanData }) {
         {d.sessions.map((x, i) => (
           <View key={i} style={[s.weekRow, { alignItems: "center" }]}>
             <View style={{ flexGrow: 1, flexBasis: 0, paddingRight: 8 }}>
-              <Text style={s.exName}>{x.name}</Text>
-              <Text style={s.exNote}>{[x.days, `${x.exercises.length} ${x.exercises.length === 1 ? "exercise" : "exercises"}`].filter(Boolean).join(" · ")}</Text>
+              <Text style={s.exName}>
+                {x.name}
+                <Text style={{ fontSize: 7.6, fontWeight: 400, color: st.c.muted }}>{"  "}{[x.days, `${x.exercises.length} ${x.exercises.length === 1 ? "exercise" : "exercises"}`].filter(Boolean).join(" · ")}</Text>
+              </Text>
             </View>
             <WeekTicks />
           </View>
@@ -149,7 +179,7 @@ function FrontPage({ st, d }: { st: S; d: GymPlanData }) {
       </View>
 
       {d.cardio ? (
-        <View style={s.section} wrap={false}>
+        <View style={[s.section, g.tight]} wrap={false}>
           <View style={s.sectionHead}>
             <Text style={s.h2}>Cardio</Text>
             <Text style={s.chip}>
@@ -165,7 +195,7 @@ function FrontPage({ st, d }: { st: S; d: GymPlanData }) {
         </View>
       ) : null}
 
-      <View style={[s.section, { backgroundColor: st.c.panel, borderRadius: 6, padding: 10 }]} wrap={false}>
+      <View style={[s.section, g.tight, { backgroundColor: st.c.panel, borderRadius: 6, padding: 10 }]} wrap={false}>
         <Text style={[s.h3, { marginBottom: 4 }]}>How to use your plan</Text>
         {how.map((h, i) => (
           <Text key={i} style={[s.note, { marginBottom: 2 }]}>

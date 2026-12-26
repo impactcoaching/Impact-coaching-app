@@ -114,19 +114,22 @@ export async function GET(req: Request) {
   }
 }
 
+const typed = (max: number) => z.string().trim().max(max).transform((v) => v || null);
 const GymPlan = z.object({
   template: z.string().uuid(),
-  name: z.string().trim().max(60).transform((v) => v || null),
+  name: typed(60),
+  goal: typed(160),
+  measure: typed(160),
   start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).transform((v) => v || null),
 });
 
 /**
- * The printed 4-week gym plan, from a programme template: POST { template, name, start }. Coach only (row level
- * security keeps it to their own templates). A POST so the person's name never lands in a web address or a log.
+ * The printed 4-week gym plan, from a programme template: POST { template, name, start, goal, measure }. Coach only (row level
+ * security keeps it to their own templates). A POST so the person's name and goal never land in a web address or a log.
  */
 export async function POST(req: Request) {
   const q = GymPlan.safeParse(await req.json().catch(() => null));
-  if (!q.success) return fail(400, "Something wasn't right there. Check the name and date and try again.");
+  if (!q.success) return fail(400, "Something wasn't right there. Check what you typed and try again.");
   const supabase = await createClient();
   const {
     data: { user },
@@ -136,7 +139,7 @@ export async function POST(req: Request) {
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single<Pick<Profile, "role">>();
   if (me?.role !== "coach") return fail(403, "Only a coach can print this.");
   try {
-    const [brand, data] = await Promise.all([getBrand(), loadGymPlan(supabase, { templateId: q.data.template, name: q.data.name, start: q.data.start })]);
+    const [brand, data] = await Promise.all([getBrand(), loadGymPlan(supabase, { ...q.data, templateId: q.data.template })]);
     if (!data) return fail(404, "Add some exercises to the plan first, then print it.");
     registerPdfFonts(path.join(process.cwd(), "src/lib/pdf/fonts"));
     const doc = createElement(GymPlanPdf, { data: { ...data, brand } }) as unknown as React.ReactElement<DocumentProps>;

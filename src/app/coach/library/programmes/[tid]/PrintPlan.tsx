@@ -5,12 +5,14 @@ import { saveWeekNotes } from "@/app/actions/templates";
 import { canShareFiles, fileName, saveFile } from "@/components/PdfDownload";
 
 /**
- * Print this programme as a 4-week plan for anyone, no client needed. The name and start date only go on the
+ * Print this programme as a 4-week plan for anyone, no client needed. The name, start date and goal only go on the
  * paper: they're sent with the request (not in a link) and never saved. Week notes are kept with the template.
  */
 export function PrintPlan({ templateId, weeks, empty }: { templateId: string; weeks: string[]; empty: boolean }) {
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
+  const [goal, setGoal] = useState("");
+  const [measure, setMeasure] = useState("");
   const [notes, setNotes] = useState(weeks);
   const [saved, setSaved] = useState(weeks);
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,7 @@ export function PrintPlan({ templateId, weeks, empty }: { templateId: string; we
     const res = await fetch("/api/pdf", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ template: templateId, name, start }),
+      body: JSON.stringify({ template: templateId, name, start, goal, measure }),
       cache: "no-store",
     });
     const type = res.headers.get("Content-Type") ?? "";
@@ -88,6 +90,18 @@ export function PrintPlan({ templateId, weeks, empty }: { templateId: string; we
           <input className="ctl" type="date" value={start} onChange={(e) => edit(() => setStart(e.target.value))} />
         </label>
       </div>
+      <label className="field">
+        <span>
+          Their goal <span className="hint">(not saved; leave empty to write it by hand)</span>
+        </span>
+        <input className="ctl" value={goal} maxLength={160} autoComplete="off" placeholder="e.g. Feel confident using free weights" onChange={(e) => edit(() => setGoal(e.target.value))} />
+      </label>
+      <label className="field">
+        <span>
+          How they&apos;ll know they&apos;ve got there <span className="hint">(not saved)</span>
+        </span>
+        <input className="ctl" value={measure} maxLength={160} autoComplete="off" placeholder="e.g. Squat 40 kg for 8 good reps" onChange={(e) => edit(() => setMeasure(e.target.value))} />
+      </label>
       <details>
         <summary className="small">What to aim for each week</summary>
         <div className="stack" style={{ gap: 8, marginTop: 8 }}>

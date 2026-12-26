@@ -1,5 +1,5 @@
 // Shapes a programme template into the printed 4-week gym plan (GymPlanPdf.tsx).
-// Nothing here belongs to a client: the name and start date are typed when printing and never saved.
+// Nothing here belongs to a client: the name, start date and goal are typed when printing and never saved.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exercisesFor } from "@/lib/exercise-scope";
 import { intensityText, sessionMinutes, type CardioSession } from "@/lib/cardio";
@@ -18,7 +18,7 @@ function weekDates(start: string | null) {
   return [0, 1, 2, 3].map((w) => new Date(d0.getTime() + w * 7 * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }));
 }
 
-export async function loadGymPlan(supabase: SupabaseClient, req: { templateId: string; name: string | null; start: string | null }): Promise<Omit<GymPlanData, "brand"> | null> {
+export async function loadGymPlan(supabase: SupabaseClient, req: { templateId: string; name: string | null; start: string | null; goal: string | null; measure: string | null }): Promise<Omit<GymPlanData, "brand"> | null> {
   const { data: t } = await supabase.from("templates").select("name, body").eq("id", req.templateId).eq("kind", "training").maybeSingle<{ name: string; body: unknown }>();
   if (!t) return null;
   const library = await exercisesFor<Pick<Exercise, "id" | "name" | "muscle" | "equipment">>(supabase, "id, name, muscle, equipment", null);
@@ -33,6 +33,8 @@ export async function loadGymPlan(supabase: SupabaseClient, req: { templateId: s
     planName: t.name,
     personName: req.name,
     startDate: dates[0],
+    goal: req.goal,
+    measure: req.measure,
     notes: body.notes,
     daysPerWeek: daysPerWeek({ ...body, workouts }),
     weeks: dates.map((date, i) => ({ date, note: notes[i] ?? "" })),

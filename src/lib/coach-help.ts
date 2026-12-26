@@ -709,11 +709,11 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Open Library > Programmes and tap + 4-week gym plan to print. Or open any programme template you already have.",
       "Add the exercises and tap save on each session. Use + Add a session for more days.",
       "Warm-up and Cool-down are built from the session's muscles. Pick Custom to choose your own moves, or Off to leave one out.",
-      "In Print a 4-week plan, add a name and start date if you like. Leave them empty to write them in by hand.",
+      "In Print a 4-week plan, add a name, start date and goal if you like. Leave them empty to write them in by hand.",
       "On a computer, tap Print and the plan opens in a new tab, ready to print. On a phone, tap Print, then Ready: print or send.",
     ],
     tips: [
-      "The name and start date only go on the paper. They aren't saved, so you can print the same plan for the next person.",
+      "The name, start date and goal only go on the paper. They aren't saved, so you can print the same plan for the next person.",
       "Open What to aim for each week to change the note for weeks 1 to 4. Those are kept with the plan.",
       "Plans made this way are tagged gym plan, so search for that in Programmes to find them.",
       "It's still a normal template, so you can copy it onto a client later. Your warm-ups and cool-downs go with it.",
