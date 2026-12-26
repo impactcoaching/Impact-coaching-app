@@ -6,11 +6,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCoach } from "@/lib/auth";
 import { parseCardioForm } from "@/lib/cardio-form";
-import { dayTypeInput, planExercise } from "@/lib/schemas";
+import { dayTypeInput, planExercise, warmBlock } from "@/lib/schemas";
 import { insertMealOptions, loadMealOptions } from "@/lib/meal-options-server";
 import {
   AUDIENCE,
   COMPETITOR,
+  GYM_PLAN_TAG,
   LEVELS,
   LOCATIONS,
   nutritionBody,
@@ -49,6 +50,8 @@ const tableError = (e: { code?: string } | null) =>
 export async function createTemplate(form: FormData) {
   const { supabase } = await requireCoach();
   const k = kind.parse(form.get("kind"));
+  // A 4-week plan to print for someone in the gym: an ordinary programme template, tagged so it's easy to find.
+  const gym = k === "training" && form.get("gym_plan") === "1";
   const body: TrainingBody | NutritionBody =
     k === "training"
       ? { notes: null, workouts: [{ name: "Day 1", weekdays: [], exercises: [] }], cardio: null }
@@ -62,7 +65,7 @@ export async function createTemplate(form: FormData) {
         };
   const { data, error } = await supabase
     .from("templates")
-    .insert({ kind: k, name: k === "training" ? "New programme" : "New nutrition plan", body })
+    .insert({ kind: k, name: gym ? "4-week gym plan" : k === "training" ? "New programme" : "New nutrition plan", body, ...(gym ? { tags: [GYM_PLAN_TAG], location: "Gym" } : {}) })
     .select("id")
     .single();
   if (error || !data) redirect(`${listPath(k)}?error=${encodeURIComponent(tableError(error))}`);
@@ -176,6 +179,32 @@ export async function setTemplateSessionDays(templateId: string, index: number, 
   if (!body.workouts[index]) return { error: "That session no longer exists. Please refresh." };
   body.workouts[index].weekdays = [...new Set(list.data)].sort();
   return saveTraining(supabase, t, body);
+}
+
+/** One session's warm-up or cool-down on a template: automatic (null), off, or the coach's own moves. */
+export async function setTemplateBlock(templateId: string, index: number, which: "warmup" | "cooldown", setting: z.input<typeof warmBlock>): Promise<{ error?: string }> {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(templateId);
+  const w = z.enum(["warmup", "cooldown"]).safeParse(which);
+  const s = warmBlock.safeParse(setting);
+  if (!id.success || !w.success || !s.success) return { error: "Check each move has a name, then try again." };
+  const t = await load(supabase, id.data);
+  if (!t || t.kind !== "training") return { error: "That template no longer exists." };
+  const body = trainingBody(t.body);
+  if (!body.workouts[index]) return { error: "That session no longer exists. Please refresh." };
+  body.workouts[index][w.data] = s.data;
+  return saveTraining(supabase, t, body);
+}
+
+/** What to aim for in each of the four weeks on the printed plan. */
+export async function saveWeekNotes(templateId: string, notes: string[]): Promise<{ error?: string }> {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(templateId);
+  const n = z.array(z.string().trim().max(120)).length(4).safeParse(notes);
+  if (!id.success || !n.success) return { error: "Keep each week's note under 120 characters." };
+  const t = await load(supabase, id.data);
+  if (!t || t.kind !== "training") return { error: "That template no longer exists." };
+  return saveTraining(supabase, t, { ...trainingBody(t.body), week_notes: n.data });
 }
 
 export async function addTemplateSession(form: FormData) {
@@ -317,6 +346,8 @@ async function copyTraining(supabase: Supa, name: string, body: TrainingBody, cl
       await supabase.from("programmes").delete().eq("id", prog.id);
       return { error: "Couldn't copy the sessions. Please try again.", missing };
     }
+    // The template's own warm-up and cool-down (0054). Automatic ones need nothing saved.
+    if (w.warmup || w.cooldown) await supabase.from("workouts").update({ warmup: w.warmup ?? null, cooldown: w.cooldown ?? null }).eq("id", row.id);
     if (!w.exercises.length) continue;
     const rows = w.exercises.map(({ exercise: _n, ...e }, i) => {
       void _n;
@@ -392,15 +423,15 @@ async function programmeBody(supabase: Supa, progId: string, clientId: string, w
     workouts: (ws ?? []).map((w) => ({
       name: w.name,
       weekdays: w.weekdays ?? [],
+      warmup: (w as { warmup?: unknown }).warmup,
+      cooldown: (w as { cooldown?: unknown }).cooldown,
       exercises: [...(w.workout_exercises ?? [])]
         .sort((a, b) => a.position - b.position)
         .map((e) => ({ ...e, exercise: (e.exercises as { name: string } | null)?.name, id: undefined, workout_id: undefined, client_id: undefined, position: undefined, exercises: undefined, progression: undefined })),
     })),
     cardio: withCardio && (cp || cs?.length) ? { ...(cp ?? { weekly_minutes: 0, daily_steps: null, extra_counts: true }), sessions: cs ?? [] } : null,
   });
-  // Each session's own warm-up and cool-down (0054), kept when copying between clients.
-  const blocks = (ws ?? []).map((w) => ({ warmup: (w as { warmup?: unknown }).warmup ?? null, cooldown: (w as { cooldown?: unknown }).cooldown ?? null }));
-  return { name: prog.name as string, body, blocks };
+  return { name: prog.name as string, body };
 }
 
 async function planBody(supabase: Supa, planId: string, clientId: string) {
@@ -488,13 +519,6 @@ export async function copyClientPlan(_prev: TemplateResult, form: FormData): Pro
     if (!p) return { error: "That programme no longer exists." };
     label = p.name;
     r = await copyTraining(supabase, p.name, p.body, toId.data, !!p.body.cardio);
-    if (!r.error && r.id && p.blocks.some((b) => b.warmup || b.cooldown)) {
-      const { data: ws } = await supabase.from("workouts").select("id, position").eq("programme_id", r.id).order("position");
-      for (const w of ws ?? []) {
-        const b = p.blocks[w.position as number];
-        if (b && (b.warmup || b.cooldown)) await supabase.from("workouts").update(b).eq("id", w.id);
-      }
-    }
   } else {
     const p = await planBody(supabase, planId.data, fromId.data);
     if (!p) return { error: "That plan no longer exists." };

@@ -15,7 +15,7 @@ const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const n = (x: number) => Math.round(x).toLocaleString("en-GB");
 
-function restText(s: number) {
+export function restText(s: number) {
   if (!s) return "None";
   if (s >= 60 && s % 60 === 0) return `${s / 60} min`;
   if (s > 60 && s % 30 === 0) return `${(s / 60).toFixed(1)} min`;
