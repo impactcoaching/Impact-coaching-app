@@ -98,3 +98,31 @@ export const dayTypeInput = z.object({
     .max(10),
 });
 
+
+/** The answers behind an AI-built programme template. Tidied with fitAnswers (src/lib/template-brief.ts) after this. */
+const shortList = (n: number) => z.array(z.string().max(60)).max(n);
+export const templateAnswers = z.object({
+  who: z.enum(["female", "male", "any"]),
+  comp: z.enum(["no", "offseason", "prep"]),
+  cls: z.string().max(60),
+  goal: z.string().max(40),
+  level: z.enum(["Beginner", "Intermediate", "Advanced"]),
+  days: z.number().int().min(2).max(6),
+  split: z.enum(["auto", "full", "ul", "ppl", "lower", "part"]),
+  mins: z.number().int().min(30).max(90),
+  focus: shortList(2),
+  less: shortList(2),
+  place: z.enum(["big", "small", "home", "none"]),
+  kit: shortList(40),
+  style: z.enum(["free", "bal", "mach"]),
+  sets: z.number().int().min(6).max(15),
+  reps: z.enum(["low", "mix", "high"]),
+  rir: z.number().int().min(1).max(3),
+  hard: z.enum(["no", "few", "each"]),
+  ss: z.enum(["no", "yes"]),
+  abs: z.enum(["no", "two", "all"]),
+  care: shortList(5),
+  must: z.string().max(150),
+  ban: z.string().max(150),
+  more: z.string().max(250),
+});

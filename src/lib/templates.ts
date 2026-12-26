@@ -23,7 +23,13 @@ export type TemplateCardioSession = {
   notes: string | null;
 };
 export type TemplateCardio = { weekly_minutes: number; daily_steps: number | null; extra_counts: boolean; sessions: TemplateCardioSession[] };
-export type TrainingBody = { notes: string | null; workouts: TemplateWorkout[]; cardio: TemplateCardio | null };
+export type TrainingBody = {
+  notes: string | null;
+  workouts: TemplateWorkout[];
+  cardio: TemplateCardio | null;
+  /** The answers an AI-built template was drafted from (src/lib/template-brief.ts), so it can be drafted again. */
+  brief?: unknown;
+};
 
 export type TemplateItem = { food_id?: string; food?: string; grams: number };
 export type TemplateOption = { name: string; notes: string | null; items: TemplateItem[] };
@@ -129,6 +135,7 @@ export function trainingBody(raw: unknown): TrainingBody {
           })),
         }
       : null,
+    ...(b.brief ? { brief: b.brief } : {}),
   };
 }
 

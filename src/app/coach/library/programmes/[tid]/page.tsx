@@ -11,11 +11,13 @@ import type { Exercise, PlanExercise } from "@/lib/training";
 import { TemplateMeta } from "../../TemplateMeta";
 import { CopyToClient } from "../../CopyToClient";
 import { TemplateSession } from "./TemplateSession";
+import { templateAnswers } from "@/lib/schemas";
+import { draftChecks, fitAnswers } from "@/lib/template-brief";
 import { boxesFrom } from "@/lib/features";
 import { loadFeatures } from "@/lib/features-server";
 import { CardioEditor } from "@/app/coach/clients/[id]/cardio/CardioEditor";
 
-export default async function ProgrammeTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ w?: string; saved?: string; dup?: string }> }) {
+export default async function ProgrammeTemplatePage({ params, searchParams }: { params: Promise<{ tid: string }>; searchParams: Promise<{ w?: string; saved?: string; dup?: string; drafted?: string }> }) {
   const { tid } = await params;
   const sp = await searchParams;
   const { supabase, profile: me } = await requireCoach();
@@ -34,6 +36,9 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
   const anyDays = week.some((d) => d.length);
   const allSet = workouts.every((w) => w.weekdays.length);
   const days = daysPerWeek(body);
+  // Built with AI: measure what's here now against the answers it came from.
+  const asked = body.brief ? templateAnswers.safeParse(body.brief) : null;
+  const checks = asked?.success ? draftChecks({ workouts }, fitAnswers(asked.data), (library ?? []) as Exercise[]) : null;
 
   return (
     <>
@@ -63,6 +68,29 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
         <p className="alert error small" role="alert" style={{ margin: 0 }}>
           Not in your exercise library, so left out: {missing.join(", ")}. Add them in Library, Exercises (same name), or swap them here.
         </p>
+      ) : null}
+
+      {checks ? (
+        <details className="card fold" open={!!sp.drafted}>
+          <summary>
+            <h2>Checked against your answers</h2>
+            <span className="sum">{checks.every((c) => c.ok) ? "All fine" : `${checks.filter((c) => !c.ok).length} to look at`}</span>
+          </summary>
+          <div className="fold-body">
+            <ul className="tb-checks">
+              {checks.map((c) => (
+                <li key={c.text} className={c.ok ? undefined : "off"}>
+                  <span aria-label={c.ok ? "Fine" : "Check this"}>{c.ok ? "✓" : "!"}</span>
+                  {c.text}
+                </li>
+              ))}
+            </ul>
+            <p className="muted small" style={{ margin: 0 }}>
+              An AI draft to edit, so read it through before you use it.{" "}
+              <Link href={`/coach/library/programmes/ai?from=${t.id}`}>Change the answers and draft another</Link>
+            </p>
+          </div>
+        </details>
       ) : null}
 
       <div className="card">
