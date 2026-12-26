@@ -84,7 +84,7 @@ export type Template = {
 };
 
 export const GOALS: Record<TemplateKind, string[]> = {
-  training: ["Fat loss", "Muscle gain", "Recomp", "Glutes and legs", "Strength", "General fitness", "Contest prep", "Off-season"],
+  training: ["Fat loss", "Muscle gain", "Recomp", "Glutes and legs", "Strength", "Muscle endurance", "General fitness", "Contest prep", "Off-season"],
   nutrition: ["Fat loss", "Maintenance", "Muscle gain", "Recomp", "Contest prep", "Reverse diet", "Off-season"],
 };
 export const LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;

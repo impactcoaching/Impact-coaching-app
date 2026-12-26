@@ -1634,6 +1634,7 @@ a.card.lead { gap: 5px; padding: 13px 14px; color: var(--fg); text-decoration: n
 .tb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .tb-chips button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, 0.3); color: var(--fg); font-size: 14px; cursor: pointer; }
 .tb-chips button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: #0b0b0c; font-weight: 600; }
+.tb-row { display: grid; gap: 6px; margin-bottom: 10px; }
 .tb-week { list-style: none; margin: 0; padding: 0; }
 .tb-week li { padding: 7px 0; border-top: 1px solid var(--line); }
 .tb-week li span { display: inline-block; width: 52px; }

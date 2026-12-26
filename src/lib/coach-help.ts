@@ -731,12 +731,14 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: [
       "Go to Library > Programmes and tap Build with AI.",
       "Tap a starting point, e.g. Women, glutes, then change any answers.",
-      "If you only answer a few: days, split, focus, equipment and session length matter most.",
+      "The basics come first: female or male, up to two areas of focus, and the training goal (e.g. strength, muscle gain or muscle endurance).",
+      "Then days, split, session length and equipment matter most. Leave the rest as it is if you like.",
       "Read any warnings under Your week, e.g. too many sets for the time.",
       "Tap Draft the template and give it a minute or two.",
       "Read Checked against your answers, make your changes, then copy it onto a client.",
     ],
     tips: [
+      "Less work on and Leg work leans to let you turn muscles down, e.g. a man who wants quads and hamstrings without much glute work.",
       "Pick a split yourself to get the same week every time. Let AI pick leaves it open.",
       "Under Must include and Leave out, put commas between exercises and use their names from your Library.",
       "Want another version? Open Checked against your answers on the template and tap Change the answers and draft another. The first one stays.",

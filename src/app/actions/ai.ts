@@ -168,7 +168,7 @@ export async function draftProgramme(_prev: AiFormResult, form: FormData): Promi
   const { supabase } = await requireCoach();
   const clientId = uuid.safeParse(form.get("client_id"));
   if (!clientId.success) return { error: "Client not found." };
-  const brief = String(form.get("brief") ?? "").trim().slice(0, 1500);
+  const brief = String(form.get("brief") ?? "").trim().slice(0, 2500);
   const about = await clientBrief(supabase, clientId.data);
   if (!about) return { error: "This client hasn't finished sign-up, so there's nothing to plan from yet." };
 

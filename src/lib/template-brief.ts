@@ -18,6 +18,8 @@ export type Answers = {
   mins: number;
   focus: string[];
   less: string[];
+  /** What leg work leans towards: balanced, quads and hamstrings, or glutes and hamstrings. */
+  lower: "bal" | "qh" | "gh";
   place: "big" | "small" | "home" | "none";
   kit: string[];
   style: "free" | "bal" | "mach";
@@ -36,8 +38,24 @@ export type SplitKey = "auto" | "full" | "ul" | "ppl" | "lower" | "part";
 
 // ---------- the choices ----------
 
-export const BRIEF_GOALS = ["Fat loss", "Muscle gain", "Recomp", "Strength", "General fitness"];
-export const AREAS = ["Glutes", "Quads", "Hamstrings", "Calves", "Chest", "Back", "Shoulders", "Arms", "Abs"];
+/** Training goals, and the training style each one means to the AI. */
+const GOAL_STYLE: Record<string, string> = {
+  "Muscle gain": "enough hard sets, moderate rests",
+  Strength: "heavy main lifts, longer rests",
+  "Muscle endurance": "higher reps, short rests",
+  "Fat loss": "keep muscle while dieting",
+  Recomp: "build muscle, stay lean",
+  "General fitness": "all-round, easy to stick to",
+};
+export const BRIEF_GOALS = Object.keys(GOAL_STYLE);
+/** The rep range a goal starts on. The coach can still change it. */
+export const GOAL_REPS: Record<string, Answers["reps"]> = { "Muscle gain": "mix", Strength: "low", "Muscle endurance": "high" };
+export const AREA_GROUPS = [
+  { label: "Upper body", areas: ["Chest", "Back", "Shoulders", "Arms", "Abs"] },
+  { label: "Lower body", areas: ["Quads", "Hamstrings", "Glutes", "Calves"] },
+];
+export const AREAS = AREA_GROUPS.flatMap((g) => g.areas);
+export const MAX_LESS = 3;
 export const CARE = ["Knees", "Lower back", "Shoulders", "Hips", "Wrists and elbows"];
 export const CLASSES: Record<"female" | "male", string[]> = {
   female: ["Bikini", "Wellness", "Figure", "Women's physique", "Women's bodybuilding"],
@@ -57,7 +75,7 @@ export const SPLITS: Record<SplitKey, { label: string; days: number[] }> = {
   full: { label: "Full body", days: [2, 3, 4] },
   ul: { label: "Upper / lower", days: [2, 3, 4, 5, 6] },
   ppl: { label: "Push / pull / legs", days: [3, 5, 6] },
-  lower: { label: "Glutes and legs led", days: [3, 4, 5, 6] },
+  lower: { label: "Legs and glutes led", days: [3, 4, 5, 6] },
   part: { label: "Body part split", days: [4, 5, 6] },
 };
 
@@ -73,14 +91,18 @@ const PART: Record<number, string[]> = {
   6: ["Chest", "Back", "Quads", "Shoulders", "Hamstrings and glutes", "Arms"],
 };
 
+/** Session names when leg work leans to quads and hamstrings, so no session is named for glutes. */
+const NO_GLUTES: Record<string, string> = { "Glutes and hamstrings": "Hamstrings", "Quads and glutes": "Quads", Glutes: "Legs", "Hamstrings and glutes": "Hamstrings" };
+
 /** What each session is, in order. Null when the AI picks the split. */
-export function weekOf(split: SplitKey, days: number): string[] | null {
+export function weekOf({ split, days, lower }: Pick<Answers, "split" | "days" | "lower">): string[] | null {
+  const lean = (a: string[] | undefined) => a?.map((x) => (lower === "qh" ? (NO_GLUTES[x] ?? x) : x)) ?? null;
   const cycle = (a: string[]) => Array.from({ length: days }, (_, i) => a[i % a.length]);
   if (split === "full") return ["A", "B", "C", "D"].slice(0, days).map((x) => `Full body ${x}`);
   if (split === "ul") return cycle(["Upper", "Lower"]);
   if (split === "ppl") return days === 5 ? ["Push", "Pull", "Legs", "Upper", "Lower"] : cycle(["Push", "Pull", "Legs"]);
-  if (split === "lower") return LOWER[days] ?? null;
-  if (split === "part") return PART[days] ?? null;
+  if (split === "lower") return lean(LOWER[days]);
+  if (split === "part") return lean(PART[days]);
   return null;
 }
 
@@ -95,6 +117,7 @@ export const START: Answers = {
   mins: 60,
   focus: ["Glutes"],
   less: [],
+  lower: "bal",
   place: "big",
   kit: LIFT_KIT,
   style: "bal",
@@ -111,18 +134,19 @@ export const START: Answers = {
 };
 export const PRESETS: Record<string, Partial<Answers>> = {
   "Women, glutes": {},
-  "Men, upper body": { who: "male", split: "ul", focus: ["Chest", "Shoulders"] },
+  "Men, upper body": { who: "male", split: "ul", focus: ["Chest", "Shoulders"], lower: "qh" },
   "Beginner, full body": { who: "any", goal: "General fitness", level: "Beginner", days: 3, split: "full", mins: 45, focus: [], style: "mach", sets: 9, rir: 3, hard: "no" },
   "Home, dumbbells": { who: "any", goal: "Fat loss", days: 3, split: "full", mins: 45, focus: [], place: "home", sets: 9, hard: "no", ss: "yes", reps: "high" },
   "Bikini, off-season": { comp: "offseason", cls: "Bikini", level: "Advanced", days: 5, focus: ["Glutes", "Shoulder caps"], rir: 1, hard: "each" },
-  "Men's physique, prep": { who: "male", comp: "prep", cls: "Men's physique", level: "Advanced", days: 5, split: "ppl", focus: ["Upper chest", "Shoulder width"], hard: "each" },
+  "Men's physique, prep": { who: "male", comp: "prep", cls: "Men's physique", level: "Advanced", days: 5, split: "ppl", focus: ["Upper chest", "Shoulder width"], lower: "qh", hard: "each" },
 };
 export const presetAnswers = (name: string): Answers => {
   const a = { ...START, ...PRESETS[name] };
   return { ...a, kit: PLACES[a.place].kit };
 };
 
-export const focusChoices = (a: Pick<Answers, "comp" | "cls">) => (a.comp !== "no" && CLASS_FOCUS[a.cls]) || AREAS;
+/** Body areas, with the class's own ones first for a competitor. */
+export const focusChoices = (a: Pick<Answers, "comp" | "cls">) => [...new Set([...((a.comp !== "no" && CLASS_FOCUS[a.cls]) || []), ...AREAS])];
 
 /** Drops answers that no longer fit the others (a class after switching to men, a 3-day split on 5 days). */
 export function fitAnswers(a: Answers): Answers {
@@ -137,7 +161,7 @@ export function fitAnswers(a: Answers): Answers {
     focus,
     goal: BRIEF_GOALS.includes(a.goal) ? a.goal : START.goal,
     split: SPLITS[a.split].days.includes(a.days) ? a.split : "auto",
-    less: a.less.filter((l) => AREAS.includes(l) && !focus.includes(l)).slice(0, 2),
+    less: a.less.filter((l) => AREAS.includes(l) && !focus.includes(l)).slice(0, MAX_LESS),
     kit: a.kit.filter((k) => (LIFT_KIT as string[]).includes(k)),
     care: a.care.filter((c) => CARE.includes(c)),
   };
@@ -147,11 +171,11 @@ export function fitAnswers(a: Answers): Answers {
 
 const kitLabel = (k: string) => EQUIPMENT[k as EquipmentKey];
 const REPS = { low: "5 to 8 on main lifts, 8 to 12 on the rest", mix: "6 to 12", high: "10 to 20" };
-const WHO = { female: "Women", male: "Men", any: "Anyone" };
+const WHO = { female: "Female", male: "Male", any: "Female or male" };
 
 /** The answers as plain lines, always in the same order. `forNotes` is for pasting into a client's Draft with AI, which can't set intensifiers. */
 export function briefText(a: Answers, forNotes = false): string {
-  const week = weekOf(a.split, a.days);
+  const week = weekOf(a);
   const gone = LIFT_KIT.filter((k) => !a.kit.includes(k)).map(kitLabel);
   const kit = !a.kit.length
     ? "none, bodyweight only"
@@ -163,13 +187,14 @@ export function briefText(a: Answers, forNotes = false): string {
   const note = forNotes ? ", written in the exercise note" : "";
   return [
     `For: ${WHO[a.who]}, ${a.comp === "no" ? "not competing" : `${a.cls || "stage"} competitor, ${a.comp === "prep" ? "in prep" : "off-season"}`}`,
-    a.comp === "no" ? `Goal: ${a.goal}` : null,
+    `Training goal: ${a.goal} (${GOAL_STYLE[a.goal]})`,
     `Level: ${a.level}`,
     `Days a week: ${a.days}`,
     week ? `Split: ${week.map((x, i) => `Day ${i + 1} ${x}`).join(", ")}` : "Split: your choice, no muscle group trained hard two days running",
     `Session length: ${a.mins} minutes`,
     `Focus: ${a.focus.length ? `${a.focus.join(" and ")} (train first, most weekly sets)` : "balanced, no priority area"}`,
-    a.less.length ? `Maintain only: ${a.less.join(" and ")}` : null,
+    a.less.length ? `Less work on: ${a.less.join(", ")} (just enough to maintain, 6 direct sets a week at most)` : null,
+    a.lower === "bal" ? null : `Leg work: ${a.lower === "qh" ? "mainly quads and hamstrings, little direct glute work" : "mainly glutes and hamstrings, less direct quad work"}`,
     `Equipment: ${kit}`,
     a.place === "big" || a.place === "small" ? `Preference: ${{ free: "mostly free weights", bal: "balance of free weights and machines", mach: "mostly machines and cables" }[a.style]}` : null,
     `Working sets: about ${a.sets} a session, never over ${SETS.max} (abs and warm-ups not counted)`,
@@ -193,8 +218,10 @@ export const estMinutes = (a: Answers) => Math.round((8 + a.sets * (a.ss === "ye
 export function clashes(a: Answers): string[] {
   const est = estMinutes(a);
   return [
-    a.comp !== "no" && !a.cls ? "Pick a class so the focus areas are right." : null,
+    a.comp !== "no" && !a.cls ? "Pick a class." : null,
+    (a.goal === "Strength" && a.reps === "high") || (a.goal === "Muscle endurance" && a.reps === "low") ? `Those rep ranges don't match ${a.goal.toLowerCase()}.` : null,
     est > a.mins ? `${a.sets} working sets takes about ${est} minutes. Drop the sets or allow longer than ${a.mins}.` : null,
+    a.lower === "qh" && a.focus.some((f) => /glute/i.test(f)) ? "Glutes are a focus, but leg work leans to quads and hamstrings." : null,
     a.level === "Beginner" && (a.hard !== "no" || a.rir === 1) ? "Beginners usually do better with 2 or 3 reps left and no intensifiers." : null,
     a.level === "Beginner" && a.days > 4 ? `${a.days} days is a lot for a beginner. 3 is a good start.` : null,
   ].filter((x): x is string => !!x);
@@ -242,7 +269,7 @@ const int = (v: number, lo: number, hi: number, or: number) => Math.min(hi, Math
 /** Turns the AI's draft into template sessions, holding it to the answers wherever that can be done exactly. */
 export function draftWorkouts(d: DraftProgramme, a: Answers, usable: LibEx[]): TemplateWorkout[] {
   const byId = new Map(usable.map((e) => [e.id, e]));
-  const week = weekOf(a.split, a.days);
+  const week = weekOf(a);
   let hardLeft = a.hard === "no" ? 0 : a.hard === "few" ? 3 : a.days;
   return d.workouts
     .map((w) => {
@@ -295,11 +322,10 @@ export function draftWorkouts(d: DraftProgramme, a: Answers, usable: LibEx[]): T
     });
 }
 
-/** "Glutes, 4 days". No colon, so it can never be taken for one of the templates given to trials automatically. */
+/** "Glutes and Back, Strength, 4 days". No colon, so it can never be taken for one of the templates given to trials automatically. */
 export function templateName(a: Answers): string {
   const who = a.comp === "no" ? null : `${a.cls || "Competitor"}${a.comp === "offseason" ? " off-season" : " prep"}`;
-  const what = a.focus.join(" and ") || (a.comp === "no" ? a.goal : null);
-  return `${[who, what, `${a.days} days`].filter(Boolean).join(", ")}${a.place === "home" || a.place === "none" ? ", home" : ""}`.slice(0, 80);
+  return `${[who, a.focus.join(" and "), a.goal, `${a.days} days`].filter(Boolean).join(", ")}${a.place === "home" || a.place === "none" ? ", home" : ""}`.slice(0, 80);
 }
 
 /** The template's tags, so the filters find it. */
@@ -360,6 +386,16 @@ export function draftChecks(body: Pick<TrainingBody, "workouts">, a: Answers, li
     const m = focusMuscles(f);
     const on = days.filter((d) => setsOf(d, m) > 0).length;
     out.push({ ok: on >= Math.min(2, a.days - 1), text: `${f}: ${setsOf(all, m)} direct sets a week over ${on} ${on === 1 ? "session" : "sessions"}` });
+  }
+
+  for (const l of a.less) {
+    const n = setsOf(all, focusMuscles(l));
+    out.push({ ok: n <= 6, text: `${l}: ${n} direct sets a week (you asked for less)` });
+  }
+  if (a.lower !== "bal") {
+    const [main, other] = a.lower === "qh" ? [["Quads", "Hamstrings"], ["Glutes"]] : [["Glutes", "Hamstrings"], ["Quads"]];
+    const [m, o] = [setsOf(all, main), setsOf(all, other)];
+    out.push({ ok: m > o, text: `Legs: ${m} direct sets for ${main.join(" and ").toLowerCase()}, ${o} for ${other[0].toLowerCase()}` });
   }
 
   if (a.split !== "full" && a.days >= 4) {

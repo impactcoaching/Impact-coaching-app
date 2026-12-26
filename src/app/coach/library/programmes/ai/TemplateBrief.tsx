@@ -5,11 +5,14 @@ import { draftTemplate } from "@/app/actions/ai-template";
 import { EQUIPMENT } from "@/lib/options";
 import {
   AREAS,
+  AREA_GROUPS,
   BRIEF_GOALS,
   CARE,
   CLASSES,
+  GOAL_REPS,
   KIT_GROUPS,
   LIFT_KIT,
+  MAX_LESS,
   PLACES,
   PRESETS,
   SPLITS,
@@ -34,6 +37,22 @@ function Ask({ label, hint, children }: { label: string; hint?: string; children
       <legend>{label}</legend>
       {hint ? <p className="muted small">{hint}</p> : null}
       <div className="tb-chips">{children}</div>
+    </fieldset>
+  );
+}
+
+/** Body areas in upper and lower rows (and a class's own row), so each muscle is quick to find. */
+function Areas({ label, hint, groups, render }: { label: string; hint: string; groups: { label: string; areas: string[] }[]; render: (areas: string[]) => ReactNode }) {
+  return (
+    <fieldset className="tb-ask">
+      <legend>{label}</legend>
+      <p className="muted small">{hint}</p>
+      {groups.map((g) => (
+        <div key={g.label} className="tb-row">
+          <span className="muted small">{g.label}</span>
+          <div className="tb-chips">{render(g.areas)}</div>
+        </div>
+      ))}
     </fieldset>
   );
 }
@@ -76,7 +95,8 @@ export function TemplateBrief({ start, intensifiers }: { start: Answers | null; 
     </label>
   );
 
-  const week = weekOf(now.split, now.days);
+  const week = weekOf(now);
+  const groups = [...(now.cls ? [{ label: now.cls, areas: focusChoices(now).filter((x) => !AREAS.includes(x)) }] : []), ...AREA_GROUPS];
   const warn = clashes(now);
   const needClass = now.comp !== "no" && !now.cls;
 
@@ -117,12 +137,45 @@ export function TemplateBrief({ start, intensifiers }: { start: Answers | null; 
         </section>
 
         <section className="card">
-          <h2>Who it&apos;s for</h2>
-          <Ask label="Women or men">
-            {one("who", [
-              ["female", "Women"],
-              ["male", "Men"],
-              ["any", "Anyone"],
+          <h2>The basics</h2>
+          <Ask label="Female or male">
+            {one(
+              "who",
+              [
+                ["female", "Female"],
+                ["male", "Male"],
+                ["any", "Either"],
+              ],
+              // Still on a starting point made for someone else: clear its body areas so they're picked fresh.
+              () => (preset ? { focus: [], less: [], lower: "bal", split: "auto" } : {}),
+            )}
+          </Ask>
+          <Areas label="Areas of focus" hint="Pick up to two. Trained first, with the most weekly sets." groups={groups} render={(list) => many("focus", same(list), 2)} />
+          <Areas
+            label="Less work on"
+            hint={`Optional, up to ${MAX_LESS}. Just enough to hold what's there.`}
+            groups={AREA_GROUPS.map((g) => ({ ...g, areas: g.areas.filter((x) => !a.focus.includes(x)) }))}
+            render={(list) => many("less", same(list), MAX_LESS)}
+          />
+          <Ask label="Leg work leans to">
+            {one("lower", [
+              ["bal", "Balanced"],
+              ["qh", "Quads and hamstrings"],
+              ["gh", "Glutes and hamstrings"],
+            ])}
+          </Ask>
+          <Ask label="Training goal" hint="Pick one. Strength, muscle gain and endurance set the rep range too.">
+            {one("goal", same(BRIEF_GOALS), (g) => (GOAL_REPS[g] ? { reps: GOAL_REPS[g] } : {}))}
+          </Ask>
+        </section>
+
+        <section className="card">
+          <h2>Level and competing</h2>
+          <Ask label="Level" hint="Sets how technical the exercises are.">
+            {one("level", [
+              ["Beginner", "Beginner"],
+              ["Intermediate", "Intermediate"],
+              ["Advanced", "Advanced"],
             ])}
           </Ask>
           {a.who !== "any" ? (
@@ -135,21 +188,10 @@ export function TemplateBrief({ start, intensifiers }: { start: Answers | null; 
             </Ask>
           ) : null}
           {a.comp !== "no" && a.who !== "any" ? (
-            <Ask label="Class" hint="Brings up that class's focus areas.">
+            <Ask label="Class" hint="Adds that class's own areas to Areas of focus.">
               {one("cls", same(CLASSES[a.who]))}
             </Ask>
-          ) : (
-            <Ask label="Main goal" hint="One only. Two goals pull the plan in different directions.">
-              {one("goal", same(BRIEF_GOALS))}
-            </Ask>
-          )}
-          <Ask label="Level" hint="Sets how technical the exercises are.">
-            {one("level", [
-              ["Beginner", "Beginner"],
-              ["Intermediate", "Intermediate"],
-              ["Advanced", "Advanced"],
-            ])}
-          </Ask>
+          ) : null}
         </section>
 
         <section className="card">
@@ -160,16 +202,6 @@ export function TemplateBrief({ start, intensifiers }: { start: Answers | null; 
           </Ask>
           <Ask label="Session length, in minutes" hint="Including warm-up sets and rests.">
             {one("mins", [30, 45, 60, 75, 90].map((m): Opt<number> => [m, String(m)]))}
-          </Ask>
-        </section>
-
-        <section className="card">
-          <h2>Area of focus</h2>
-          <Ask label="Bring up" hint="Up to two. Trained first, with the most weekly sets.">
-            {many("focus", same(focusChoices(a)), 2)}
-          </Ask>
-          <Ask label="Keep ticking over" hint="Optional, up to two. Just enough to hold what's there.">
-            {many("less", same(AREAS.filter((x) => !a.focus.includes(x))), 2)}
           </Ask>
         </section>
 
