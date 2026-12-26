@@ -22,6 +22,20 @@ export function workingSets(list: { name: string; muscle?: string | null; work_s
   return list.reduce((a, e) => a + (isAbs(e) ? 0 : e.work_sets), 0);
 }
 
+/** Trims a session to a working-set cap (abs don't count), taking from the biggest exercises first. Changes `list` in place. */
+export function capSets(list: { exercise_id: string; work_sets: number }[], byId: Map<string, { name: string; muscle: string }>, max = SETS.max) {
+  const named = () => list.map((e) => ({ name: byId.get(e.exercise_id)?.name ?? "", muscle: byId.get(e.exercise_id)?.muscle ?? null, work_sets: e.work_sets }));
+  while (workingSets(named()) > max) {
+    let at = -1;
+    list.forEach((e, i) => {
+      const ex = byId.get(e.exercise_id);
+      if (e.work_sets > 1 && !(ex && isAbs(ex)) && (at < 0 || e.work_sets >= list[at].work_sets)) at = i;
+    });
+    if (at < 0) break;
+    list[at].work_sets -= 1;
+  }
+}
+
 export const LB_PER_KG = 2.20462;
 
 export const FOOD = {

@@ -36,6 +36,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               <Link href="/coach/library/programmes/import" className="btn">
                 Import a programme
               </Link>
+              <Link href="/coach/library/programmes/ai" className="btn">
+                ✨ Build with AI
+              </Link>
               <form action={createTemplate}>
                 <input type="hidden" name="kind" value="training" />
                 <input type="hidden" name="gym_plan" value="1" />

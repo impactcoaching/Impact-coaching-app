@@ -10,7 +10,7 @@ import { requireCoach, requireProfile } from "@/lib/auth";
 import { aiEnabled, draftWithAi } from "@/lib/ai";
 import { ALLERGIES, COUNTRIES, EATS, missingKit } from "@/lib/options";
 import { getBrand } from "@/lib/brand-server";
-import { SETS, isAbs, workingSets } from "@/lib/own-plans";
+import { SETS, capSets } from "@/lib/own-plans";
 import { suits, type FoodRules } from "@/lib/meal-options";
 import { planDiet, type Food } from "@/lib/nutrition";
 
@@ -85,20 +85,6 @@ type DraftEx = DraftWorkout["exercises"][number];
 type LibEx = { id: string; name: string; muscle: string; equipment: string[] };
 
 const SET_RULE = `- No more than ${SETS.max} working sets per workout, about ${SETS.typical} on average. Abs and warm-up sets don't count.`;
-
-/** Adam's cap: no more than 15 working sets a workout (abs don't count). Trims the biggest exercises first. */
-function capSets(list: DraftEx[], byId: Map<string, LibEx>) {
-  const named = () => list.map((e) => ({ name: byId.get(e.exercise_id)?.name ?? "", muscle: byId.get(e.exercise_id)?.muscle ?? null, work_sets: e.work_sets }));
-  while (workingSets(named()) > SETS.max) {
-    let at = -1;
-    list.forEach((e, i) => {
-      const ex = byId.get(e.exercise_id);
-      if (e.work_sets > 1 && !(ex && isAbs(ex)) && (at < 0 || e.work_sets >= list[at].work_sets)) at = i;
-    });
-    if (at < 0) break;
-    list[at].work_sets -= 1;
-  }
-}
 
 /** Library exercises only, at most 15 per session and 7 sessions, sets capped. */
 function cleanWorkouts(d: { workouts: DraftWorkout[] }, ids: Set<string>, byId: Map<string, LibEx>) {
@@ -182,7 +168,7 @@ export async function draftProgramme(_prev: AiFormResult, form: FormData): Promi
   const { supabase } = await requireCoach();
   const clientId = uuid.safeParse(form.get("client_id"));
   if (!clientId.success) return { error: "Client not found." };
-  const brief = String(form.get("brief") ?? "").trim().slice(0, 1500);
+  const brief = String(form.get("brief") ?? "").trim().slice(0, 2500);
   const about = await clientBrief(supabase, clientId.data);
   if (!about) return { error: "This client hasn't finished sign-up, so there's nothing to plan from yet." };
 

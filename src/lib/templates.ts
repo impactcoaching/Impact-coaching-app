@@ -25,8 +25,15 @@ export type TemplateCardioSession = {
   notes: string | null;
 };
 export type TemplateCardio = { weekly_minutes: number; daily_steps: number | null; extra_counts: boolean; sessions: TemplateCardioSession[] };
-/** week_notes: what to aim for in weeks 1 to 4 on the printed plan. Missing = WEEK_NOTES. */
-export type TrainingBody = { notes: string | null; workouts: TemplateWorkout[]; cardio: TemplateCardio | null; week_notes?: string[] };
+export type TrainingBody = {
+  notes: string | null;
+  workouts: TemplateWorkout[];
+  cardio: TemplateCardio | null;
+  /** The answers an AI-built template was drafted from (src/lib/template-brief.ts), so it can be drafted again. */
+  brief?: unknown;
+  /** What to aim for in weeks 1 to 4 on the printed plan. Missing = WEEK_NOTES. */
+  week_notes?: string[];
+};
 
 /** The printed plan is always four weeks. These fit any effort target the coach sets. */
 export const WEEK_NOTES = [
@@ -77,7 +84,7 @@ export type Template = {
 };
 
 export const GOALS: Record<TemplateKind, string[]> = {
-  training: ["Fat loss", "Muscle gain", "Recomp", "Glutes and legs", "Strength", "General fitness", "Contest prep", "Off-season"],
+  training: ["Fat loss", "Muscle gain", "Recomp", "Glutes and legs", "Strength", "Muscle endurance", "General fitness", "Contest prep", "Off-season"],
   nutrition: ["Fat loss", "Maintenance", "Muscle gain", "Recomp", "Contest prep", "Reverse diet", "Off-season"],
 };
 export const LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
@@ -144,6 +151,7 @@ export function trainingBody(raw: unknown): TrainingBody {
           })),
         }
       : null,
+    ...(b.brief ? { brief: b.brief } : {}),
   };
 }
 
