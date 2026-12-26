@@ -13,6 +13,7 @@ import { viewAsClient } from "@/app/actions/modes";
 import { Fold } from "@/components/Fold";
 import { Glance } from "./Glance";
 import { PaymentFold } from "./PaymentFold";
+import { cardPaymentsOn } from "@/lib/coach-billing-server";
 import { SessionsFold } from "./SessionsFold";
 import { TAKEAWAYS } from "@/lib/consult";
 import { ClientFeatureSwitches } from "@/components/FeatureSwitches";
@@ -160,7 +161,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           </Link>
         </Fold>
       ) : null}
-      <SessionsFold supabase={supabase} clientId={c.id} timeZone={profile.time_zone} note={sessNote} />
+      <SessionsFold supabase={supabase} clientId={c.id} coachId={profile.coach_id} timeZone={profile.time_zone} note={sessNote} />
       {tasksReady && c.status !== "signing_up" ? (
         <Fold id="ov-tasks" title="Your tasks" open={tasks.length > 0} sum={tasks.length ? `${tasks.length} open${nextTask ? (nextTask.due_on! < today ? " · overdue" : ` · next ${/^(Today|Tomorrow)$/.test(dueLabel(nextTask.due_on, today)) ? dueLabel(nextTask.due_on, today).toLowerCase() : dueLabel(nextTask.due_on, today)}`) : ""}` : "none"}>
           <TaskList tasks={tasks} today={today} back={`/coach/clients/${c.id}`} showClient={false} />
@@ -172,7 +173,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           <ClientFeatureSwitches clientId={c.id} everyone={fs.everyone} initial={fs.mine} />
         </Fold>
       ) : null}
-      {c.status === "active" || c.status === "paused" ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}
+      {(c.status === "active" || c.status === "paused") && (await cardPaymentsOn(profile.coach_id)) ? <PaymentFold supabase={supabase} clientId={c.id} timeZone={c.time_zone} note={payNote} /> : null}
       {rm?.ready && (rm.on || rm.spans.length) ? (
         <Fold id="ov-roadmap" title="Roadmap" open sum={[rmNow ? `${rmNow.name} · wk ${rmNow.week}${rmNow.weeks ? ` of ${rmNow.weeks}` : ""}` : rmNext ? `${rmNext.name} from ${fmtDay(rmNext.starts_on)}` : "No phases", rm.on ? null : "hidden"].filter(Boolean).join(" · ")}>
           <dl className="facts">
