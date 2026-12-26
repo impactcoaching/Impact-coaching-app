@@ -1,3 +1,4 @@
+import { loadFeatures } from "@/lib/features-server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
@@ -17,7 +18,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   const { supabase, profile, mode } = await requireClientView();
   const plan = helpPlanFor(profile.status);
   if (!usesSupportForm(plan)) redirect("/app/messages");
-  const all = articlesFor(plan, await loadExtraArticles(supabase));
+  const all = articlesFor(plan, await loadExtraArticles(supabase), await loadFeatures(supabase, profile.id));
   const error = ERRORS[(await searchParams).error ?? ""];
   return (
     <>

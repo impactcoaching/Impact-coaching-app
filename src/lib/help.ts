@@ -3,6 +3,7 @@
 // Shared by server and client components, so nothing server-only in here.
 
 import { SELF_GUIDED } from "@/lib/self-guided";
+import type { FeatureKey } from "@/lib/features";
 
 export type HelpPlan = "self" | "coached" | "trial";
 export type HelpCategory = "start" | "plan" | "food" | "train" | "bill" | "health";
@@ -18,6 +19,8 @@ export type HelpArticle = {
   /** Paragraphs. */
   body: string[];
   link?: { href: string; label: string };
+  /** Hidden when the coach has switched this feature off for the client. */
+  feature?: FeatureKey;
 };
 
 export const CATEGORIES: { key: HelpCategory; label: string }[] = [
@@ -74,10 +77,10 @@ export const ARTICLES: HelpArticle[] = [
     title: "How coaching with me works",
     category: "start",
     plans: ["coached"],
-    keywords: "start begin how works coaching adam reply video",
+    keywords: "start begin how works coaching coach reply video time zone",
     body: [
       "I write your plan and change it from your check-ins. Check in each week and I'll reply, often with a short video.",
-      "For anything between check-ins, use Messages. I'm in New Zealand, so if you're in the UK my replies usually land overnight for you.",
+      "For anything between check-ins, use Messages. It isn't instant chat, so I'll reply as soon as I can, and if we're in different time zones that may be overnight for you.",
     ],
   },
   {
@@ -249,6 +252,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "eating-out",
+    feature: "eatout",
     title: "Eating out",
     category: "food",
     keywords: "restaurant eating out menu takeaway pub",
@@ -293,6 +297,18 @@ export const ARTICLES: HelpArticle[] = [
     body: ["Tap + 250, + 500 or + 750 ml on Home or Food. For anything else, type the amount in ml in the Other amount box and tap Add. Logged too much? Type it in and tap − to take it off."],
   },
 
+  {
+    slug: "shopping-list",
+    feature: "shopping",
+    title: "Shopping list and food at home",
+    category: "food",
+    keywords: "shopping list shop supermarket trolley stock cupboard fridge running low",
+    body: [
+      "On Food, tap Shopping list & stock. Your list is made from your plan: tap items as they go in the trolley.",
+      "Stock keeps track of what's at home. After a shop, tap Add ticked to Stock. Each time you log a food it comes off, so you can see what's running low.",
+    ],
+    link: { href: "/app/food/shopping", label: "Open Shopping list" },
+  },
   // Training
   {
     slug: "logging-sets",
@@ -315,6 +331,7 @@ export const ARTICLES: HelpArticle[] = [
 
   {
     slug: "gym-classes",
+    feature: "classes",
     title: "Logging a gym class",
     category: "train",
     keywords: "class classes les mills bodypump spin pilates yoga city fitness group",
@@ -324,6 +341,40 @@ export const ARTICLES: HelpArticle[] = [
     ],
   },
 
+  {
+    slug: "past-workouts",
+    feature: "history",
+    title: "Finding a past workout",
+    category: "train",
+    keywords: "past old previous workout history last week logged find see sets weights",
+    body: [
+      "On Train, Recent workouts lists what you've logged. Tap one to see it or fix it.",
+      "For anything older, tap History at the top of the screen and pick a day. Use ‹ Week before to go further back. Each day shows your food, sets, cardio and check-ins.",
+    ],
+    link: { href: "/app/history", label: "Open History" },
+  },
+  {
+    slug: "swap-exercise",
+    feature: "swap",
+    title: "Swapping an exercise",
+    category: "train",
+    keywords: "swap exercise machine busy taken change replace alternative today",
+    body: [
+      "Machine taken, or something doesn't feel right? In your workout, tap ⇄ Swap exercise. Pick one of the suggestions or search for another. Your sets and reps stay the same.",
+      "It's for today only, and your coach can see what you swapped. Changed your mind? Tap Back to the original.",
+    ],
+  },
+  {
+    slug: "own-workouts",
+    feature: "own",
+    title: "Adding sets, exercises or your own workout",
+    category: "train",
+    keywords: "add set extra exercise own workout build my workouts own exercise create",
+    body: [
+      "In a workout, tap + Add a set or + Add an exercise. Can't find the exercise? Type its name and add it as your own.",
+      "To build a whole workout of your own, tap Build a workout under My workouts on Train.",
+    ],
+  },
   // Billing and account
   {
     slug: "cancel-self",
@@ -374,7 +425,7 @@ export const ARTICLES: HelpArticle[] = [
     title: "Moving to coaching with me",
     category: "bill",
     plans: ["self", "trial"],
-    keywords: "upgrade coached coaching prep lifestyle adam personal",
+    keywords: "upgrade coached coaching prep lifestyle coach personal",
     body: ["If you'd like me checking in with you each week, have a look at Lifestyle and Prep coaching. Everything you've logged comes with you."],
     link: { href: "/app/join-coaching", label: "See coaching options" },
   },
@@ -383,8 +434,12 @@ export const ARTICLES: HelpArticle[] = [
     title: "Paying for coaching",
     category: "bill",
     plans: ["coached"],
-    keywords: "pay payment bank transfer charged price",
-    body: ["Coaching is paid by bank transfer. Pay 3 months upfront and you get 10% off. Your bank details are in your welcome message, or ask me in Messages."],
+    keywords: "pay payment card bank transfer charged price receipt upfront paused late",
+    body: [
+      "Paying by card? Tap Payments at the top of the app to pay, change your card or see receipts. Your card details go to Stripe, never to this app.",
+      "Paying by bank transfer? Your bank details are in your welcome message, or ask me in Messages.",
+      "If a payment is late, your plan pauses until it's paid. Nothing you've logged is lost, and it all comes straight back. Need a bit more time? Just tell me.",
+    ],
   },
   {
     slug: "sessions-in-person",
@@ -403,8 +458,8 @@ export const ARTICLES: HelpArticle[] = [
     title: "Pausing or ending coaching",
     category: "bill",
     plans: ["coached"],
-    keywords: "cancel stop end pause leave",
-    body: ["Just let me know in Messages before your next payment's due. No forms, no fuss."],
+    keywords: "cancel stop end pause leave card",
+    body: ["Just let me know in Messages before your next payment's due. No forms, no fuss. Paying by card? You can also cancel from Payments, then Change card, see receipts or cancel."],
   },
   {
     slug: "trial-ends",
@@ -450,8 +505,8 @@ export const ARTICLES: HelpArticle[] = [
 export type HelpItem = Omit<HelpArticle, "plans"> & { plans?: HelpPlan[] };
 
 /** Articles a plan sees, starter ones first then Adam's own. */
-export function articlesFor(plan: HelpPlan, extra: HelpItem[] = []) {
-  return [...ARTICLES, ...extra].filter((a) => !a.plans || a.plans.includes(plan));
+export function articlesFor(plan: HelpPlan, extra: HelpItem[] = [], features?: Partial<Record<FeatureKey, boolean>>) {
+  return [...ARTICLES, ...extra].filter((a) => (!a.plans || a.plans.includes(plan)) && !(a.feature && features && features[a.feature] === false));
 }
 
 export const MOST_ASKED: Record<HelpPlan, string[]> = {
