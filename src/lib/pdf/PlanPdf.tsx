@@ -87,7 +87,7 @@ const paletteFor = ({ ACCENT, ACCENT_HI, IS_IMPACT }: Brand) => ({
   dark: { bg: "#060607", fg: "#ffffff", muted: "#a8a0a6", line: "#2a2629", soft: IS_IMPACT ? "#2a0f1c" : mix(ACCENT, "#000000", 0.84), panel: "#141214", pinkText: ACCENT_HI },
 });
 
-function makeStyles(theme: PdfTheme, b: Brand) {
+export function makeStyles(theme: PdfTheme, b: Brand) {
   const c = paletteFor(b)[theme];
   const PINK = b.ACCENT;
   return {

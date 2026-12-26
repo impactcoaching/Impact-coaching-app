@@ -4,13 +4,15 @@ import { notFound } from "next/navigation";
 import { requireCoach } from "@/lib/auth";
 import { LibraryTabs } from "@/components/LibraryTabs";
 import { addTemplateSession, deleteTemplate, deleteTemplateSession, duplicateTemplate, duplicateTemplateSession } from "@/app/actions/templates";
-import { daysPerWeek, resolveExercises, trainingBody, type Template } from "@/lib/templates";
+import { daysPerWeek, GYM_PLAN_TAG, resolveExercises, trainingBody, WEEK_NOTES, type Template } from "@/lib/templates";
 import { copyTargets } from "@/lib/templates-server";
 import { WEEKDAYS } from "@/lib/cardio";
 import type { Exercise, PlanExercise } from "@/lib/training";
 import { TemplateMeta } from "../../TemplateMeta";
 import { CopyToClient } from "../../CopyToClient";
 import { TemplateSession } from "./TemplateSession";
+import { PrintPlan } from "./PrintPlan";
+import { autoCooldown, autoWarmup } from "@/lib/warmups";
 import { boxesFrom } from "@/lib/features";
 import { loadFeatures } from "@/lib/features-server";
 import { CardioEditor } from "@/app/coach/clients/[id]/cardio/CardioEditor";
@@ -34,6 +36,17 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
   const anyDays = week.some((d) => d.length);
   const allSet = workouts.every((w) => w.weekdays.length);
   const days = daysPerWeek(body);
+  // Muscles and kit for the open session, to show its automatic warm-up and cool-down.
+  const byId = new Map(((library ?? []) as Exercise[]).map((e) => [e.id, e]));
+  const session = (current?.exercises ?? []).map((e) => {
+    const x = byId.get(e.exercise_id);
+    return { name: x?.name ?? "", muscle: x?.muscle, equipment: x?.equipment, work_sets: e.work_sets };
+  });
+  const mobilityNames = ((library ?? []) as Exercise[]).filter((e) => e.muscle === "Mobility").map((e) => e.name);
+
+  // Made to print: printing comes before copying onto a client.
+  const gymPlan = t.tags.includes(GYM_PLAN_TAG);
+  const print = <PrintPlan templateId={t.id} weeks={body.week_notes ?? WEEK_NOTES} empty={!workouts.some((w) => w.exercises.length)} />;
 
   return (
     <>
@@ -65,10 +78,14 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
         </p>
       ) : null}
 
+      {gymPlan ? print : null}
+
       <div className="card">
         <span className="eyebrow">Copy onto a client</span>
         <CopyToClient kind="training" templateId={t.id} clients={clients} hasCardio={!!body.cardio} />
       </div>
+
+      {gymPlan ? null : print}
 
       <TemplateMeta t={t} notes={body.notes} />
 
@@ -121,6 +138,11 @@ export default async function ProgrammeTemplatePage({ params, searchParams }: { 
             weekdays={current.weekdays}
             exercises={current.exercises as PlanExercise[]}
             library={(library ?? []) as Exercise[]}
+            warmup={current.warmup ?? null}
+            cooldown={current.cooldown ?? null}
+            autoWarm={autoWarmup(session, current.name)}
+            autoCool={autoCooldown(session)}
+            mobilityNames={mobilityNames}
             boxes={boxesFrom(await loadFeatures(supabase))}
           />
           {workouts.length > 1 ? (
