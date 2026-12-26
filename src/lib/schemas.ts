@@ -126,3 +126,7 @@ export const templateAnswers = z.object({
   ban: z.string().max(150),
   more: z.string().max(250),
 });
+
+const warmMove = z.object({ name: z.string().trim().min(1).max(80), dose: z.string().trim().max(80) });
+/** One session's warm-up or cool-down: automatic (null), off, or the coach's own moves. */
+export const warmBlock = z.union([z.null(), z.object({ off: z.literal(true) }), z.object({ moves: z.array(warmMove).max(12) })]);

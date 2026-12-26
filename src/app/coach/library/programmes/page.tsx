@@ -41,6 +41,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               </Link>
               <form action={createTemplate}>
                 <input type="hidden" name="kind" value="training" />
+                <input type="hidden" name="gym_plan" value="1" />
+                <button className="btn">+ 4-week gym plan to print</button>
+              </form>
+              <form action={createTemplate}>
+                <input type="hidden" name="kind" value="training" />
                 <button className="btn primary">+ New programme template</button>
               </form>
             </div>

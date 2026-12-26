@@ -5,11 +5,13 @@
 import type { PlanExercise } from "@/lib/training";
 import type { CardioMode } from "@/lib/cardio";
 import type { Style } from "@/lib/nutrition";
+import { blockSetting, type BlockSetting } from "@/lib/warmups";
 
 export type TemplateKind = "training" | "nutrition";
 
 export type TemplateExercise = Omit<PlanExercise, "id" | "exercise_id"> & { exercise_id?: string; exercise?: string };
-export type TemplateWorkout = { name: string; weekdays: number[]; exercises: TemplateExercise[] };
+/** warmup and cooldown: missing or null = built automatically from the session's muscles. */
+export type TemplateWorkout = { name: string; weekdays: number[]; exercises: TemplateExercise[]; warmup?: BlockSetting; cooldown?: BlockSetting };
 export type TemplateCardioSession = {
   day: number | null;
   kind: string;
@@ -29,7 +31,18 @@ export type TrainingBody = {
   cardio: TemplateCardio | null;
   /** The answers an AI-built template was drafted from (src/lib/template-brief.ts), so it can be drafted again. */
   brief?: unknown;
+  /** What to aim for in weeks 1 to 4 on the printed plan. Missing = WEEK_NOTES. */
+  week_notes?: string[];
 };
+
+/** The printed plan is always four weeks. These fit any effort target the coach sets. */
+export const WEEK_NOTES = [
+  "Find your weights. Get the form right and write everything down.",
+  "Same weights. Try for an extra rep or two.",
+  "Hit every rep last week? Add a little weight.",
+  "Your best week. Beat week 3, with good form.",
+];
+export const GYM_PLAN_TAG = "gym plan";
 
 export type TemplateItem = { food_id?: string; food?: string; grams: number };
 export type TemplateOption = { name: string; notes: string | null; items: TemplateItem[] };
@@ -89,10 +102,13 @@ export function trainingBody(raw: unknown): TrainingBody {
   const b = (raw ?? {}) as Record<string, unknown>;
   const c = b.cardio as Record<string, unknown> | null | undefined;
   return {
+    ...(Array.isArray(b.week_notes) ? { week_notes: WEEK_NOTES.map((_, i) => String((b.week_notes as unknown[])[i] ?? "").slice(0, 120)) } : {}),
     notes: s(b.notes),
     workouts: arr<Record<string, unknown>>(b.workouts).map((w, i) => ({
       name: s(w.name) ?? `Day ${i + 1}`,
       weekdays: days(w.weekdays),
+      warmup: blockSetting(w.warmup),
+      cooldown: blockSetting(w.cooldown),
       exercises: arr<Record<string, unknown>>(w.exercises).map((e) => {
         const reps_min = n(e.reps_min);
         const reps_max = n(e.reps_max);

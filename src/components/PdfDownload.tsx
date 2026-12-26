@@ -10,7 +10,7 @@ type Format = "pdf" | "png";
 type State = { step: "pick" } | { step: "making" } | { step: "ready"; files: File[] } | { step: "error"; message: string };
 
 /** The file name the server gave, from Content-Disposition. */
-function fileName(res: Response, short: string) {
+export function fileName(res: Response, short: string) {
   const cd = res.headers.get("Content-Disposition") ?? "";
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
   if (star) {
@@ -22,10 +22,10 @@ function fileName(res: Response, short: string) {
 }
 
 /** Phones and tablets get the share sheet (Save to Files or Photos, Print, WhatsApp...). Computers download the file. */
-const canShareFiles = (files: File[]) =>
+export const canShareFiles = (files: File[]) =>
   typeof navigator !== "undefined" && !!navigator.canShare && matchMedia("(pointer: coarse)").matches && navigator.canShare({ files });
 
-function saveFile(f: File) {
+export function saveFile(f: File) {
   const url = URL.createObjectURL(f);
   const a = document.createElement("a");
   a.href = url;

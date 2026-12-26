@@ -71,7 +71,7 @@ type Mode = "auto" | "custom" | "off";
 const modeOf = (b: BlockSetting): Mode => (!b ? "auto" : "off" in b ? "off" : "custom");
 
 /** One session's warm-up or cool-down: Auto, Custom or Off. */
-function BlockEdit({ workoutId, which, initial, auto, extraNames }: { workoutId: string; which: "warmup" | "cooldown"; initial: BlockSetting; auto: Move[]; extraNames: string[] }) {
+export function BlockEdit({ onSave, which, initial, auto, extraNames }: { onSave: (setting: BlockSetting) => Promise<{ error?: string }>; which: "warmup" | "cooldown"; initial: BlockSetting; auto: Move[]; extraNames: string[] }) {
   const [mode, setMode] = useState<Mode>(modeOf(initial));
   const [moves, setMoves] = useState<Move[]>(initial && "moves" in initial ? initial.moves : auto);
   const [dirty, setDirty] = useState(false);
@@ -85,7 +85,7 @@ function BlockEdit({ workoutId, which, initial, auto, extraNames }: { workoutId:
     setOk(false);
     setError(null);
     start(async () => {
-      const res = await setWorkoutBlock(workoutId, which, setting);
+      const res = await onSave(setting);
       if (res.error) setError(res.error);
       else {
         setOk(true);
@@ -190,8 +190,8 @@ export function SessionBlocks({
 }) {
   return (
     <div className="stack" style={{ gap: 10, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
-      {settings.warmups ? <BlockEdit workoutId={workoutId} which="warmup" initial={warmup} auto={autoWarm} extraNames={extraNames} /> : <span className="muted small">Warm-ups are off for this client.</span>}
-      {settings.cooldowns ? <BlockEdit workoutId={workoutId} which="cooldown" initial={cooldown} auto={autoCool} extraNames={extraNames} /> : <span className="muted small">Cool-downs are off for this client.</span>}
+      {settings.warmups ? <BlockEdit onSave={(b) => setWorkoutBlock(workoutId, "warmup", b)} which="warmup" initial={warmup} auto={autoWarm} extraNames={extraNames} /> : <span className="muted small">Warm-ups are off for this client.</span>}
+      {settings.cooldowns ? <BlockEdit onSave={(b) => setWorkoutBlock(workoutId, "cooldown", b)} which="cooldown" initial={cooldown} auto={autoCool} extraNames={extraNames} /> : <span className="muted small">Cool-downs are off for this client.</span>}
     </div>
   );
 }
