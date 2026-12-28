@@ -7,7 +7,7 @@ import { todayIn } from "@/lib/nutrition";
 import { MODULES } from "@/lib/checkins";
 import { applyRoadmap, loadRoadmap } from "@/lib/roadmap-server";
 import { PHASE_KINDS, daysBetween, fmtDay, spanText, targetText, weeksText, type PhaseSpan } from "@/lib/roadmap";
-import { addMilestone, addPhase, deleteMilestone, deletePhase, quickStart, saveMilestone, savePhase, setRoadmapOn, toggleMilestone } from "@/app/actions/roadmap";
+import { addMilestone, addPhase, deleteMilestone, deletePhase, saveMilestone, savePhase, setRoadmapOn, toggleMilestone } from "@/app/actions/roadmap";
 
 const STYLE: Record<string, string> = { macros: "Macros", plan: "Meal plan", portions: "Portions" };
 
@@ -88,18 +88,7 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
         </div>
 
         {!spans.length ? (
-          <div className="stack" style={{ gap: 8 }}>
-            <span className="small muted">Start from a shape, then change anything:</span>
-            <form action={quickStart} className="row" style={{ gap: 8 }}>
-              {hidden}
-              <button className="btn small" name="shape" value="competitor">
-                Competitor
-              </button>
-              <button className="btn small" name="shape" value="lifestyle">
-                Lifestyle
-              </button>
-            </form>
-          </div>
+          <span className="small muted">No phases yet. Add the first one below, then the next, one at a time.</span>
         ) : (
           <div className="rm-edit">
             {spans.map((p) => (
@@ -110,9 +99,9 @@ export default async function RoadmapPage({ params, searchParams }: { params: Pr
 
         <form action={addPhase} className="stack" style={{ gap: 6 }}>
           {hidden}
-          <span className="small muted">Add a phase</span>
+          <span className="small muted">{spans.length ? "Add the next phase" : "Add the first phase"}</span>
           <label className="field rm-add-date">
-            Starts <span className="hint">leave blank to follow on from the last one</span>
+            Starts <span className="hint">{spans.length ? "leave blank to follow on from the last one" : "leave blank to start today"}</span>
             <input className="ctl" type="date" name="starts_on" />
           </label>
           <div className="rm-add">

@@ -38,6 +38,7 @@ export default async function CoachDashboard() {
     news,
     { data: isAdmin },
     { count: newAnswers },
+    openLeads,
   ] = await Promise.all([
     supabase.from("profiles").select("id, full_name, status, created_at, programmes(is_live)").eq("role", "client").order("created_at", { ascending: false }),
     supabase.from("checkins").select("id, profiles!checkins_client_id_fkey!inner(status)", { count: "exact", head: true }).is("replied_at", null).neq("profiles.status", "self_guided"),
@@ -71,7 +72,10 @@ export default async function CoachDashboard() {
     supabase.rpc("is_platform_admin"),
     // Form answers not read yet (0088; none before that SQL).
     supabase.from("form_sends").select("id", { count: "exact", head: true }).eq("status", "done").is("seen_at", null),
+    // Leads being followed up (0096; none before that SQL). Won and lost have no next date.
+    supabase.from("leads").select("next_on").not("next_on", "is", null).then((r) => (r.data ?? []) as { next_on: string }[]),
   ]);
+  const leadsDue = openLeads.filter((l) => l.next_on <= today).length;
   const billed = !!billing && !billing.is_owner;
   // New coaches: the "Get set up" list (0082) until they've done it all or hidden it.
   let setup: { steps: SetupStep[]; joinLink: string | null } | null = null;
@@ -167,6 +171,17 @@ export default async function CoachDashboard() {
           <span className="eyebrow">New sign-ups to review</span>
           <h2 className="num" style={{ fontSize: 44 }}>{pending.length}</h2>
         </Link>
+        {f.leads ? (
+          <Link href="/coach/leads" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
+            <span className="eyebrow">Leads</span>
+            <h2 className="num" style={{ fontSize: 44 }}>{openLeads.length}</h2>
+            {leadsDue ? (
+              <span className="small" style={{ color: "var(--pink-hi)", fontWeight: 600 }}>
+                {leadsDue} to follow up today
+              </span>
+            ) : null}
+          </Link>
+        ) : null}
         <Link href="/coach/trials" className="card" style={{ textDecoration: "none", color: "var(--fg)" }}>
           <span className="eyebrow">Free trials</span>
           <h2 className="num" style={{ fontSize: 44 }}>{trials.length}</h2>

@@ -9,6 +9,8 @@ import { dateIn } from "@/lib/training";
 import { loadWorkoutLogs, workoutLogExtras } from "@/lib/workout-logs-server";
 import { WorkoutLogCard } from "../WorkoutLogCard";
 import { DAILY_SCORES, cleanScores } from "@/lib/daily-checkin";
+import { loggedMeals, macroTarget } from "@/lib/logged-plan";
+import { UseAsPlan, type PanelPlan } from "./UseAsPlan";
 
 type FoodRow = {
   id: string;
@@ -46,7 +48,7 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
   const week = weekOf(day);
   const base = `/coach/clients/${c.id}/diary`;
 
-  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, cardio, { data: steps }, { data: cplan }, { data: dailyRows }] = await Promise.all([
+  const [{ data: food }, { data: ndays }, { data: plan }, wlogs, cardio, { data: steps }, { data: cplan }, { data: dailyRows }, { data: latest }] = await Promise.all([
     supabase
       .from("food_logs")
       .select("id, log_date, meal, food_id, name, grams, kcal, protein_g, carbs_g, fat_g, fibre_g, eating_out, created_at")
@@ -72,6 +74,8 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
     supabase.from("cardio_plans").select("daily_steps").eq("client_id", id).maybeSingle(),
     // Daily mini check-ins (0094). Before that SQL: none.
     supabase.from("daily_checkins").select("log_date, scores, note").eq("client_id", id).gte("log_date", week.start).lte("log_date", week.end),
+    // The newest plan, which may be a draft: Use as a meal plan can add to it.
+    supabase.from("nutrition_plans").select("id, style, is_live").eq("client_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const { data: dayRows } = plan
@@ -109,6 +113,34 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
   const meals = new Map<string, FoodRow[]>();
   for (const f of eaten) meals.set(f.meal, [...(meals.get(f.meal) ?? []), f]);
   const mealList = [...meals.entries()].sort((a, b) => rank(a[0]) - rank(b[0]));
+
+  // ---- Use as a meal plan: new drafts take the live plan's days and targets (else the newest draft's)
+  const basePlan = plan ?? latest;
+  const draft = latest && !latest.is_live ? latest : null;
+  const wanted = eaten.length ? [...new Set([basePlan?.id, draft?.id].filter((x): x is string => !!x))] : [];
+  const { data: planDays } = wanted.length
+    ? await supabase.from("day_types").select("id, plan_id, name, weekdays, week, kcal, protein_g, carbs_g, fat_g, plan_meals(id)").in("plan_id", wanted).eq("client_made", false).order("position")
+    : { data: null };
+  type PlanDay = Pick<DayType, "name" | "weekdays" | "week" | "kcal" | "protein_g" | "carbs_g" | "fat_g"> & { id: string; plan_id: string; plan_meals: { id: string }[] };
+  const panelPlan = (planId: string | null, into: PanelPlan["into"]): PanelPlan => {
+    const list = ((planDays ?? []) as unknown as PlanDay[]).filter((d) => d.plan_id === planId).map((d) => ({ ...d, weekdays: d.weekdays ?? [] }));
+    return {
+      into,
+      planId,
+      suggested: list.find((d) => d.id === target?.id)?.id ?? list.find((d) => d.name === target?.name)?.id ?? pickDayType(list, day, null, planStart)?.id ?? null,
+      days: list.map((d) => ({
+        id: d.id,
+        name: d.week ? `${d.name} (week ${d.week})` : d.name,
+        sub: [d.kcal ? `${fmt(d.kcal)} kcal` : "No targets yet", into === "draft" && d.plan_meals.length ? `${d.plan_meals.length} ${d.plan_meals.length === 1 ? "meal" : "meals"} now` : null].filter(Boolean).join(" · "),
+        canMatch: !!macroTarget(d),
+      })),
+    };
+  };
+  const fresh = panelPlan((basePlan?.id as string | undefined) ?? null, "new");
+  const intoDraft = draft?.style === "plan" ? panelPlan(draft.id as string, "draft") : null;
+  const panelPlans = intoDraft?.days.length ? [intoDraft, fresh] : [fresh];
+  const forPlan = new Map(loggedMeals(eaten, (fid) => foodById.has(fid)).map((m) => [m.meal, m]));
+
   const portions = (nd?.portions as Record<string, number> | null) ?? {};
   const portionsPlan = plan?.style === "portions" && target;
   const water = Number(nd?.water_ml ?? 0);
@@ -197,6 +229,24 @@ export default async function DiaryPage({ params, searchParams }: { params: Prom
             {eaten.some((f) => f.eating_out) ? " · ate out" : ""}
           </span>
         </div>
+        {eaten.length ? (
+          <div className="row">
+            <UseAsPlan
+              key={day}
+              clientId={c.id}
+              first={first}
+              date={day}
+              dateText={dayLabel(day, today)}
+              meals={mealList.map(([name, items]) => ({
+                name,
+                what: items.map((f) => (f.eating_out ? `${f.name} (ate out)` : f.name.split(",")[0])).join(", "),
+                kcal: sum(items).kcal,
+                leftOut: (forPlan.get(name)?.leftOut ?? []).map((x) => x.name),
+              }))}
+              plans={panelPlans}
+            />
+          </div>
+        ) : null}
         {!eaten.length && !(portionsPlan && Object.values(portions).some(Boolean)) ? (
           <p className="muted" style={{ margin: 0 }}>
             Nothing logged.

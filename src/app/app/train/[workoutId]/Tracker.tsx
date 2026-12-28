@@ -645,7 +645,18 @@ export function Tracker({
           <span className="muted small">Rest</span>
           <b className="num">{mmss(restLeft)}</b>
           <span className="row" style={{ gap: 6 }}>
-            <button className="mini" onClick={() => setRest({ ...rest, end: rest.end + 30000 })}>+30 s</button>
+            <button
+              className="mini"
+              aria-label="Take 30 seconds off"
+              onClick={() => {
+                const end = rest.end - 30000;
+                // Less than a second left after taking 30 s off: just end the rest, no buzz.
+                setRest(end - Date.now() < 1000 ? null : { ...rest, end });
+              }}
+            >
+              −30 s
+            </button>
+            <button className="mini" aria-label="Add 30 seconds" onClick={() => setRest({ ...rest, end: rest.end + 30000 })}>+30 s</button>
             <button className="mini pink" onClick={() => setRest(null)}>Skip</button>
           </span>
         </div>

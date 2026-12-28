@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { stripe, verifyStripeSignature, type StripeSubscription } from "@/lib/stripe";
 import { saveSubscription, syncReason } from "@/lib/subscription-sync";
+import { adminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,19 @@ export async function POST(req: Request) {
   }
   try {
     const obj = event.data.object;
-    if (event.type === "checkout.session.completed" && obj.mode === "subscription" && typeof obj.subscription === "string") {
+    const meta = (obj.metadata ?? {}) as Record<string, string | undefined>;
+    if (event.type === "checkout.session.completed" && obj.mode === "payment" && meta.kind === "session_pack" && obj.payment_status === "paid") {
+      // In-person sessions paid by card (0095): mark that row paid.
+      const admin = adminClient();
+      if (!admin) throw new Error("SUPABASE_SERVICE_ROLE_KEY missing");
+      const { error } = await admin
+        .from("session_packs")
+        .update({ paid_at: new Date().toISOString(), stripe_session_id: typeof obj.id === "string" ? obj.id : null })
+        .eq("id", meta.entry ?? "")
+        .eq("client_id", meta.client_id ?? "")
+        .is("paid_at", null);
+      if (error) throw error;
+    } else if (event.type === "checkout.session.completed" && obj.mode === "subscription" && typeof obj.subscription === "string") {
       // Fetch the subscription itself, so what's saved is Stripe's current state.
       const sub = await stripe<StripeSubscription>("GET", `subscriptions/${obj.subscription}`);
       await saveSubscription(sub, typeof obj.client_reference_id === "string" ? obj.client_reference_id : null);

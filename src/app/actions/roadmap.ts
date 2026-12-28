@@ -174,51 +174,6 @@ export async function deletePhase(form: FormData) {
   done(clientId);
 }
 
-/** Fill an empty roadmap with a starting shape Adam can then change. */
-export async function quickStart(form: FormData) {
-  const { supabase } = await requireCoach();
-  const id = uuid.parse(form.get("client_id"));
-  const shape = z.enum(["competitor", "lifestyle"]).parse(form.get("shape"));
-  const c = await clientOf(supabase, id);
-  if (!c) done(id);
-  const today = todayIn(c.time_zone);
-  const { count } = await supabase.from("roadmap_phases").select("id", { count: "exact", head: true }).eq("client_id", id);
-  if (count) done(id);
-  const rows: { kind: PhaseKind; starts_on: string }[] = [];
-  let showDay: string | null = null;
-  if (shape === "lifestyle") {
-    let d = today;
-    for (const kind of ["fat_loss", "diet_break", "fat_loss", "maintenance"] as PhaseKind[]) {
-      rows.push({ kind, starts_on: d });
-      d = addDays(d, kindWeeks(kind) * 7);
-    }
-  } else {
-    const { showDate } = await stageBasics(supabase, id);
-    showDay = showDate && showDate > addDays(today, 7) ? showDate : null;
-    if (showDay) {
-      const peak = addDays(showDay, -6);
-      const prep = addDays(peak, -kindWeeks("prep") * 7);
-      if (prep > today) rows.push({ kind: "offseason", starts_on: today });
-      rows.push({ kind: "prep", starts_on: prep > today ? prep : today });
-      rows.push({ kind: "peak", starts_on: peak });
-      rows.push({ kind: "reverse", starts_on: addDays(showDay, 1) });
-    } else {
-      let d = today;
-      for (const kind of ["offseason", "prep", "peak", "reverse"] as PhaseKind[]) {
-        rows.push({ kind, starts_on: d });
-        d = addDays(d, kindWeeks(kind) * 7);
-      }
-    }
-  }
-  // Phases that have already started don't switch anything: nothing is linked yet anyway.
-  const { error } = await supabase
-    .from("roadmap_phases")
-    .insert(rows.map((r) => ({ client_id: id, kind: r.kind, name: kindLabel(r.kind), starts_on: r.starts_on, switched_at: r.starts_on <= today ? new Date().toISOString() : null })));
-  if (error) done(id, "sql");
-  if (showDay) await supabase.from("roadmap_milestones").insert({ client_id: id, title: "Show day", due_on: showDay });
-  done(id);
-}
-
 const msSchema = z.object({
   title: z.string().trim().min(1).max(120),
   due_on: optDate,

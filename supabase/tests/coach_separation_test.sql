@@ -163,6 +163,14 @@ begin
     select f.coach_id, pg_temp.id(case when f.coach_id = pg_temp.id('coach_a') then 'client_a' else 'client_b' end), f.id from public.forms f where f.coach_id in (pg_temp.id('coach_a'), pg_temp.id('coach_b'));
   update t_tables set filled = true where t in ('form_sends', 'form_repeats', 'form_checkin_clients');
 end $$;
+-- Leads (0096): a lead with a note per business.
+do $$
+begin
+  if to_regclass('public.leads') is null then return; end if;
+  insert into public.leads (name, coach_id) values ('A lead', pg_temp.id('coach_a')), ('B lead', pg_temp.id('coach_b'));
+  insert into public.lead_notes (lead_id, coach_id, body)
+    select id, coach_id, 'note' from public.leads where coach_id in (pg_temp.id('coach_a'), pg_temp.id('coach_b'));
+end $$;
 
 insert into storage.objects (bucket_id, name)
   select b, pg_temp.id('client_a') || '/leak.jpg' from unnest(array['set-videos', 'menu-photos', 'progress-photos', 'checkin-replies', 'message-files', 'form-photos']) b;
@@ -217,6 +225,25 @@ begin
       execute format('insert into public.form_sends (coach_id, client_id, title, questions) values (%L, %L, %L, %L)', pg_temp.id('coach_b'), pg_temp.id('client_a'), 'x', '[]');
       fails := fails || 'form_sends (adds) ';
     exception when others then null;
+    end;
+  end if;
+  if to_regclass('public.leads') is not null then
+    if (select count(*) from public.leads) <> 1 or (select count(*) from public.lead_notes) <> 1 then fails := fails || 'leads (reads, or own hidden) '; end if;
+    update public.leads set name = 'changed' where coach_id = pg_temp.id('coach_a');
+    if found then fails := fails || 'leads (changes) '; end if;
+    delete from public.lead_notes where coach_id = pg_temp.id('coach_a');
+    if found then fails := fails || 'lead_notes (deletes) '; end if;
+    delete from public.leads where coach_id = pg_temp.id('coach_a');
+    if found then fails := fails || 'leads (deletes) '; end if;
+    begin
+      insert into public.leads (name, coach_id) values ('x', pg_temp.id('coach_a'));
+      fails := fails || 'leads (adds) ';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      update public.leads set coach_id = pg_temp.id('coach_a') where coach_id = pg_temp.id('coach_b');
+      fails := fails || 'leads (hands over) ';
+    exception when insufficient_privilege then null;
     end;
   end if;
   begin
@@ -279,6 +306,10 @@ begin
     end;
     -- Their own check-in form: readable.
     if (select count(*) from public.forms where coach_id = pg_temp.id('coach_b')) <> 1 then fails := fails || 'own check-in form hidden '; end if;
+  end if;
+  -- Leads are never a client's to see, their own coach's included.
+  if to_regclass('public.leads') is not null then
+    if (select count(*) from public.leads) > 0 or (select count(*) from public.lead_notes) > 0 then fails := fails || 'leads '; end if;
   end if;
   begin
     update public.profiles set coach_id = pg_temp.id('coach_a') where id = pg_temp.id('client_b');

@@ -38,8 +38,36 @@ export function ViewportFix() {
     Object.assign(probe.style, { position: "fixed", left: "0", bottom: "0", width: "1px", height: "0", visibility: "hidden", pointerEvents: "none" });
     document.body.appendChild(probe);
 
+    // The most a home-screen app page can ever be: the screen height in this orientation.
+    const screenMax = () => {
+      const portrait = window.innerHeight >= window.innerWidth;
+      const s = window.screen;
+      return portrait ? Math.max(s.width, s.height) : Math.min(s.width, s.height);
+    };
+
+    // The full height of the page when the app opens, remembered between visits. Once the home-screen app is
+    // stuck short it can stay short until it is swiped away, and a page loaded while stuck would otherwise think
+    // the short height is normal. Only heights seen as a page opens are saved (never mid-use, when iOS can report
+    // odd sizes), and never more than the screen, so a bad value can't push the bars off the bottom.
+    const memKey = () => `ic-vp-${window.screen.width}x${window.screen.height}-${window.innerHeight >= window.innerWidth ? "p" : "l"}`;
+    const remembered = () => {
+      if (!standalone) return 0;
+      try {
+        return Number(localStorage.getItem(memKey())) || 0;
+      } catch {
+        return 0;
+      }
+    };
+    const remember = (h: number) => {
+      if (!standalone || h <= remembered()) return;
+      try {
+        localStorage.setItem(memKey(), String(h));
+      } catch {}
+    };
+
     let width = window.innerWidth;
-    let tallest = window.innerHeight;
+    let tallest = Math.min(Math.max(window.innerHeight, remembered()), screenMax());
+    remember(window.innerHeight);
     let shrink = 0; // bug 2: px the home-screen app is stuck short by
     let lag = 0;
     let frame = 0;
@@ -53,12 +81,6 @@ export function ViewportFix() {
       return !!el && el instanceof HTMLElement && el.matches(EDITABLE);
     };
 
-    // The most a home-screen app page can ever be: the screen height in this orientation.
-    const screenMax = () => {
-      const portrait = window.innerHeight >= window.innerWidth;
-      const s = window.screen;
-      return portrait ? Math.max(s.width, s.height) : Math.min(s.width, s.height);
-    };
 
     // Bug 1: how far the bottom of what's visible is from where pinned things sit. 0 when they agree.
     const gap = () => {
@@ -73,11 +95,17 @@ export function ViewportFix() {
       return d;
     };
 
+    const report = (what: string) => {
+      (window as Window & { __icViewport?: object }).__icViewport = { standalone, tallest, shrink, lag, keyboardUsed, last: what, at: new Date().toLocaleTimeString() };
+    };
+
     const apply = () => {
       frame = 0;
       const next = Math.round(typing() ? 0 : gap() + shrink);
+      report("apply");
       if (next === lag) return;
       lag = next;
+      report("moved bars");
       if (lag) root.style.setProperty("--vp-lag", `${lag}px`);
       else root.style.removeProperty("--vp-lag");
     };
@@ -93,9 +121,9 @@ export function ViewportFix() {
 
     const onResize = () => {
       if (window.innerWidth !== width) {
-        // Turned the phone round: start again.
+        // Turned the phone round: start again from what we know of this orientation.
         width = window.innerWidth;
-        tallest = window.innerHeight;
+        tallest = Math.min(Math.max(window.innerHeight, remembered()), screenMax());
         shrink = 0;
       } else if (!typing()) {
         tallest = Math.min(Math.max(tallest, window.innerHeight), screenMax());
@@ -156,6 +184,8 @@ export function ViewportFix() {
     document.addEventListener("visibilitychange", onShow);
     window.addEventListener("pageshow", onShow);
     schedule();
+    // Opened (or reloaded) while the phone was already stuck short: put the bars right straight away.
+    if (standalone) timers.push(window.setTimeout(() => check(true), 600));
     return () => {
       window.removeEventListener("resize", onResize);
       vv?.removeEventListener("resize", schedule);

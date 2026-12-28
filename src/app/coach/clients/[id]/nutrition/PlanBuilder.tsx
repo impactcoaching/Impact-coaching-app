@@ -9,6 +9,7 @@ import { NumField } from "@/components/NumField";
 import { RecipeThumb } from "@/components/RecipeThumb";
 import { recipeTotals, scaleRecipe, servingsText, type Recipe } from "@/lib/recipes";
 import {
+  amountText,
   cookedText,
   gramsNote,
   PORTIONS,
@@ -20,6 +21,7 @@ import {
   forGrams,
   kcalFromMacros,
   sum,
+  swapGrams,
   type DayType,
   type Food,
   type Style,
@@ -28,6 +30,7 @@ import {
   type PlanItem,
 } from "@/lib/nutrition";
 import { MAX_OPTIONS, fillSuggestions, gapFrom, gapText, matchItems, optionName, swapVariants, totalsOf, type Candidate, type FoodRules, type Suggestion } from "@/lib/meal-options";
+import { macroTarget, matchDay, sameMeal, sourceOf, type LoggedMeal } from "@/lib/logged-plan";
 
 
 export function PlanBuilder({
@@ -43,7 +46,13 @@ export function PlanBuilder({
   kj,
   onSave,
   recipes = [],
+  logged = [],
+  from = null,
 }: {
+  /** What the client logged lately, meal by meal, for From their diary. Templates have none. */
+  logged?: LoggedMeal[];
+  /** The logged day this draft was made from, and which day type it went into. */
+  from?: { date: string; day: number } | null;
   /** The recipe library (SQL 0067), so a meal can be made from a recipe. Templates leave it out. */
   recipes?: Recipe[];
   planId?: string;
@@ -64,13 +73,15 @@ export function PlanBuilder({
   const [style, setStyle] = useState<Style>(initialStyle);
   const [notes, setNotes] = useState(initialNotes ?? "");
   const [days, setDays] = useState<DayType[]>(initialDays.length ? initialDays : [blankDayType("Every day", [1, 2, 3, 4, 5, 6, 7])]);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(from && from.day > 0 && from.day < initialDays.length ? from.day : 0);
   const [foods, setFoods] = useState(initialFoods);
-  const [picker, setPicker] = useState<{ mi: number; sel: number } | null>(null); // meal index and option (0 = option 1)
+  const [picker, setPicker] = useState<{ mi: number; sel: number; ii?: number } | null>(null); // meal index and option (0 = option 1), and the food being swapped
   const [sel, setSel] = useState<Record<string, number>>({}); // open option per `${day}:${meal}`
   const [fill, setFill] = useState<number | null>(null); // meal index with Fill options open
   const [recipeFor, setRecipeFor] = useState<{ mi: number; o: number } | null>(null); // meal index and option
   const [recipeServ, setRecipeServ] = useState(1);
+  const [diary, setDiary] = useState<Record<string, boolean>>({}); // From their diary open per `${day}:${meal}`
+  const [beforeMatch, setBeforeMatch] = useState<{ was: DayType["meals"]; now: DayType["meals"] } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
@@ -116,6 +127,7 @@ export function PlanBuilder({
     setFill(null);
     setPicker(null);
     setRecipeFor(null);
+    setDiary({});
     setDirty(true);
   }
   const setMeals = (meals: DayType["meals"]) => patch({ meals });
@@ -143,6 +155,15 @@ export function PlanBuilder({
   function matchOption(mi: number, o: number) {
     setItems(mi, o, matchItems(itemsOf(mi, o), totalsOf(d.meals[mi].items, byId), byId));
   }
+  /** Change the grams across the whole day so option 1 of every meal adds up to the day's targets. */
+  function matchToTargets() {
+    const target = macroTarget(d);
+    if (!target) return;
+    const grams = matchDay(d.meals.map((m) => m.items), target, byId);
+    const now = d.meals.map((m, i) => ({ ...m, items: grams[i] }));
+    setBeforeMatch({ was: d.meals, now });
+    setMeals(now);
+  }
   const foodRules: FoodRules | null = useMemo(
     () =>
       rules
@@ -155,6 +176,11 @@ export function PlanBuilder({
         : null,
     [rules, days, byId],
   );
+
+  // The food being swapped, when the food picker was opened with Swap.
+  const swapItem = picker?.ii != null && d.meals[picker.mi] ? itemsOf(picker.mi, picker.sel)[picker.ii] : undefined;
+  const swapFood = swapItem ? byId.get(swapItem.food_id) : undefined;
+  const swapping = swapItem && swapFood ? { food: swapFood, grams: swapItem.grams } : null;
 
   const macroKcal = kcalFromMacros(d.protein_g, d.carbs_g, d.fat_g);
   const kcalGap = d.kcal && macroKcal ? Math.abs(macroKcal - d.kcal) / d.kcal : 0;
@@ -214,7 +240,7 @@ export function PlanBuilder({
   );
 
   return (
-    <div className="card">
+    <div className="card" id="plan">
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <h2>The plan</h2>
         <button className="btn primary" onClick={save} disabled={saving || !dirty}>
@@ -386,6 +412,19 @@ export function PlanBuilder({
               {d.protein_g ? `, ${planTotals.protein_g} of ${d.protein_g} g protein` : ""}.
             </span>
           ) : null}
+          {macroTarget(d) && d.meals.some((m) => m.items.length) ? (
+            <div className="row" style={{ gap: 14 }}>
+              <button className="btn" onClick={matchToTargets} disabled={d.meals.some((m) => !m.items.length)}>
+                Match amounts to targets
+              </button>
+              {beforeMatch?.now === d.meals ? (
+                <button className="link small" onClick={() => setMeals(beforeMatch.was)}>
+                  Undo
+                </button>
+              ) : null}
+              {d.meals.some((m) => !m.items.length) ? <span className="muted small">Add food to {d.meals.filter((m) => !m.items.length).map((m) => m.name).join(" and ")} first.</span> : null}
+            </div>
+          ) : null}
           {worstMix.any ? (
             <span className={worstMix.off ? "warnline" : "okline"}>
               {worstMix.off
@@ -400,6 +439,9 @@ export function PlanBuilder({
             const base = o === 0 ? t : totalsOf(m.items, byId);
             const gap = o === 0 ? null : gapFrom(base, t);
             const opts = m.options ?? [];
+            const had = logged.filter((l) => sameMeal(l.meal, m.name)).sort((a, b) => b.date.localeCompare(a.date));
+            const showDiary = had.length > 0 && (diary[`${active}:${mi}`] ?? (!!from && active === from.day));
+            const src = showDiary ? sourceOf(items, had, from?.date) : null;
             return (
               <div key={mi} className="bx">
                 <div className="bx-head">
@@ -488,16 +530,36 @@ export function PlanBuilder({
                     </div>
                   ) : null;
                 })()}
+                {showDiary ? (
+                  <div className="otabs lp-days" role="group" aria-label={`What ${clientFirst} had for ${m.name}`}>
+                    <span className="muted small">What they had on</span>
+                    {had.slice(0, 8).map((l) => (
+                      <button key={l.date} className="mini" aria-pressed={src?.date === l.date} disabled={!l.items.length} onClick={() => patchOpt(mi, o, { items: l.items.slice(0, 30).map((x) => ({ ...x })), recipe_id: null, recipe_servings: null })}>
+                        {new Date(`${l.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" })}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {src?.leftOut.length ? (
+                  <span className="warnline">Logged but not brought over: {src.leftOut.map((x) => `${x.name} (${x.out ? "ate out, " : ""}about ${x.kcal} kcal)`).join(", ")}.</span>
+                ) : null}
                 {items.map((it, ii) => {
                   const f = byId.get(it.food_id);
+                  const was = src?.items.find((x) => x.food_id === it.food_id)?.grams;
                   return (
-                    <div key={ii} className="frow">
+                    <div key={ii} className="frow swaps">
                       <span>
                         <b>{f ? f.name : "Food"}</b>
                         {f?.brand ? <span className="muted small"> · {f.brand}</span> : null}
                         {gramsNote(f, it.grams) || cookedText(f, it.grams) ? <span className="cooked">{[gramsNote(f, it.grams), cookedText(f, it.grams)].filter(Boolean).join(" · ")}</span> : null}
+                        {was != null && Math.abs(was - it.grams) >= 1 ? <span className="cooked">Logged {amountText(f, was)}</span> : null}
                       </span>
                       <AmountField food={f} grams={it.grams} onGrams={(g) => setItems(mi, o, items.map((y, k) => (k === ii ? { ...y, grams: g } : y)))} />
+                      {f ? (
+                        <button className="mini" aria-label={`Swap ${f.name}`} onClick={() => setPicker({ mi, sel: o, ii })}>
+                          Swap
+                        </button>
+                      ) : null}
                       <button className="iconbtn" aria-label="Remove food" onClick={() => setItems(mi, o, items.filter((_, k) => k !== ii))}>
                         ✕
                       </button>
@@ -508,6 +570,11 @@ export function PlanBuilder({
                   <button className="link small" onClick={() => setPicker({ mi, sel: o })}>
                     + Add food
                   </button>
+                  {had.length && !showDiary ? (
+                    <button className="link small" onClick={() => setDiary((cur) => ({ ...cur, [`${active}:${mi}`]: true }))}>
+                      From their diary
+                    </button>
+                  ) : null}
                   {recipes.length ? (
                     <button
                       className="link small"
@@ -617,7 +684,8 @@ export function PlanBuilder({
 
       {picker !== null ? (
         <FoodPicker
-          title="Add food to the meal"
+          title={swapping ? `Swap ${swapping.food.name}` : "Add food to the meal"}
+          {...(swapping ? { confirmLabel: "Swap", startGrams: (to: Food) => swapGrams(swapping.food, swapping.grams, to), swapFrom: { ...swapping, diet: foodRules?.diet ?? "any", allergies: foodRules?.allergies } } : {})}
           foods={foods}
           country={country}
           kj={kj}
@@ -625,7 +693,7 @@ export function PlanBuilder({
           onClose={() => setPicker(null)}
           onPick={(f, g) => {
             setFoods((cur) => (cur.some((x) => x.id === f.id) ? cur : [...cur, f]));
-            setItems(picker.mi, picker.sel, [...itemsOf(picker.mi, picker.sel), { food_id: f.id, grams: g }]);
+            setItems(picker.mi, picker.sel, swapping ? itemsOf(picker.mi, picker.sel).map((y, k) => (k === picker.ii ? { food_id: f.id, grams: g } : y)) : [...itemsOf(picker.mi, picker.sel), { food_id: f.id, grams: g }]);
             setPicker(null);
           }}
         />

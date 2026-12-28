@@ -69,10 +69,12 @@ export async function loadHome(supabase: Supa, profile: Profile) {
   // Check-in: replied in the last 7 days, sent this week, or when it's due.
   const lastDate = lastCheckin ? dateIn(lastCheckin.created_at, profile.time_zone) : null;
   const checkinDay = (settings?.checkin_day as number | null) ?? null;
+  // Every two weeks (0095): a check-in last week still counts, so it isn't due again until the week after.
+  const every = settings?.checkin_weeks === 2 ? 2 : 1;
   const checkin =
-    lastCheckin?.replied_at && lastDate && lastDate >= addDays(today, -6)
+    lastCheckin?.replied_at && lastDate && lastDate >= addDays(today, -6 - 7 * (every - 1))
       ? ({ state: "replied" } as const)
-      : lastDate && lastDate >= addDays(today, -4)
+      : lastDate && lastDate >= addDays(today, -4 - 7 * (every - 1))
         ? ({ state: "sent" } as const)
         : ({ state: "due" } as const);
   const inDays = checkinDay ? (checkinDay - todayN + 7) % 7 : null;

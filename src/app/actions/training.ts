@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireClientView, requireCoach, requireProfile } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
-import { planExercise } from "@/lib/schemas";
+import { planExercise, warmBlock } from "@/lib/schemas";
 import { canProgress, kgText, readProgression } from "@/lib/progression";
 import { earliestSince, loadProgHistory, targetFor } from "@/lib/progression-server";
 
@@ -360,15 +360,12 @@ export async function saveWarmSettings(clientId: string, settings: z.input<typeo
   return {};
 }
 
-const moveSchema = z.object({ name: z.string().trim().min(1).max(80), dose: z.string().trim().max(80) });
-const blockSchema = z.union([z.null(), z.object({ off: z.literal(true) }), z.object({ moves: z.array(moveSchema).max(12) })]);
-
 /** One session's warm-up or cool-down: automatic (null), off, or Adam's own moves. */
-export async function setWorkoutBlock(workoutId: string, which: "warmup" | "cooldown", setting: z.input<typeof blockSchema>): Promise<{ error?: string }> {
+export async function setWorkoutBlock(workoutId: string, which: "warmup" | "cooldown", setting: z.input<typeof warmBlock>): Promise<{ error?: string }> {
   const { supabase } = await requireCoach();
   const id = uuid.safeParse(workoutId);
   const w = z.enum(["warmup", "cooldown"]).safeParse(which);
-  const s = blockSchema.safeParse(setting);
+  const s = warmBlock.safeParse(setting);
   if (!id.success || !w.success || !s.success) return { error: "Check each move has a name, then try again." };
   const { data, error } = await supabase.from("workouts").update({ [w.data]: s.data }).eq("id", id.data).select("client_id").single();
   if (needsSql(error)) return { error: SQL_FIRST };

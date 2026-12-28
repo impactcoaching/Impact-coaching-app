@@ -11,6 +11,8 @@ import { needsGpCheck } from "@/lib/trial-server";
 import type { Profile } from "@/lib/auth";
 import { PlanPdf, registerPdfFonts } from "@/lib/pdf/PlanPdf";
 import { loadPdfData } from "@/lib/pdf/load";
+import { GymPlanPdf } from "@/lib/pdf/GymPlanPdf";
+import { loadGymPlan } from "@/lib/pdf/gym-plan";
 import { getBrand } from "@/lib/brand-server";
 
 export const runtime = "nodejs";
@@ -29,6 +31,17 @@ const KIND_NAME = { programme: "Programme", workout: "Workout", full: "Full plan
 
 function fail(status: number, message: string) {
   return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+function pdfResponse(pdf: Buffer, name: string) {
+  const ascii = name.replace(/[^\w .,()-]+/g, "").replace(/\s+/g, " ");
+  return new Response(new Uint8Array(pdf), {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "Cache-Control": "private, no-store",
+    },
+  });
 }
 
 export async function GET(req: Request) {
@@ -97,14 +110,42 @@ export async function GET(req: Request) {
   const pdf = await renderToBuffer(doc);
 
   const what = p.kind === "workout" && data.workout ? data.workout.name : KIND_NAME[p.kind];
-  const name = `${brand.BRAND_SHORT} - ${data.clientName} - ${what}.pdf`;
-  const ascii = name.replace(/[^\w .,()-]+/g, "").replace(/\s+/g, " ");
-  return new Response(new Uint8Array(pdf), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return pdfResponse(pdf, `${brand.BRAND_SHORT} - ${data.clientName} - ${what}.pdf`);
+  }
+}
+
+const typed = (max: number) => z.string().trim().max(max).transform((v) => v || null);
+const GymPlan = z.object({
+  template: z.string().uuid(),
+  name: typed(60),
+  goal: typed(160),
+  measure: typed(160),
+  start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).transform((v) => v || null),
+});
+
+/**
+ * The printed 4-week gym plan, from a programme template: POST { template, name, start, goal, measure }. Coach only (row level
+ * security keeps it to their own templates). A POST so the person's name and goal never land in a web address or a log.
+ */
+export async function POST(req: Request) {
+  const q = GymPlan.safeParse(await req.json().catch(() => null));
+  if (!q.success) return fail(400, "Something wasn't right there. Check what you typed and try again.");
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return fail(401, "Please sign in first.");
+  if (await needsSecondStep(supabase, user)) return fail(401, "Please enter the code from your authenticator app first.");
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single<Pick<Profile, "role">>();
+  if (me?.role !== "coach") return fail(403, "Only a coach can print this.");
+  try {
+    const [brand, data] = await Promise.all([getBrand(), loadGymPlan(supabase, { ...q.data, templateId: q.data.template })]);
+    if (!data) return fail(404, "Add some exercises to the plan first, then print it.");
+    registerPdfFonts(path.join(process.cwd(), "src/lib/pdf/fonts"));
+    const doc = createElement(GymPlanPdf, { data: { ...data, brand } }) as unknown as React.ReactElement<DocumentProps>;
+    return pdfResponse(await renderToBuffer(doc), `${[brand.BRAND_SHORT, data.planName, data.personName].filter(Boolean).join(" - ")}.pdf`);
+  } catch (e) {
+    console.error("[pdf] gym plan failed", { template: q.data.template }, e);
+    return fail(500, "Sorry, something went wrong making the plan. Please try again in a minute.");
   }
 }

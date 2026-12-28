@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { getBrand } from "@/lib/brand-server";
+import { LOST_MONTHS } from "@/lib/leads";
 
 export async function generateMetadata() {
   const { BRAND_NAME } = await getBrand();
@@ -8,7 +9,7 @@ export async function generateMetadata() {
 }
 
 // Approved by Adam on 27 Nov 2026 (NZ), from the Claude Doc "Impact Coaching Privacy Policy".
-const UPDATED = "10 December 2026";
+const UPDATED = "23 December 2026";
 
 export default async function PrivacyPage() {
   const { BRAND_NAME, COACH_COUNTRY, COACH_FULL_NAME, COACH_NAME, CONTACT_EMAIL, DATA_CITY, DATA_COUNTRY } = await getBrand();
@@ -52,6 +53,10 @@ export default async function PrivacyPage() {
             <b>Videos and messages:</b> exercise videos you upload, and messages and check-in replies between you and your coach.
           </li>
           <li>
+            <b>If you ask us about coaching before you sign up:</b> your name, your Instagram handle or email, where you found us, what you&apos;d like help with, and short notes on
+            our chats. We don&apos;t note down health details at this stage.
+          </li>
+          <li>
             <b>Photos for the stage look try-on,</b> if you choose to use it.
           </li>
           <li>
@@ -83,6 +88,10 @@ export default async function PrivacyPage() {
               <tr>
                 <td>Use your health information, including photos, body data and cycle details</td>
                 <td>Your explicit consent, which you give at sign-up and can withdraw at any time</td>
+              </tr>
+              <tr>
+                <td>Follow up when you&apos;ve asked us about coaching</td>
+                <td>Legitimate interests: replying to you. Tell us to stop at any time and we will.</td>
               </tr>
               <tr>
                 <td>Send service messages such as check-in reminders</td>
@@ -179,6 +188,9 @@ export default async function PrivacyPage() {
           </li>
           <li>
             <b>Free trial, if you don&apos;t join:</b> your trial lasts 14 days. After that your account is read-only, and 30 days after the trial ends we delete your account and everything in it, including your health answers, logs and photos. You can ask us to delete it sooner. We only contact you after your trial if you ticked the box to say we can.
+          </li>
+          <li>
+            <b>If you ask about coaching but don&apos;t join:</b> we {LOST_MONTHS === null ? "delete your details and our notes once we no longer need them" : `delete your details and our notes ${LOST_MONTHS} months after we close your enquiry`}, or sooner if you ask.
           </li>
           <li>
             <b>Progress and posing photos:</b> deleted with the rest of your coaching data, or straight away if you ask.
