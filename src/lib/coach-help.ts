@@ -166,7 +166,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     title: "Your first 10 minutes",
     category: "start",
     keywords: "start begin new setup set up first day welcome checklist onboarding",
-    intro: ["Six quick jobs and you're ready for your first client. A new account shows them as a Get set up list on the Dashboard: some tick themselves, tap the circle for the rest."],
+    intro: ["A few quick jobs and you're ready for your first client. A new account shows them as a Get set up list on the Dashboard: some tick themselves, tap the circle for the rest. Each has a How link."],
     steps: [
       "Turn on two-step sign-in in Settings. It keeps your clients' data safe if your password ever leaks.",
       "Add your name, colour, logo and app icon in Settings > Branding, so clients see your business from day one.",
@@ -174,11 +174,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Have a look at Settings > Features and switch off anything you won't use. You can turn it back on any time.",
       "Add yourself a test client, or add your first real one, from Clients > Add client.",
       "Open that client and tap View as client to see exactly what they'll see.",
+      "When you're ready, copy your sign-up link from the list and share it. People who join through it land in your business.",
     ],
-    tips: ["Hide the list any time from its bottom corner. It goes by itself once everything is ticked."],
+    tips: ["If the list shows Watch the 2-minute welcome, it's a short video of these same steps.", "Hide the list any time from its bottom corner. It goes by itself once everything is ticked."],
     link: { href: "/coach/settings#two-step", label: "Start with two-step sign-in" },
     covers: ["src/app/coach/settings/page.tsx", "src/app/coach/clients/new/page.tsx", "src/app/actions/modes.ts", "src/components/SetupChecklist.tsx", "src/lib/onboarding.ts"],
-    checked: "2026-12-10",
+    checked: "2026-12-29",
   },
   {
     slug: "branding",
@@ -489,7 +490,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "They can change it any time from Help > Change password in their app.",
     ],
     covers: ["src/components/ClientSignIn.tsx", "src/app/actions/client-sign-in.ts", "src/app/app/help/page.tsx"],
-    checked: "2026-12-14",
+    checked: "2026-12-29",
   },
   {
     slug: "pause-end-delete",
@@ -1257,7 +1258,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     tips: ["Replies go to their app and their email.", "Add saved replies for questions you get a lot.", "Coaching clients don't use this: they message you as normal."],
     originalOnly: true,
     covers: ["src/app/coach/support/page.tsx", "src/app/coach/support/ReplyBox.tsx", "src/lib/help.ts"],
-    checked: "2026-12-18",
+    checked: "2026-12-29",
   },
   {
     slug: "own-help-articles",

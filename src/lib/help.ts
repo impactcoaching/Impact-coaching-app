@@ -140,6 +140,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "weekly-check-in",
+    feature: "checkins",
     title: "Your weekly check-in",
     category: "plan",
     plans: ["coached", "trial"],
@@ -153,6 +154,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "daily-check-in",
+    feature: "daily",
     title: "Daily check-in",
     category: "plan",
     plans: ["coached", "self"],
@@ -245,6 +247,7 @@ export const ARTICLES: HelpArticle[] = [
   // Food and swaps
   {
     slug: "swap-a-food",
+    feature: "food",
     title: "Swapping a food",
     category: "food",
     keywords: "swap food don't like replace alternative",
@@ -260,6 +263,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "barcode",
+    feature: "food",
     title: "Scanning a barcode",
     category: "food",
     keywords: "barcode scan scanner camera food packet",
@@ -270,6 +274,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "logging-food-fast",
+    feature: "food",
     title: "Logging food quicker",
     category: "food",
     keywords: "log food quick fast saved meals same as yesterday diary",
@@ -280,6 +285,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "my-recipes",
+    feature: "food",
     title: "Making your own recipes",
     category: "food",
     keywords: "recipe recipes own make create cook batch ingredients servings portions macros log",
@@ -291,6 +297,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "logging-water",
+    feature: "water",
     title: "Logging water",
     category: "food",
     keywords: "water drink ml litres bottle log amount other",
@@ -312,6 +319,7 @@ export const ARTICLES: HelpArticle[] = [
   // Training
   {
     slug: "logging-sets",
+    feature: "train",
     title: "Logging sets and drop sets",
     category: "train",
     keywords: "log sets reps weight drop set intensifier rir rpe progression target weight this week deload re-test",
@@ -323,6 +331,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "exercise-demos",
+    feature: "train",
     title: "How do I do this exercise?",
     category: "train",
     keywords: "demo video how exercise form technique",
@@ -443,6 +452,7 @@ export const ARTICLES: HelpArticle[] = [
   },
   {
     slug: "sessions-in-person",
+    feature: "sessions",
     title: "Sessions with me in person",
     category: "train",
     plans: ["coached"],
