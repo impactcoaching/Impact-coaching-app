@@ -26,7 +26,7 @@ const TYPES = [
   "video/webm",
 ];
 
-function pickType() {
+export function pickType() {
   if (typeof MediaRecorder === "undefined") return null;
   return TYPES.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
 }

@@ -99,6 +99,31 @@ export async function loadCompare(supabase: SupabaseClient, clientId: string, pa
   return { exercise: now.exercise_name, now: current, earlier: (earlier ?? []).map(clip).filter((c): c is CompareClip => !!c), canKeep };
 }
 
+/** A form video the coach can draw on while replying to a check-in. */
+export type FormClip = { path: string; title: string; date: string };
+
+/**
+ * The client's form videos that go with a check-in: everything sent after the check-in before it (4 weeks at most)
+ * and, for an older check-in, up to the one that followed. Newest first.
+ */
+export async function clipsForCheckin(supabase: SupabaseClient, clientId: string, window: { checkinAt: string; after: string | null; before: string | null }, timeZone: string): Promise<FormClip[]> {
+  const furthest = new Date(new Date(window.checkinAt).getTime() - 28 * 86_400_000).toISOString();
+  const from = window.after && new Date(window.after) > new Date(furthest) ? window.after : furthest;
+  let q = supabase
+    .from("set_logs")
+    .select("video_path, exercise_name, set_number, weight_kg, reps, created_at")
+    .eq("client_id", clientId)
+    .not("video_path", "is", null)
+    .gt("created_at", from);
+  if (window.before) q = q.lte("created_at", window.before);
+  const { data } = await q.order("created_at", { ascending: false }).limit(30);
+  return (data ?? []).map((r) => ({
+    path: r.video_path as string,
+    title: `${r.exercise_name}, ${r.weight_kg === null ? "bodyweight" : `${Number(r.weight_kg)} kg`}${r.reps ? ` × ${r.reps}` : ""}`,
+    date: `${new Date(r.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone })} · set ${r.set_number}`,
+  }));
+}
+
 /** Of these clips, which have an earlier clip of the same exercise (so a Compare button makes sense)? */
 export async function clipsWithEarlier(supabase: SupabaseClient, clientId: string, paths: string[]): Promise<Set<string>> {
   const out = new Set<string>();
