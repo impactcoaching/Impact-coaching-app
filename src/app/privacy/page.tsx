@@ -181,7 +181,7 @@ export default async function PrivacyPage() {
             <b>While you are a client:</b> we keep everything so we can coach you and track your progress.
           </li>
           <li>
-            <b>Videos of your sets:</b> deleted automatically after 8 weeks, unless your coach chooses to keep one (for example to compare your form later).
+            <b>Videos of your sets:</b> deleted automatically after 8 weeks, unless your coach chooses to keep one (for example to compare your form later). If your coach draws on one and sends it back with a check-in reply, that copy stays with the check-in.
           </li>
           <li>
             <b>When you leave:</b> we keep your coaching data for 12 months in case you come back, then delete it. You can ask us to delete it sooner, at any time, from <Link href="/delete-account">Delete my account</Link>.

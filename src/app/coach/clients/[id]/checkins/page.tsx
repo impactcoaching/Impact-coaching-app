@@ -9,6 +9,8 @@ import { PhotoCompare, type Photo } from "@/components/PhotoCompare";
 import { markCheckinSeen, saveClientSettings } from "@/app/actions/checkins";
 import { GENERAL, MEASUREMENTS, MODULES, SCALE_MAX, WEEKDAY_NAMES, flagsFor, posesFor, suggestModule, type ModuleKey, type Question } from "@/lib/checkins";
 import { ReplyForm } from "./ReplyForm";
+import { ReplyClips, replyClipsOf } from "@/components/ReplyClips";
+import { clipsForCheckin } from "@/lib/set-videos-server";
 import { SaveButton } from "@/components/SaveButton";
 import { addDays } from "@/lib/nutrition";
 import { countedMinutes } from "@/lib/cardio";
@@ -93,7 +95,7 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   };
   const [photoUrls, videoUrls] = await Promise.all([
     sign("progress-photos", (photoRows ?? []).map((p) => p.path)),
-    sign("checkin-replies", cur?.reply_video_path ? [cur.reply_video_path] : []),
+    sign("checkin-replies", [...(cur?.reply_video_path ? [cur.reply_video_path as string] : []), ...replyClipsOf(cur).map((x) => x.path)]),
   ]);
   const photos: Photo[] = (photoRows ?? []).filter((p) => photoUrls[p.path]).map((p) => ({ id: p.id, pose: p.pose, taken_on: p.taken_on, url: photoUrls[p.path] }));
   const curPhotos = (photoRows ?? []).filter((p) => cur && p.checkin_id === cur.id && photoUrls[p.path]);
@@ -122,6 +124,11 @@ export default async function ClientCheckins({ params, searchParams }: { params:
   const customQs: string[] = (settings as { custom_questions?: string[] } | null)?.custom_questions ?? [];
   // The coach's own forms answered with this check-in (0088).
   const formSends = cur ? (((await supabase.from("form_sends").select(SEND_COLS).eq("checkin_id", cur.id)).data ?? []) as SendRow[]) : [];
+  // Their form videos since the last check-in, to draw on in the reply. Needs 0097 to save, so hidden until it's run.
+  const canDraw = !!cur && !cur.replied_at && "reply_clips" in cur;
+  const formClips = canDraw
+    ? await clipsForCheckin(supabase, id, { checkinAt: cur.created_at, after: prev?.created_at ?? null, before: idx > 0 ? checkins[idx - 1].created_at : null }, tz)
+    : [];
   const formPhotos = formSends.length ? await signFormPhotos(supabase, formSends) : {};
 
   return (
@@ -302,11 +309,12 @@ export default async function ClientCheckins({ params, searchParams }: { params:
             {cur.replied_at ? (
               <>
                 {cur.reply_video_path && videoUrls[cur.reply_video_path] ? <video className="replyvid" src={videoUrls[cur.reply_video_path]} controls playsInline preload="metadata" /> : null}
+                <ReplyClips clips={replyClipsOf(cur)} urls={videoUrls} />
                 {cur.coach_reply ? <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{cur.coach_reply}</p> : null}
                 <span className="muted small">Sent {fmt(cur.replied_at)}</span>
               </>
             ) : (
-              <ReplyForm checkinId={cur.id} clientId={c.id} clientFirst={first} />
+              <ReplyForm checkinId={cur.id} clientId={c.id} clientFirst={first} formClips={formClips} />
             )}
           </div>
         </>

@@ -225,20 +225,27 @@ export async function saveClientSettings(form: FormData) {
   revalidatePath(`/coach/clients/${parsed.data.client_id}/checkins`);
 }
 
-const replyInput = z.object({ id: uuid, reply: z.string().trim().max(4000).nullable(), video_path: z.string().max(300).nullable() });
+const replyInput = z.object({
+  id: uuid,
+  reply: z.string().trim().max(4000).nullable(),
+  video_path: z.string().max(300).nullable(),
+  /** Form videos the coach has drawn on (0097). */
+  clips: z.array(z.object({ path: z.string().max(300), title: z.string().trim().max(200) })).max(6).optional(),
+});
 
 export async function replyCheckin(input: z.input<typeof replyInput>): Promise<{ error?: string }> {
   const { supabase } = await requireCoach();
   const parsed = replyInput.safeParse(input);
   if (!parsed.success) return { error: "Couldn't send that reply." };
-  const { id, reply, video_path } = parsed.data;
-  if (!reply && !video_path) return { error: "Write a reply or add a video first." };
+  const { id, reply, video_path, clips = [] } = parsed.data;
+  if (!reply && !video_path && !clips.length) return { error: "Write a reply or add a video first." };
   const { data: c } = await supabase.from("checkins").select("client_id").eq("id", id).single();
   if (!c) return { error: "That check-in no longer exists." };
   if (video_path && !inFolder(video_path, c.client_id)) return { error: "That video is in the wrong place." };
+  if (clips.some((x) => !inFolder(x.path, c.client_id))) return { error: "A drawn-on video is in the wrong place." };
   const { data, error } = await supabase
     .from("checkins")
-    .update({ coach_reply: reply, reply_video_path: video_path, replied_at: new Date().toISOString(), coach_seen_at: new Date().toISOString() })
+    .update({ coach_reply: reply, reply_video_path: video_path, ...(clips.length ? { reply_clips: clips } : {}), replied_at: new Date().toISOString(), coach_seen_at: new Date().toISOString() })
     .eq("id", id)
     .select("client_id")
     .single();
