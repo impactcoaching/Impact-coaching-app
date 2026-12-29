@@ -14,3 +14,6 @@ alter table public.checkins add column if not exists reply_clips jsonb not null 
 alter table public.checkins drop constraint if exists checkins_reply_clips_list;
 alter table public.checkins add constraint checkins_reply_clips_list
   check (jsonb_typeof(reply_clips) = 'array' and jsonb_array_length(reply_clips) <= 6);
+
+-- So the app sees the new column straight away.
+notify pgrst, 'reload schema';
