@@ -12,6 +12,9 @@ import { loadFeatures } from "@/lib/features-server";
 import { ProgrammeEdit } from "./ProgrammeEdit";
 import { WorkoutDays } from "./WorkoutDays";
 import { CoachTrainDays } from "./CoachTrainDays";
+import { AthleteSetup } from "./AthleteSetup";
+import { readAthlete, sportShort } from "@/lib/athlete";
+import { todayIn } from "@/lib/nutrition";
 import { loadDaySessions, usualDays } from "@/lib/training-days-server";
 import { canSwapUpperLower } from "@/lib/training-days";
 import { workoutDays } from "@/lib/training";
@@ -19,7 +22,7 @@ import { WEEKDAYS } from "@/lib/cardio";
 import { AiDraft, AiRevise } from "@/components/AiDraft";
 import { aiEnabled } from "@/lib/ai";
 import { CopiedNote, SaveAsTemplate, TemplateTools } from "@/components/TemplateTools";
-import { copyTargets, templateChoices } from "@/lib/templates-server";
+import { copyTargets, sportTemplates, templateChoices } from "@/lib/templates-server";
 import { PdfDownload } from "@/components/PdfDownload";
 import { ClientWarmSettings, SessionBlocks } from "./WarmControls";
 import { loadWorkoutLogs, workoutLogExtras } from "@/lib/workout-logs-server";
@@ -35,7 +38,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
   if (!c) notFound();
   const first = (c.full_name ?? "").split(" ")[0] || "this client";
 
-  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, targets, { count: earlierLive }, inPerson] = await Promise.all([
+  const [{ data: progs }, { data: gym }, { data: library }, { data: recent }, templates, targets, { count: earlierLive }, inPerson, sports] = await Promise.all([
     supabase.from("programmes").select("*").eq("client_id", id).order("created_at", { ascending: false }).limit(5),
     supabase.from("gyms").select("name, equipment").eq("client_id", id).eq("is_main", true).maybeSingle(),
     exercisesFor<Exercise>(supabase, "id, name, muscle, equipment, demo_url, cues", id, { byMuscle: true }).then((data) => ({ data })),
@@ -45,6 +48,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
     supabase.from("programmes").select("id", { count: "exact", head: true }).eq("client_id", id).eq("is_live", true),
     // Sessions logged in person with them (0071_coach_logged.sql).
     loadWorkoutLogs(supabase, id, { byCoach: true, limit: 50 }),
+    sportTemplates(supabase),
   ]);
 
   const logs = recent ?? [];
@@ -69,6 +73,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
 
   // Warm-ups, cool-downs and mobility (0054_warmups.sql). Before it's run, the defaults show and saving says to run it.
   const { data: cs } = await supabase.from("client_settings").select("*").eq("client_id", id).maybeSingle();
+  const athlete = readAthlete((cs as Record<string, unknown> | null)?.athlete);
   const warmSettings = readWarmSettings(cs as Record<string, unknown> | null);
   const libById = new Map((library ?? []).map((e) => [e.id as string, e]));
   const session = (plan ?? []).map((p) => {
@@ -112,6 +117,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
 
       <AiDraft kind="training" clientId={c.id} first={first} aiOn={aiEnabled()} />
       {trainDays}
+      <AthleteSetup clientId={c.id} first={first} initial={athlete} templates={sports} today={todayIn((who?.time_zone as string | null) ?? null)} hasCurrent={!!prog} />
       <TemplateTools kind="training" clientId={c.id} planId={prog?.id ?? null} first={first} templates={templates} targets={targets} open={!prog && !!templates?.length} />
 
       {!prog ? (
@@ -162,12 +168,15 @@ export default async function TrainingPage({ params, searchParams }: { params: P
             </div>
             {anyDays ? (
               <div className="week-plan" aria-label={`${first}'s week`}>
-                {WEEKDAYS.map((d, i) => (
-                  <div key={d} className={week[i].length ? "on" : undefined}>
-                    <b>{d}</b>
-                    <span>{week[i].length ? week[i].join(", ") : allSet ? "Rest" : "–"}</span>
-                  </div>
-                ))}
+                {WEEKDAYS.map((d, i) => {
+                  const on = [...week[i], sportShort(athlete, i + 1)].filter(Boolean);
+                  return (
+                    <div key={d} className={on.length ? "on" : undefined}>
+                      <b>{d}</b>
+                      <span>{on.length ? on.join(", ") : allSet ? "Rest" : "–"}</span>
+                    </div>
+                  );
+                })}
               </div>
             ) : null}
             {current ? <WorkoutDays key={current.id} workoutId={current.id} initial={workoutDays(current)} first={first} /> : null}
@@ -201,6 +210,7 @@ export default async function TrainingPage({ params, searchParams }: { params: P
                 gymName={gym?.name ?? null}
                 gymKit={gym?.equipment ?? null}
                 clientFirst={first}
+                athlete={!!athlete}
                 boxes={boxesFrom(await loadFeatures(supabase, id))}
                 progHist={await loadProgHistory(supabase, id, (plan ?? []).map((p) => libById.get(p.exercise_id as string)?.name as string), earliestSince(plan ?? []))}
               />

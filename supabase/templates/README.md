@@ -91,3 +91,14 @@ day (with a post-workout meal) and a rest day, plus hand portions and swaps. Edi
 3 to 6 days, each in a full gym and a home version (dumbbells, a bench and bands). Abs twice a week, one intensifier a
 session. Edit `src/noncomp.py`, then run `cd src && python3 noncomp.py 0021`. `migrations/0022_noncomp_auto_assign.sql`
 gives them to non-competitor trials automatically.
+
+## Sports athlete programmes (0098)
+
+92 programmes tagged `athlete`, goal Sports performance. Rugby union by position (10 positions, each off-season 3 or 4 days,
+pre-season 3 or 4, in-season 2 or 3), 8 other sports (off-season 3, pre-season 3, in-season 2) and 8 any-sport blocks.
+Every session is 15 working sets or fewer, with jumps, throws, sprints and carries counted; trunk and neck work isn't.
+Edit the profiles or phases in `src/sports.py` (new exercises and their guides in `src/sports_exercises.py`), then run
+`cd src && python3 sports.py`. Load `migrations/0098_sports_exercises.sql` first, then the five files in
+`0098_sports_programmes/`. Templates already in the Library are left alone, so delete one first if you want the new version.
+Each exercise also carries a `block` (Speed, Power, Strength, Robustness, Trunk) and each body an `athlete` (sport, position,
+phase). The app ignores both for now.

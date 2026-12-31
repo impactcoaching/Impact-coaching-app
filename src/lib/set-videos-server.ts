@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { measured } from "@/lib/athlete";
 
 /** Set videos are cleared this long after the workout, unless Adam taps Keep. */
 export const SET_VIDEO_DAYS = 56;
@@ -31,6 +32,8 @@ export type CompareClip = {
   url: string;
   kg: number | null;
   reps: number | null;
+  /** A sprint, jump or carry: "1.92 s". Null = kg and reps. */
+  measure: string | null;
   set: number;
   /** "Tue 6 Oct", in the client's time zone. */
   date: string;
@@ -41,28 +44,20 @@ export type CompareClip = {
   daysLeft: number | null;
 };
 
-type ClipRow = { video_path: string; exercise_name: string; set_number: number; weight_kg: number | null; reps: number | null; created_at: string; video_keep?: boolean };
+type ClipRow = { video_path: string; exercise_name: string; set_number: number; weight_kg: number | null; reps: number | null; created_at: string; video_keep?: boolean; secs?: number | null; cm?: number | null; metres?: number | null };
 
 /**
  * The clip at `path` and every earlier clip of the same exercise for the same client (newest first).
  * Works for the coach (any client) and a client (their own clips only, by RLS). No new tables or columns.
  */
 export async function loadCompare(supabase: SupabaseClient, clientId: string, path: string, timeZone: string | null) {
-  const cols = "video_path, exercise_name, set_number, weight_kg, reps, created_at";
-  // video_keep comes with 0035_set_video_cleanup.sql; read without it if that hasn't been run.
-  const one = async (withKeep: boolean) =>
-    supabase.from("set_logs").select(withKeep ? `${cols}, video_keep` : cols).eq("client_id", clientId).eq("video_path", path).maybeSingle<ClipRow>();
-  let canKeep = true;
-  let res = await one(true);
-  if (res.error) {
-    canKeep = false;
-    res = await one(false);
-  }
-  const now = res.data;
+  // "*" because video_keep comes with 0035_set_video_cleanup.sql, and secs, cm and metres with 0099_athlete_setup.sql.
+  const { data: now } = await supabase.from("set_logs").select("*").eq("client_id", clientId).eq("video_path", path).maybeSingle<ClipRow>();
   if (!now) return null;
+  const canKeep = "video_keep" in now;
   const { data: earlier } = await supabase
     .from("set_logs")
-    .select(canKeep ? `${cols}, video_keep` : cols)
+    .select("*")
     .eq("client_id", clientId)
     .eq("exercise_name", now.exercise_name)
     .not("video_path", "is", null)
@@ -87,6 +82,7 @@ export async function loadCompare(supabase: SupabaseClient, clientId: string, pa
       url,
       kg: r.weight_kg === null ? null : Number(r.weight_kg),
       reps: r.reps,
+      measure: measured(r),
       set: r.set_number,
       date: fmt(at),
       kept,
@@ -111,7 +107,7 @@ export async function clipsForCheckin(supabase: SupabaseClient, clientId: string
   const from = window.after && new Date(window.after) > new Date(furthest) ? window.after : furthest;
   let q = supabase
     .from("set_logs")
-    .select("video_path, exercise_name, set_number, weight_kg, reps, created_at")
+    .select("*")
     .eq("client_id", clientId)
     .not("video_path", "is", null)
     .gt("created_at", from);
@@ -119,7 +115,7 @@ export async function clipsForCheckin(supabase: SupabaseClient, clientId: string
   const { data } = await q.order("created_at", { ascending: false }).limit(30);
   return (data ?? []).map((r) => ({
     path: r.video_path as string,
-    title: `${r.exercise_name}, ${r.weight_kg === null ? "bodyweight" : `${Number(r.weight_kg)} kg`}${r.reps ? ` × ${r.reps}` : ""}`,
+    title: `${r.exercise_name}, ${measured(r as ClipRow) ?? `${r.weight_kg === null ? "bodyweight" : `${Number(r.weight_kg)} kg`}${r.reps ? ` × ${r.reps}` : ""}`}`,
     date: `${new Date(r.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone })} · set ${r.set_number}`,
   }));
 }

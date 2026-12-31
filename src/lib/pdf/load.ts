@@ -4,6 +4,7 @@ import { loadMealOptions } from "@/lib/meal-options-server";
 import { readSupplements, supplementDetail } from "@/lib/supplements";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientNote } from "@/lib/notes";
+import { BLOCK_INFO } from "@/lib/athlete";
 import { effortText, groupName, intensifierText, repsText, setLabels, workoutDays, daysText, type Intensifier, type PlanExercise } from "@/lib/training";
 import { cookedText, dayTypeLabel, gramsNote, unitsText, forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
 import { intensityText, sessionMinutes, type CardioPlan, type CardioSession } from "@/lib/cardio";
@@ -51,6 +52,7 @@ async function loadWorkouts(supabase: SupabaseClient, rows: WorkoutRow[]): Promi
         return {
           label: labels[i],
           group: size > 1 ? groupName(size) : null,
+          block: e.block && !e.linked_to_previous && e.block !== list.slice(0, i).reverse().find((x) => !x.linked_to_previous)?.block ? BLOCK_INFO[e.block].label : null,
           name: e.exercise?.name ?? "Exercise",
           warmups: e.warmup_sets,
           sets: e.work_sets,

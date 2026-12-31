@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireClientView, requireCoach, requireProfile } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
 import { planExercise, warmBlock } from "@/lib/schemas";
+import { SEASONS, SPORTS, readAthlete } from "@/lib/athlete";
 import { canProgress, kgText, readProgression } from "@/lib/progression";
 import { earliestSince, loadProgHistory, targetFor } from "@/lib/progression-server";
 
@@ -129,12 +130,14 @@ export async function saveWorkout(input: z.input<typeof saveSchema>): Promise<{ 
   const { error: delError } = await supabase.from("workout_exercises").delete().eq("workout_id", workoutId);
   if (delError) return { error: "Couldn't save. Please try again." };
   if (exercises.length) {
-    const rows = exercises.map(({ progression, ...e }, i) => {
+    const rows = exercises.map(({ progression, block, ...e }, i) => {
       // Only sent when set, so saving still works before 0090_progression.sql is run.
       const prog = progression && canProgress(e.reps_type) ? readProgression(progression) : null;
       return {
         ...e,
         ...(prog ? { progression: prog } : {}),
+        // The same for the block (0099_athlete_setup.sql).
+        ...(block ? { block } : {}),
         linked_to_previous: i === 0 ? false : e.linked_to_previous,
         film_set: e.film_set && e.film_set <= e.work_sets ? e.film_set : null,
         workout_id: workoutId,
@@ -142,7 +145,11 @@ export async function saveWorkout(input: z.input<typeof saveSchema>): Promise<{ 
         position: i,
       };
     });
-    const { error } = await supabase.from("workout_exercises").insert(rows);
+    let { error } = await supabase.from("workout_exercises").insert(rows);
+    if (error && rows.some((r) => "block" in r) && (error.code === "PGRST204" || error.code === "42703")) {
+      rows.forEach((r) => delete r.block);
+      ({ error } = await supabase.from("workout_exercises").insert(rows));
+    }
     if (error && rows.some((r) => "progression" in r) && (error.code === "PGRST204" || error.code === "42703")) {
       // The column isn't there yet: save without progression so nothing else is lost.
       await supabase.from("workout_exercises").insert(rows.map(({ progression: _p, ...r }) => (void _p, r)));
@@ -180,6 +187,13 @@ export async function keepSetVideo(form: FormData) {
 
 // ---------- client ----------
 
+/** Athletes: a sprint in seconds, a jump in cm, a carry in metres (0099_athlete_setup.sql). Only sent when there's one to save. */
+const measures = {
+  secs: z.number().min(0).max(3600).nullable().optional(),
+  cm: z.number().min(0).max(2000).nullable().optional(),
+  metres: z.number().min(0).max(20000).nullable().optional(),
+};
+
 const setLog = z.object({
   // Null for an exercise the client added for this session only.
   workout_exercise_id: uuid.nullable(),
@@ -190,6 +204,7 @@ const setLog = z.object({
   set_number: z.number().int().min(1).max(30),
   weight_kg: z.number().min(0).max(1000).nullable(),
   reps: z.number().int().min(0).max(1000).nullable(),
+  ...measures,
   intensifier_done: z.boolean(),
   intensifier_parts: z
     .array(z.object({ weight_kg: z.number().min(0).max(1000).nullable(), reps: z.number().int().min(0).max(1000).nullable() }))
@@ -296,7 +311,7 @@ const editSchema = z.object({
   logId: uuid,
   note: z.string().max(2000).nullable(),
   sets: z
-    .array(z.object({ id: uuid, weight_kg: z.number().min(0).max(1000).nullable(), reps: z.number().int().min(0).max(1000).nullable() }))
+    .array(z.object({ id: uuid, weight_kg: z.number().min(0).max(1000).nullable(), reps: z.number().int().min(0).max(1000).nullable(), ...measures }))
     .max(300),
 });
 
@@ -309,7 +324,8 @@ export async function updateWorkoutLog(input: z.input<typeof editSchema>): Promi
   const { data: log } = await supabase.from("workout_logs").select("id").eq("id", logId).eq("client_id", user.id).maybeSingle();
   if (!log) return { error: "That workout couldn't be found." };
   for (const s of sets) {
-    const { error } = await supabase.from("set_logs").update({ weight_kg: s.weight_kg, reps: s.reps }).eq("id", s.id).eq("log_id", logId).eq("client_id", user.id);
+    const { id, ...numbers } = s;
+    const { error } = await supabase.from("set_logs").update(numbers).eq("id", id).eq("log_id", logId).eq("client_id", user.id);
     if (error) return { error: "Couldn't save your changes. Please try again." };
   }
   const { error } = await supabase.from("workout_logs").update({ client_note: note, coach_seen_at: null }).eq("id", logId).eq("client_id", user.id);
@@ -372,5 +388,35 @@ export async function setWorkoutBlock(workoutId: string, which: "warmup" | "cool
   if (error || !data) return { error: "Couldn't save. Please try again." };
   revalidatePath(trainingPath(data.client_id));
   revalidatePath("/app/train", "layout");
+  return {};
+}
+
+// ---------- coach: athlete setup (0099_athlete_setup.sql) ----------
+
+const day = z.number().int().min(1).max(7);
+const athleteInput = z
+  .object({
+    sport: z.enum(SPORTS),
+    position: z.string().max(40).nullable(),
+    season: z.enum(SEASONS),
+    since: z.string().max(10).nullable(),
+    match_day: day.nullable(),
+    club_days: z.array(day).max(7),
+  })
+  .nullable();
+
+/** Mark a client as an athlete, or change their sport, position and season. Null turns it off. */
+export async function saveAthlete(clientId: string, input: z.input<typeof athleteInput>): Promise<{ error?: string }> {
+  const { supabase } = await requireCoach();
+  const id = uuid.safeParse(clientId);
+  const a = athleteInput.safeParse(input);
+  if (!id.success || !a.success) return { error: "Something went wrong. Please refresh and try again." };
+  const { error } = await supabase
+    .from("client_settings")
+    .upsert({ client_id: id.data, athlete: readAthlete(a.data), updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+  if (needsSql(error)) return { error: "Athlete setup needs a quick database update first: run 0099_athlete_setup.sql in Supabase." };
+  if (error) return { error: "Couldn't save. Please try again." };
+  revalidatePath(trainingPath(id.data));
+  revalidatePath("/app", "layout");
   return {};
 }
