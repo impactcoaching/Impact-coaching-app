@@ -630,7 +630,29 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Programme PDF downloads it to print or send.",
     ],
     covers: ["src/app/coach/clients/[id]/training/page.tsx", "src/app/coach/clients/[id]/training/Builder.tsx", "src/app/coach/clients/[id]/training/ProgrammeEdit.tsx", "src/app/actions/coach.ts"],
-    checked: "2026-12-17",
+    checked: "2026-12-31",
+  },
+  {
+    slug: "athlete-setup",
+    title: "Set up a client who plays a sport",
+    category: "training",
+    keywords: "athlete sport rugby football netball position prop season pre-season in-season off-season match day club training speed power strength robustness sprint jump carry seconds metres",
+    intro: ["Mark a client as an athlete and their sessions split into speed, power, strength and so on, with logging that fits. Nobody else's app changes."],
+    steps: [
+      "Open the client's Training and tap Athlete setup.",
+      "Pick their sport, position and season. In season, add the match day. Add club training nights too.",
+      "Tap Set up as an athlete.",
+      "Under Suggested template, pick the gym days and tap Copy as a draft. The sessions land on days that fit round the match.",
+      "Check it over, then make it live.",
+    ],
+    tips: [
+      "Sprints log the best rep in seconds, jumps in cm, carries in kg and metres. Holds and throws are just a tick.",
+      "Part of session on each exercise in the builder moves it between speed, power, strength, robustness and core. Auto works it out from the exercise.",
+      "A new season? Change it here, then copy the next template. Their live programme doesn't change by itself.",
+      "A lift with a jump linked under it gets a 60 second rest between the two, not a straight superset.",
+    ],
+    covers: ["src/app/coach/clients/[id]/training/AthleteSetup.tsx", "src/lib/athlete.ts"],
+    checked: "2026-12-31",
   },
   {
     slug: "session-days",
@@ -641,7 +663,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     steps: ["Open the client's Training and pick a session.", "Under Set days for this session, tap the days.", "Do the same for each session."],
     tips: ["Once every session has days, the week at the top shows rest days too.", "Days are optional. Without them, the client just picks a session."],
     covers: ["src/app/coach/clients/[id]/training/WorkoutDays.tsx", "src/app/coach/clients/[id]/training/page.tsx"],
-    checked: "2026-12-17",
+    checked: "2026-12-31",
   },
   {
     slug: "intensifiers-supersets",
@@ -651,7 +673,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     intro: ["The extra boxes on each exercise. Use as many or as few as you like."],
     steps: [
       "Intensifier: tap + Intensifier beside the set, pick drop set, rest-pause, myo-reps, partials or forced reps, then Last set only or Every set.",
-      "Superset: tick Superset with the exercise above. There's no rest between the two.",
+      "Superset: tick Superset with the exercise above. There's no rest between the two (an athlete gets 60 seconds between a lift and a jump).",
       "Tempo: type it like 3-1-1-0. RIR or RPE: pick one and type the target, like 1-2.",
     ],
     tips: [
@@ -659,7 +681,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Exercise notes show under the exercise for the client, e.g. \"Feet mid-platform\".",
     ],
     covers: ["src/app/coach/clients/[id]/training/Builder.tsx", "src/components/IntensifierPanel.tsx", "src/lib/training.ts", "src/lib/features.ts"],
-    checked: "2026-12-23",
+    checked: "2026-12-31",
   },
   {
     slug: "warmups",
@@ -675,7 +697,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     ],
     tips: ["Programme templates have the same Auto, Custom or Off choice, and it goes with them when you copy one onto a client.", "Turn them off for everyone in Settings > Features (Auto warm-ups and cool-downs)."],
     covers: ["src/app/coach/clients/[id]/training/WarmControls.tsx", "src/app/coach/clients/[id]/training/page.tsx"],
-    checked: "2026-12-26",
+    checked: "2026-12-31",
   },
   {
     slug: "templates",
@@ -773,7 +795,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Sodium and water are always left for you to set.",
     ],
     covers: ["src/components/AiDraft.tsx", "src/app/actions/ai.ts"],
-    checked: "2026-12-26",
+    checked: "2026-12-31",
   },
   {
     slug: "log-workout-with-client",
@@ -1056,9 +1078,9 @@ export const COACH_ARTICLES: CoachArticle[] = [
     keywords: "diary log logged food workouts sets cardio classes what they ate history day week",
     intro: ["The Diary tab shows one day at a time: food by meal, each workout set by set, and cardio or classes."],
     steps: ["Open the client, then Diary.", "Tap a day in This week, or pick a date."],
-    tips: ["Sets show as weight × reps. A + means they did the intensifier.", "Eggs, slices of bread and other whole foods show as a number, with grams beside.", "The week strip shows calories each day and a dot on days they trained.", "If they did a daily check-in that day, its scores and note show at the top.", "Use as a meal plan turns the day's food into a draft plan you can adjust."],
+    tips: ["Sets show as weight × reps. A + means they did the intensifier. For an athlete, sprints show in seconds, jumps in cm and carries in metres. Done means a set they ticked with no numbers.", "Eggs, slices of bread and other whole foods show as a number, with grams beside.", "The week strip shows calories each day and a dot on days they trained.", "If they did a daily check-in that day, its scores and note show at the top.", "Use as a meal plan turns the day's food into a draft plan you can adjust."],
     covers: ["src/app/coach/clients/[id]/diary/page.tsx"],
-    checked: "2026-12-24",
+    checked: "2026-12-31",
   },
   {
     slug: "leads",

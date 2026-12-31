@@ -2,6 +2,7 @@
 // A template's plan lives in `body`, in the same shape as a client's programme or nutrition plan.
 // Exercises and foods can be given by id, by name, or both (seed SQL uses names; the app adds ids).
 
+import { readBlock } from "@/lib/athlete";
 import type { PlanExercise } from "@/lib/training";
 import type { CardioMode } from "@/lib/cardio";
 import type { Style } from "@/lib/nutrition";
@@ -129,6 +130,7 @@ export function trainingBody(raw: unknown): TrainingBody {
           intensifier_on: e.intensifier_on === "all" ? "all" : "last",
           film_set: n(e.film_set),
           notes: s(e.notes),
+          ...(readBlock(e.block) ? { block: readBlock(e.block) } : {}),
         };
       }),
     })),

@@ -3,6 +3,7 @@ import { requireClientView } from "@/lib/auth";
 import { DEFAULT_MEALS, PORTIONS, addDays, dayLabel, energyText, isDate, pickDayType, showsKj, sum, todayIn, type DayType } from "@/lib/nutrition";
 import { weekOf, type CardioLog, type CardioSession } from "@/lib/cardio";
 import { dateIn, partsText } from "@/lib/training";
+import { setNumbers } from "@/lib/athlete";
 import { average, habitOnTrack, readHabits, weightText, type WeightUnit } from "@/lib/home";
 import { loadWorkoutLogs, type LoggedSet } from "@/lib/workout-logs-server";
 import { getBrand } from "@/lib/brand-server";
@@ -18,7 +19,7 @@ const fmt = (n: number) => Math.round(Number(n)).toLocaleString("en-GB");
 const litres = (ml: number) => (Math.round(ml / 100) / 10).toLocaleString("en-GB");
 const setText = (s: LoggedSet) => {
   const extra = partsText(s.intensifier_parts);
-  return `${s.weight_kg != null ? Number(s.weight_kg) : "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}`;
+  return `${setNumbers(s)}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}`;
 };
 
 /** Everything a client logged, a day at a time: weight, steps, water, habits, food, workouts, cardio and classes.

@@ -10,6 +10,8 @@ export type PdfTheme = "light" | "dark";
 export type PdfExercise = {
   label: string; // A, B1, B2
   group: string | null; // "Superset" on the first of a group
+  /** Athletes: "Speed" on the first exercise of each part of the session. */
+  block?: string | null;
   name: string;
   warmups: number;
   sets: number;
@@ -218,6 +220,7 @@ function ExerciseTable({ st, w, logBoxes }: { st: S; w: PdfWorkout; logBoxes?: b
         <View key={i} style={s.tRow} wrap={false}>
           <Text style={[s.label, s.cLabel]}>{e.label}</Text>
           <View style={s.cName}>
+            {e.block ? <Text style={s.groupTag}>{e.block}</Text> : null}
             {e.group ? <Text style={s.groupTag}>{e.group}</Text> : null}
             <Text style={s.exName}>{e.name}</Text>
             {e.notes ? <Text style={s.exNote}>{e.notes}</Text> : null}

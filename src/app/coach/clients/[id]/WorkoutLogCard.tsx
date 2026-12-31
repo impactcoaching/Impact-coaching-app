@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { keepSetVideo, markLogSeen } from "@/app/actions/training";
 import { partsText } from "@/lib/training";
+import { setNumbers } from "@/lib/athlete";
 import type { WarmDone } from "@/lib/warmups";
 import type { LoggedSet, LoggedWorkout, WorkoutLogExtras } from "@/lib/workout-logs-server";
 
@@ -14,7 +15,7 @@ const warmText = (d: WarmDone | undefined) =>
 
 const setText = (s: LoggedSet, markAdded: boolean) => {
   const extra = partsText(s.intensifier_parts);
-  return `${s.weight_kg != null ? Number(s.weight_kg) : "BW"}×${s.reps ?? "–"}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}${markAdded && s.added ? " (extra set)" : ""}`;
+  return `${setNumbers(s)}${extra ? ` (⚡ ${extra})` : s.intensifier_done ? "+" : ""}${markAdded && s.added ? " (extra set)" : ""}`;
 };
 
 /** One logged workout, as Adam sees it: every exercise with its sets, what was planned, notes and videos. */

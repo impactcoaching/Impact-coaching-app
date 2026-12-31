@@ -1681,3 +1681,18 @@ a.card.lead { gap: 5px; padding: 13px 14px; color: var(--fg); text-decoration: n
   .tb-brief { max-height: none; }
 }
 details.tb-kit { border: 1px solid var(--line); border-radius: 12px; }
+
+/* Athletes (0099): the setup card, and a session in its parts */
+.ath-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; margin-top: 14px; }
+.ath-pick { border: 1px solid var(--line); border-radius: 12px; padding: 14px; align-self: start; }
+.blk-head { display: flex; align-items: baseline; gap: 10px; margin: 10px 2px -4px; flex-wrap: wrap; }
+.blk-head h2 { margin: 0; }
+.blk-head h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--blk); }
+.blk-speed { --blk: #7cc7ff; }
+.blk-power { --blk: #ffb45c; }
+.blk-strength { --blk: #ff6fb0; }
+.blk-robustness { --blk: #8fdcb0; }
+.blk-trunk { --blk: #c3a6ff; }
+.best-line { color: var(--pink-hi); }
+.ath-week { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.ath-week li { display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 7px 0; border-top: 1px solid var(--line); }

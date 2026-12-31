@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { finishWorkout } from "@/app/actions/training";
 import { setOwnIntensifier } from "@/app/actions/own-plans";
@@ -22,6 +22,7 @@ import { RAMP_HINTS, type Block, type Move, type WarmDone } from "@/lib/warmups"
 import { type Intensifier, effortText, groupName, intensifierParts, intensifierSteps, intensifierText, partsText, repsText, setLabels, INTENSIFIERS, type IntensifierPart, type PlanExercise } from "@/lib/training";
 import { useBrand } from "@/components/BrandProvider";
 import { kgText, type ProgTarget } from "@/lib/progression";
+import { BLOCK_INFO, FIELDS, better, blockOf, keepsBest, lastPair, lastWords, measureOf, tidyNote, toNumbers, type Measure, type SetNumbers } from "@/lib/athlete";
 
 export type TrackerExercise = PlanExercise & {
   id: string;
@@ -30,6 +31,10 @@ export type TrackerExercise = PlanExercise & {
   has_demo: boolean;
   cues: string | null;
   last: Record<string, string>; // "work1" -> "90 × 10"
+  /** Athletes: what a set logs. Everyone else: always kg and reps. */
+  measure?: Measure;
+  /** Their best ever time or jump. */
+  best?: number | null;
   lastParts: Record<string, IntensifierPart[]>; // "work3" -> drops / mini-sets last time
   swappedFrom?: string | null; // holiday mode: the exercise this replaces
   muscle?: string | null;
@@ -59,6 +64,8 @@ type Row = DraftRow;
 /** Videos a client can send in one workout, to keep uploads and storage sensible. */
 const MAX_VIDEOS = 6;
 const num = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? null : Number(v));
+/** Rest between a lift and the jump it's paired with, in seconds. */
+const PAIR_REST = 60;
 /** Round to the nearest 0.5 kg for a suggested drop weight. */
 const half = (n: number) => Math.round(n * 2) / 2;
 const key = (exId: string, kind: "warmup" | "work", n: number) => `${exId}:${kind}:${n}`;
@@ -79,7 +86,13 @@ export function Tracker({
   blocks,
   moveDemos = {},
   ownIntensifiers = false,
+  athlete = false,
+  split = false,
 }: {
+  /** Athletes (0099): sprints log seconds, jumps cm, carries metres. */
+  athlete?: boolean;
+  /** Show the session in its parts: speed, power, strength and so on. */
+  split?: boolean;
   /** The client's own (or empty) workout: they can set an intensifier on each exercise from here. */
   ownIntensifiers?: boolean;
   /** Warm-up, cool-down and Adam's extra mobility for this session. */
@@ -146,14 +159,18 @@ export function Tracker({
         const sw = swapList?.[e.id];
         // A swap keeps Adam's sets, reps and notes; only the exercise changes.
         const shown = sw
-          ? { ...e, exercise_id: sw.exercise_id, name: sw.name, muscle: sw.muscle, equipment: sw.equipment, has_demo: sw.has_demo, cues: sw.cues, last: sw.last ?? {}, lastParts: {}, main: undefined, also: undefined, swappedFrom: e.name, clientSwap: true, target: null }
+          ? { ...e, exercise_id: sw.exercise_id, name: sw.name, muscle: sw.muscle, equipment: sw.equipment, has_demo: sw.has_demo, cues: sw.cues, last: sw.last ?? {}, lastParts: {}, main: undefined, also: undefined, swappedFrom: e.name, clientSwap: true, target: null, best: null, block: null }
           : e;
-        return { ...shown, planned: e.work_sets, work_sets: e.work_sets + more(e.id) };
+        return { ...fitMeasure(shown, athlete), planned: e.work_sets, work_sets: e.work_sets + more(e.id) };
       }),
-      ...(addedList ?? []).map((a) => addedExercise(a, more(`add-${a.uid}`))),
+      ...(addedList ?? []).map((a) => fitMeasure(addedExercise(a, more(`add-${a.uid}`)), athlete)),
     ];
-  }, [plannedList, extraSets, addedList, swapList]);
+  }, [plannedList, extraSets, addedList, swapList, athlete]);
   const labels = setLabels(exercises);
+  /** An athlete's lift paired with a jump or throw: a short rest between, unlike a superset. */
+  const contrast = (i: number) => split && !!exercises[i + 1]?.linked_to_previous && blockOf(exercises[i + 1]) === "Power" && blockOf(exercises[i]) !== "Power";
+  /** The part of the session each exercise sits in. A paired exercise stays with the one it's paired with. */
+  const parts = exercises.reduce<ReturnType<typeof blockOf>[]>((out, e, i) => [...out, i > 0 && e.linked_to_previous ? out[i - 1] : blockOf(e)], []);
   const total = useMemo(() => exercises.reduce((a, e) => a + e.warmup_sets + e.work_sets, 0), [exercises]);
   const change = (fn: Parameters<typeof updateDraft>[2]) => updateDraft(userId, { workoutId, name, startedAt: openedAt.current, total }, fn);
   useEffect(() => {
@@ -180,13 +197,18 @@ export function Tracker({
     try {
       const { data } = await createClient()
         .from("set_logs")
-        .select("set_kind, set_number, weight_kg, reps, log_id")
+        .select(`set_kind, set_number, weight_kg, reps, log_id${athlete ? ", secs, cm, metres" : ""}`)
         .eq("client_id", userId)
         .eq("exercise_name", exName)
         .order("created_at", { ascending: false })
-        .limit(40);
+        .limit(40)
+        .returns<(SetNumbers & { set_kind: string; set_number: number; log_id: string })[]>();
       const logId = data?.[0]?.log_id;
-      (data ?? []).filter((s) => s.log_id === logId).forEach((s) => (last[`${s.set_kind}${s.set_number}`] = `${s.weight_kg ?? "BW"} × ${s.reps ?? "–"}`));
+      const m = athlete ? measureOf({ name: exName }) : "lift";
+      (data ?? []).filter((s) => s.log_id === logId).forEach((s) => {
+        const pair = lastPair(m, s);
+        if (pair) last[`${s.set_kind}${s.set_number}`] = pair;
+      });
     } catch {
       // No signal: it still goes in, just without last time's numbers.
     }
@@ -304,13 +326,15 @@ export function Tracker({
     const prevNums = aim ? [aim.kg, aim.reps] : e.last[`${kind}${n}`]?.split(" × ");
     // Ticking an empty row copies last time's numbers, so a repeat set is one tap.
     const patch: Partial<Row> = { done: !r.done };
-    if (!r.done && !r.weight && !r.reps && prevNums) {
+    // Not a sprint or a jump, though: that would log a time they didn't run.
+    if (!r.done && !r.weight && !r.reps && prevNums && (!e.measure || e.measure === "lift" || e.measure === "carry")) {
       patch.weight = prevNums[0] === "BW" ? "" : prevNums[0];
       patch.reps = prevNums[1] === "–" ? "" : prevNums[1];
     }
     set(k, patch);
     // Rest after a working set, unless the next exercise is part of the same superset.
     const nextLinked = i + 1 < exercises.length && exercises[i + 1].linked_to_previous;
+    if (!r.done && kind === "work" && nextLinked && contrast(i)) setRest({ end: Date.now() + PAIR_REST * 1000, total: PAIR_REST });
     if (!r.done && kind === "work" && e.rest_seconds > 0 && !nextLinked) setRest({ end: Date.now() + e.rest_seconds * 1000, total: e.rest_seconds });
   }
 
@@ -373,8 +397,7 @@ export function Tracker({
               exercise_name: e.name,
               set_kind: kind,
               set_number: j + 1,
-              weight_kg: r.weight === "" ? null : Number(r.weight),
-              reps: r.reps === "" ? null : Math.round(Number(r.reps)),
+              ...toNumbers(e.measure ?? "lift", r.weight === "" ? null : Number(r.weight), r.reps === "" ? null : Number(r.reps)),
               intensifier_done: r.int || anyPart,
               intensifier_parts: anyPart ? parts : null,
               video_path: r.video,
@@ -465,13 +488,22 @@ export function Tracker({
 
       {exercises.map((e, i) => {
         const linked = e.linked_to_previous || (i + 1 < exercises.length && exercises[i + 1].linked_to_previous);
+        const fields = FIELDS[e.measure ?? "lift"];
+        const head = split && !e.linked_to_previous && (i === 0 || parts[i - 1] !== parts[i]) ? parts[i] : null;
         return (
-          <section key={e.id} className={`card ex${e.linked_to_previous ? " linked" : ""}`} style={e.linked_to_previous ? { marginTop: -8, borderLeft: "2px solid var(--pink)" } : linked ? { borderLeft: "2px solid var(--pink)" } : undefined}>
+          <Fragment key={e.id}>
+          {head ? (
+            <div className={`blk-head blk-${head.toLowerCase()}`}>
+              <h2>{BLOCK_INFO[head].label}</h2>
+              <span className="muted small">{BLOCK_INFO[head].hint}</span>
+            </div>
+          ) : null}
+          <section className={`card ex${e.linked_to_previous ? " linked" : ""}`} style={e.linked_to_previous ? { marginTop: -8, borderLeft: "2px solid var(--pink)" } : linked ? { borderLeft: "2px solid var(--pink)" } : undefined}>
             <div className="ex-head" data-tour="ex-head">
               <div>
                 <span className="eyebrow">
                   {labels[i]}
-                  {linked && !e.linked_to_previous ? ` · ${groupName(groupSizeFrom(i))}, no rest between` : ""}
+                  {linked && !e.linked_to_previous ? (contrast(i) ? " · Paired, rest 60 s between" : ` · ${groupName(groupSizeFrom(i))}, no rest between`) : ""}
                 </span>
                 <div className="nm">
                   <h2>{e.name}</h2>
@@ -485,6 +517,7 @@ export function Tracker({
                 ) : null}
                 <div className="ex-meta" data-tour="ex-meta">
                   {e.work_sets} × {repsText(e)}
+                  {e.measure === "carry" ? " m" : ""}
                   {effortText(e) ? ` @ ${effortText(e)}` : ""}
                   {e.tempo ? ` · tempo ${e.tempo}` : ""}
                   {e.rest_seconds ? ` · rest ${mmss(e.rest_seconds)}` : ""}
@@ -497,15 +530,20 @@ export function Tracker({
                 </button>
               ) : null}
             </div>
-            {e.notes ? <p className="small" style={{ margin: 0 }}><b>{COACH_NAME}:</b> {e.notes}</p> : null}
+            {(athlete ? tidyNote(e.notes) : e.notes) ? <p className="small" style={{ margin: 0 }}><b>{COACH_NAME}:</b> {athlete ? tidyNote(e.notes) : e.notes}</p> : null}
             {e.target ? <TargetBox t={e.target} type={e.progType ?? "topup"} /> : null}
 
-            <div className="srow small muted" aria-hidden="true">
-              <span className="n">Set</span>
-              <span style={{ textAlign: "center" }}>kg</span>
-              <span style={{ textAlign: "center" }}>Reps</span>
-              <span />
-            </div>
+            {fields.length ? (
+              <div className="srow small muted" aria-hidden="true">
+                <span className="n">Set</span>
+                {fields.map((x) => (
+                  <span key={x.label} style={{ textAlign: "center", gridColumn: fields.length === 1 ? "span 2" : undefined }}>
+                    {x.label}
+                  </span>
+                ))}
+                <span />
+              </div>
+            ) : null}
             {(["warmup", "work"] as const).map((kind) =>
               Array.from({ length: kind === "warmup" ? e.warmup_sets : e.work_sets }, (_, j) => {
                 const n = j + 1;
@@ -522,12 +560,39 @@ export function Tracker({
                 return (
                   <div key={k} className="srow" data-tour="set">
                     <span className={`n${kind === "warmup" ? " w" : ""}`}>{kind === "warmup" ? `W${n}` : n}</span>
+                    {e.measure && e.measure !== "lift" ? (
+                      fields.length ? (
+                        fields.map((x, fi) => {
+                          const box = fi === 0 ? "weight" : "reps";
+                          const was = e.measure === "carry" ? prev?.split(" × ")[fi] : undefined;
+                          return (
+                            <input
+                              key={x.label}
+                              className="ctl num"
+                              style={fields.length === 1 ? { gridColumn: "span 2" } : undefined}
+                              inputMode="decimal"
+                              placeholder={was && was !== "BW" && was !== "–" ? was : x.unit}
+                              value={r[box]}
+                              onChange={(v) => set(k, { [box]: v.target.value.replace(",", ".") })}
+                              aria-label={`Set ${n} ${x.label}`}
+                            />
+                          );
+                        })
+                      ) : (
+                        <span className="muted small" style={{ gridColumn: "span 2" }}>
+                          {e.reps_type === "time" ? `Hold ${repsText(e)}` : `${repsText(e)} reps`}
+                        </span>
+                      )
+                    ) : (
+                      <>
                     <input className="ctl num" inputMode="decimal" placeholder={aim?.kg ?? prev?.split(" × ")[0] ?? "kg"} value={r.weight} onChange={(v) => set(k, { weight: v.target.value })} aria-label={`Set ${n} weight`} />
                     <input className="ctl num" inputMode="numeric" placeholder={repsAim || (prev?.split(" × ")[1] ?? "reps")} value={r.reps} onChange={(v) => set(k, { reps: v.target.value })} aria-label={`Set ${n} reps`} />
+                      </>
+                    )}
                     <button className="tick" data-tour="tick" aria-pressed={r.done} onClick={() => tick(e, i, kind, n)} aria-label={`Set ${n} done`}>
                       ✓
                     </button>
-                    {prev ? <span className="prev">Last time {prev}</span> : kind === "warmup" && e.rampHints && RAMP_HINTS[j] ? <span className="prev">{RAMP_HINTS[j]}</span> : null}
+                    {prev ? <span className="prev">Last time {lastWords(e.measure ?? "lift", prev)}</span> : kind === "warmup" && e.rampHints && RAMP_HINTS[j] ? <span className="prev">{RAMP_HINTS[j]}</span> : null}
                     {hasInt || film || canSet ? (
                       <div className="srow-extra">
                         {/* Intensifier sits beside its set and opens a side panel */}
@@ -554,6 +619,7 @@ export function Tracker({
                 );
               }),
             )}
+            <BestLine e={e} vals={Array.from({ length: e.work_sets }, (_, j) => num(row(key(e.id, "work", j + 1)).weight))} />
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
               <button type="button" className="mini" onClick={() => addSet(e)}>
                 + Add a set
@@ -591,6 +657,7 @@ export function Tracker({
             ) : null}
             {videos && !e.film_set && e.work_sets > 0 ? <SendVideo e={e} rows={rows} row={row} onPick={chooseVideo} /> : null}
           </section>
+          </Fragment>
         );
       })}
 
@@ -929,5 +996,37 @@ function TargetBox({ t, type }: { t: ProgTarget; type: "pct" | "topup" }) {
       </div>
       <b className="big num">{kgText(t.kg)} kg</b>
     </div>
+  );
+}
+
+/** Athletes: give an exercise the boxes that fit it. A weight set by auto progression keeps kg and reps. */
+function fitMeasure(e: TrackerExercise, athlete: boolean): TrackerExercise {
+  if (!athlete || e.target) return e;
+  const measure = measureOf(e);
+  if (measure === "lift" || !e.added) return { ...e, measure };
+  // Added today: a set of 8 to 12 makes no sense for a sprint.
+  return { ...e, measure, reps_type: "fixed", reps_min: measure === "carry" ? 20 : measure === "time" ? 1 : 5, reps_max: null, effort_value: null };
+}
+
+/** Under a sprint or jump: today's best, and whether it beats every one before. */
+function BestLine({ e, vals }: { e: TrackerExercise; vals: (number | null)[] }) {
+  const m = e.measure;
+  if (m !== "time" && m !== "jump") return null;
+  const unit = m === "time" ? "s" : "cm";
+  const list = vals.filter((v): v is number => v !== null && v > 0);
+  if (!list.length)
+    return <span className="muted small">{m === "time" ? "Time your best rep on a phone, or just tick the sets." : "Measure your best one if you can, or just tick the sets."}</span>;
+  const top = m === "time" ? Math.min(...list) : Math.max(...list);
+  if (e.best && keepsBest(m, e.name) && better(m, top, e.best))
+    return (
+      <b className="small best-line" role="status">
+        New best: {top} {unit} <span className="muted">(was {e.best} {unit})</span>
+      </b>
+    );
+  return (
+    <span className="small muted">
+      Best today: {top} {unit}
+      {e.best && keepsBest(m, e.name) ? ` · Best ever: ${e.best} ${unit}` : ""}
+    </span>
   );
 }

@@ -17,6 +17,7 @@ import { ClientTrainDays } from "@/components/TrainDays";
 import { loadDaySessions, usualDays } from "@/lib/training-days-server";
 import { canSwapUpperLower } from "@/lib/training-days";
 import { getBrand } from "@/lib/brand-server";
+import { athleteLine, readAthlete, sportOn, sportShort } from "@/lib/athlete";
 
 export default async function TrainPage({ searchParams }: { searchParams: Promise<{ done?: string; next?: string; gp?: string; removed?: string; saved?: string; err?: string }> }) {
   const { COACH_NAME } = await getBrand();
@@ -37,6 +38,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
     [{ data: cPlan }, { data: cSessions }, { data: cLogs }, { data: steps }, stage, { holiday, away }, { data: posing }, { data: ownClasses }],
     { data: daysRow, error: daysErr },
     usual,
+    { data: cset },
   ] = await Promise.all([
     // Feature switches (0075).
     loadFeatures(supabase, user.id),
@@ -60,7 +62,10 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
     // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
     supabase.from("client_intake").select("train_days").eq("client_id", user.id).maybeSingle(),
     usualDays(supabase, user.id, profile.time_zone),
+    // "*" so this works before 0099_athlete_setup.sql adds the athlete column.
+    supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle(),
   ]);
+  const athlete = readAthlete((cset as Record<string, unknown> | null)?.athlete);
   if (gpCheck) {
     return (
       <>
@@ -121,6 +126,9 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
   list.forEach((w) => workoutDays(w).slice(0, doneThisWeek.get(w.id) ?? 0).forEach((d) => ticked.add(`${w.id}:${d}`)));
   const weekPlan = WEEKDAYS.map((_, i) => list.filter((w) => workoutDays(w).includes(i + 1)));
   const todays = weekPlan[todayN - 1];
+  const sportToday = sportOn(athlete, todayN);
+  // An athlete's week shows everything they do: sessions, club nights, matches and set cardio.
+  const cardioDays = new Set(athlete && f.cardio ? ((cSessions ?? []) as CardioSession[]).map((c) => c.day) : []);
 
   // Their usual training days (0056). Before it's run there's no column, so the picker just doesn't show.
   const daySessions = list.length > 1 ? daySessionsAll : [];
@@ -195,6 +203,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
       <h1>
         Train<span>{prog?.name ?? "your sessions"}</span>
       </h1>
+      {athlete ? <span className="muted small">{athleteLine(athlete, today)}</span> : null}
       {sp.done ? (
         <p className="alert ok">
           {mode === "view" ? `${sp.done} is saved to ${profile.full_name ? `${profile.full_name.split(" ")[0]}'s` : "their"} Recent workouts.` : `Nice work. ${sp.done} is saved and ${COACH_NAME} can see it. Put something in wrong? Fix it under Recent workouts.`}
@@ -251,6 +260,12 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
           {hasDays ? (
             <div className="card">
               <span className="eyebrow">Today, {WEEKDAYS[todayN - 1]}</span>
+              {sportToday ? (
+                <div>
+                  <h2 style={{ margin: 0 }}>{sportToday === "Match" ? "Match day" : "Club training"}</h2>
+                  {sportToday === "Match" && !todays.length ? <span className="muted small">No gym work today. Go and enjoy it.</span> : sportToday !== "Match" && todays.length ? <span className="muted small">Lift first if you can, with a few hours between.</span> : null}
+                </div>
+              ) : null}
               {todays.length ? (
                 todays.map((w) => {
                   const done = ticked.has(`${w.id}:${todayN}`);
@@ -270,7 +285,7 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
                     </div>
                   );
                 })
-              ) : (
+              ) : sportToday ? null : (
                 <>
                   <h2 style={{ margin: 0 }}>{allSet ? "Rest day" : "No set session today"}</h2>
                   <p className="muted small" style={{ margin: 0 }}>
@@ -283,11 +298,12 @@ export default async function TrainPage({ searchParams }: { searchParams: Promis
               <div className="week-plan" aria-label="Your week">
                 {WEEKDAYS.map((d, i) => {
                   const ws = weekPlan[i];
+                  const on = [...ws.map((w) => w.name), sportShort(athlete, i + 1), cardioDays.has(i + 1) ? "Cardio" : null].filter(Boolean);
                   const allDone = ws.length > 0 && ws.every((w) => ticked.has(`${w.id}:${i + 1}`));
                   return (
-                    <div key={d} className={[ws.length ? "on" : "", i + 1 === todayN ? "today" : ""].join(" ").trim() || undefined}>
+                    <div key={d} className={[on.length ? "on" : "", i + 1 === todayN ? "today" : ""].join(" ").trim() || undefined}>
                       <b>{d}</b>
-                      <span>{ws.length ? ws.map((w) => w.name).join(", ") : allSet ? "Rest" : "–"}</span>
+                      <span>{on.length ? on.join(", ") : allSet ? "Rest" : "–"}</span>
                       {allDone ? <span className="wp-tick" aria-label="done">✓</span> : null}
                     </div>
                   );

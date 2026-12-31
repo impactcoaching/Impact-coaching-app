@@ -306,6 +306,18 @@ export const ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    slug: "logging-sprints",
+    title: "Logging sprints, jumps and carries",
+    category: "train",
+    plans: ["coached"],
+    keywords: "sprint time seconds jump cm carry metres athlete sport speed power match club training new best",
+    body: [
+      "If you play a sport and your coach has set you up as an athlete, your sessions come in parts: speed, power, strength, robustness, then core and neck. Do them in that order, so the fast work comes while you're fresh.",
+      "For a sprint, time your best rep of each set on a phone and put the seconds in. For a jump, put your best one in cm. Carries take the weight and the metres. Holds and throws are just a tick.",
+      "Can't time or measure it? Tick the set and move on. Beat your best and it tells you.",
+    ],
+  },
+  {
     slug: "exercise-demos",
     title: "How do I do this exercise?",
     category: "train",

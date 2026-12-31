@@ -51,3 +51,14 @@ export async function templateChoices(supabase: Supa, kind: TemplateKind) {
     cardio: kind === "training" ? !!trainingBody(t.body).cardio : false,
   }));
 }
+
+/** The sports templates, for matching one to an athlete's sport, position and season. Only the bits the card shows. */
+export async function sportTemplates(supabase: Supa) {
+  const { data } = await supabase.from("templates").select("id, name, notes:body->>notes, cardio:body->cardio").eq("kind", "training").eq("goal", "Sports performance").order("name");
+  return ((data ?? []) as unknown as { id: string; name: string; notes: string | null; cardio: unknown }[]).map((t) => ({
+    id: t.id,
+    name: t.name,
+    why: t.notes?.match(/^.*?[.](?= |$)/)?.[0] ?? null,
+    cardio: !!t.cardio,
+  }));
+}

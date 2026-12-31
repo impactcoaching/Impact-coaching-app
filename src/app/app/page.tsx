@@ -265,7 +265,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
         />
       ) : null}
       {!pending && f.train ? <TrainDaysAskCard supabase={supabase} clientId={user.id} tz={profile.time_zone} status={profile.status} readOnly={readOnly} /> : null}
-      {f.train && on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} /> : null}
+      {f.train && on("workout") && (h.workout.hasProgramme || !pending) ? <WorkoutCard workout={holidayRest ? null : h.workout.today} done={h.workout.done} restDay={holidayRest || h.workout.restDay} sport={holidayRest ? null : h.workout.sport} /> : null}
       {on("tiles") ? (() => {
         const check = sg ? <SelfCheckinTile next={sg.next} week1={sg.week1} today={today} /> : f.checkins ? <CheckinTile state={h.checkin.state} day={h.checkin.day} inDays={h.checkin.inDays} pausedUntil={away ? holiday!.ends_on : null} /> : null;
         // No step target on their plan, so no steps on Home (Adam, 30 Nov): just the check-in.

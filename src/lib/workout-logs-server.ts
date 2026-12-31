@@ -16,6 +16,10 @@ export type LoggedSet = {
   video_path: string | null;
   intensifier_parts?: IntensifierPart[] | null;
   added?: boolean;
+  /** Athletes (0099_athlete_setup.sql). */
+  secs?: number | null;
+  cm?: number | null;
+  metres?: number | null;
 };
 
 export type LoggedWorkout = {
@@ -44,8 +48,8 @@ export type WorkoutLogExtras = {
 const BASE = "id, workout_name, started_at, finished_at, client_note, coach_seen_at";
 const SETS = "exercise_name, workout_exercise_id, set_kind, set_number, weight_kg, reps, intensifier_done, video_path";
 // Drops and mini-sets come with 0024_intensifier_logs.sql, "added" with 0050_client_extras.sql. Read without them until they're run.
-// logged_by comes with 0071_coach_logged.sql.
-const COLS = [`${BASE}, logged_by, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, set_logs(${SETS}, intensifier_parts)`, `${BASE}, set_logs(${SETS})`];
+// logged_by comes with 0071_coach_logged.sql, and secs, cm and metres with 0099_athlete_setup.sql.
+const COLS = [`${BASE}, logged_by, set_logs(${SETS}, intensifier_parts, added, secs, cm, metres)`, `${BASE}, logged_by, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, set_logs(${SETS}, intensifier_parts, added)`, `${BASE}, set_logs(${SETS}, intensifier_parts)`, `${BASE}, set_logs(${SETS})`];
 
 /**
  * A client's workout logs for the coach: the latest few, or one by id, or those started in a time window.

@@ -9,6 +9,7 @@ import { NumField } from "@/components/NumField";
 import { ProgressionPanel } from "./ProgressionPanel";
 import { HELD_FLAG, canProgress, coachLine, progress, readProgression, rirOf, type ProgSession } from "@/lib/progression";
 import { IntensifierPanel } from "@/components/IntensifierPanel";
+import { BLOCKS, BLOCK_INFO, blockOf, readBlock } from "@/lib/athlete";
 import { InfoButton } from "@/components/ExerciseGuide";
 import { exerciseMatches } from "@/lib/exercise-search";
 import { swapOptions } from "@/lib/exercise-swap";
@@ -43,6 +44,7 @@ const pick = (e: PlanExercise): PlanExercise => ({
   intensifier_on: e.intensifier_on,
   film_set: e.film_set,
   notes: e.notes,
+  ...(readBlock(e.block) ? { block: readBlock(e.block) } : {}),
   progression: readProgression(e.progression),
 });
 
@@ -68,7 +70,10 @@ export function Builder({
   onSave,
   boxes = ALL_BOXES,
   progHist,
+  athlete = false,
 }: {
+  /** An athlete's sessions are split into speed, power, strength and so on (0099). Always on where a block is already set. */
+  athlete?: boolean;
   /** The client's logged sets by exercise name, for auto progression (client sessions only, not templates). */
   progHist?: { sessions: Record<string, ProgSession[]>; best: Record<string, { w: number; r: number }> };
   /** Which optional boxes to show (from Settings > Features). */
@@ -105,6 +110,7 @@ export function Builder({
 
   const byId = useMemo(() => new Map(allExercises.map((x) => [x.id, x])), [allExercises]);
   const labels = setLabels(list);
+  const showBlocks = athlete || list.some((e) => e.block);
   const missing = (ex: Exercise | undefined) => (ex && gymKit ? missingKit(ex.equipment, gymKit) : []);
 
   function update(i: number, patch: Partial<PlanExercise>) {
@@ -140,7 +146,8 @@ export function Builder({
   }
   function add(id: string) {
     if (swapAt !== null) {
-      update(swapAt, { exercise_id: id });
+      // A swapped-in exercise may belong to another part of the session, so that's worked out again.
+      update(swapAt, { exercise_id: id, block: null });
       closePicker();
       return;
     }
@@ -267,6 +274,19 @@ export function Builder({
                 <label>
                   Warm-up sets
                   <NumField className="ctl num" min={0} max={10} fallback={0} value={e.warmup_sets} onValue={(n) => update(i, { warmup_sets: n ?? 0 })} />
+                </label>
+              ) : null}
+              {showBlocks && !(i > 0 && e.linked_to_previous) ? (
+                <label>
+                  Part of session
+                  <select className="ctl" value={e.block ?? ""} onChange={(v) => update(i, { block: readBlock(v.target.value) })}>
+                    <option value="">Auto: {BLOCK_INFO[blockOf({ name: ex?.name ?? "", muscle: ex?.muscle, reps_type: e.reps_type })].label}</option>
+                    {BLOCKS.map((b) => (
+                      <option key={b} value={b}>
+                        {BLOCK_INFO[b].label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               ) : null}
               <label>

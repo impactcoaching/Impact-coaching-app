@@ -156,8 +156,19 @@ export async function FoodCard({
 }
 
 /** Today's workout from the days Adam set, or a rest day. */
-export async function WorkoutCard({ workout, done, restDay }: { workout: { id: string; name: string; count: number } | null; done: boolean; restDay: boolean }) {
+export async function WorkoutCard({ workout, done, restDay, sport }: { workout: { id: string; name: string; count: number } | null; done: boolean; restDay: boolean; sport?: "Match" | "Club training" | null }) {
   const { COACH_NAME } = await getBrand();
+  if (!workout && sport) {
+    return (
+      <section className="card">
+        <span className="eyebrow">Today</span>
+        <div>
+          <h2 className="home-wkname">{sport === "Match" ? "Match day" : "Club training"}</h2>
+          <span className="small muted">No gym session today.</span>
+        </div>
+      </section>
+    );
+  }
   if (!workout) {
     return (
       <section className="card">
