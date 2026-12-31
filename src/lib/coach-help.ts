@@ -692,12 +692,13 @@ export const COACH_ARTICLES: CoachArticle[] = [
     tips: [
       "Make templates from scratch in Library > Programmes or Nutrition plans, or tap Build with AI for a programme.",
       "Tag templates (goal, level, days a week) so the filters find them later.",
+      "Coaching someone who plays a sport? Tag their templates with the goal Sports performance, and add the sport and position as tags so a search finds them.",
       "Any programme template can be printed as a 4-week plan for someone who isn't a client.",
       "Deleting a template doesn't touch clients you copied it onto.",
     ],
     link: { href: "/coach/library/programmes", label: "Open your templates" },
     covers: ["src/components/TemplateTools.tsx", "src/components/CopyPlan.tsx", "src/app/coach/library/CopyToClient.tsx", "src/app/coach/library/TemplateList.tsx", "src/app/coach/library/TemplateMeta.tsx", "src/app/actions/templates.ts"],
-    checked: "2026-12-26",
+    checked: "2026-12-31",
   },
   {
     slug: "print-gym-plan",
