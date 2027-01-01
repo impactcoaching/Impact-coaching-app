@@ -4,6 +4,7 @@
 import React from "react";
 import { Document, Page, View, Text, Font, StyleSheet } from "@react-pdf/renderer";
 import { mix, type Brand } from "@/lib/brand";
+import { noMealsText, type WeekMenu, type WeekView } from "@/lib/week-plan";
 
 export type PdfTheme = "light" | "dark";
 
@@ -43,7 +44,7 @@ export type PdfCardio = { weeklyMinutes: number | null; dailySteps: number | nul
 export type PdfWeekDay = { day: string; training: string | null; cardio: string | null; food: string | null };
 
 export type PdfData = {
-  kind: "programme" | "workout" | "full";
+  kind: "programme" | "workout" | "full" | "week";
   theme: PdfTheme;
   clientName: string;
   madeOn: string; // "29 November 2026"
@@ -56,6 +57,8 @@ export type PdfData = {
   habits?: string[];
   supplements?: { name: string; detail: string; notes?: string }[];
   checkinDay?: string | null;
+  /** The next 7 days of food (kind "week"). */
+  foodWeek?: (WeekView & { range: string; notes: string | null; portions: boolean }) | null;
   brand: Brand; // the coach this plan is from
 };
 
@@ -511,9 +514,97 @@ function WeekPage({ st, d }: { st: S; d: PdfData }) {
   );
 }
 
+type FoodWeek = NonNullable<PdfData["foodWeek"]>;
+
+/** One day, or one menu to pick from, under its heading. The heading always stays with its first row of meals. */
+function MenuBlock({ st, title, sub, menu, peak, portions }: { st: S; title: string; sub?: string; menu: WeekMenu; peak?: string | null; portions: boolean }) {
+  const s = st.s;
+  const figures = [...menu.targets, ...menu.portions];
+  // Three across, or four when that saves a row (e.g. four meals).
+  const count = menu.meals.length;
+  const cols = Math.ceil(count / 4) < Math.ceil(count / 3) ? 4 : 3;
+  const rows = Array.from({ length: Math.ceil(count / cols) }, (_, i) => menu.meals.slice(i * cols, i * cols + cols));
+  const cellWidth = (523 - 6 * (cols - 1)) / cols; // A4 less the page margins and gaps
+  const row = (r: WeekMenu["meals"], i: number) => (
+    <View key={i} style={{ flexDirection: "row", gap: 6, marginBottom: 6 }} wrap={false}>
+      {Array.from({ length: cols }, (_, k) =>
+        r[k] ? (
+          <View key={k} style={[s.meal, { width: cellWidth, marginBottom: 0, padding: 6 }]}>
+            <View style={s.mealHead}>
+              <Text style={[s.h3, { fontSize: 10.5, flexGrow: 1, flexBasis: 0 }]}>{r[k].name}</Text>
+              {r[k].kcal ? <Text style={s.cellSub}>{r[k].kcal} kcal</Text> : null}
+            </View>
+            {r[k].items.map((it, j) => (
+              <View key={j} style={s.item}>
+                <View style={{ flexGrow: 1, flexBasis: 0, paddingRight: 4 }}>
+                  <Text style={{ fontSize: 7.8 }}>{it.food}</Text>
+                  {it.cooked ? <Text style={[s.cellSub, { fontSize: 6.6 }]}>{it.cooked}</Text> : null}
+                </View>
+                <Text style={{ fontSize: 7.8, maxWidth: cols === 4 ? 58 : 70, textAlign: "right" }}>{it.amount}</Text>
+              </View>
+            ))}
+            {r[k].notes ? <Text style={s.exNote}>{r[k].notes}</Text> : null}
+          </View>
+        ) : (
+          null
+        ),
+      )}
+    </View>
+  );
+  return (
+    <View style={{ marginTop: 10 }}>
+      <View wrap={false}>
+        <View style={s.sectionHead}>
+          <Text style={s.h2}>
+            {title}
+            {sub ? <Text style={{ color: st.c.muted }}> {sub}</Text> : null}
+          </Text>
+          {title !== menu.type ? <Text style={s.chip}>{menu.type}</Text> : null}
+        </View>
+        {peak ? <Text style={[s.note, { color: st.c.pinkText }]}>Peak week: {peak.toLowerCase()}. Follow your peak week plan for carbs, water and sodium.</Text> : null}
+        {figures.length ? <Text style={s.note}>{figures.map((t) => `${t.label} ${t.value}`).join("   ·   ")}</Text> : null}
+        {menu.notes ? <Text style={s.note}>{menu.notes}</Text> : null}
+        {!menu.meals.length ? <Text style={s.note}>{noMealsText(portions)}</Text> : null}
+        {rows[0] ? row(rows[0], 0) : null}
+      </View>
+      {rows.slice(1).map((r, i) => row(r, i + 1))}
+    </View>
+  );
+}
+
+/** The next 7 days of food. Meals sit three or four across so the whole week takes as few pages as it can. */
+function FoodWeekPages({ st, d, w }: { st: S; d: PdfData; w: FoodWeek }) {
+  const s = st.s;
+  const open = w.days.filter((x) => !x.menu);
+  const raw = [...w.days.map((x) => x.menu), ...w.toPick.map((x) => x.menu)].some((m) => m?.meals.some((x) => x.items.some((it) => it.cooked)));
+  return (
+    <Page size="A4" style={s.page} wrap>
+      <Header st={st} d={d} />
+      <Footer st={st} d={d} />
+      <Title st={st} eyebrow={w.range} line1="Your week" line2="of food" lede={w.notes} />
+      {raw ? <Text style={s.note}>Weights are raw, before cooking. The cooked amount is a rough guide.</Text> : null}
+      {w.days.map((x) => (x.menu ? <MenuBlock key={x.date} st={st} title={x.weekday} sub={x.day} menu={x.menu} peak={x.peak} portions={w.portions} /> : null))}
+      {open.length ? (
+        <>
+          <View style={{ marginTop: 10, backgroundColor: st.c.soft, borderRadius: 6, padding: 10 }} wrap={false}>
+            <Text style={[s.h3, { marginBottom: 3 }]}>{open.length === w.days.length ? "Pick your days" : "Days still to pick"}</Text>
+            <Text style={[s.note, { marginBottom: 0 }]}>
+              {open.length === w.days.length ? "" : `${open.map((x) => `${x.weekday} ${x.day}`).join(", ")}. `}Use whichever menu below fits what you&apos;re doing that day.
+            </Text>
+            {open.some((x) => x.peak) ? <Text style={[s.note, { color: st.c.pinkText, marginTop: 4, marginBottom: 0 }]}>It&apos;s peak week, so follow your peak week plan for carbs, water and sodium.</Text> : null}
+          </View>
+          {w.toPick.map(({ menu: m, when }, i) => (
+            <MenuBlock key={i} st={st} title={m.type} sub={when ? `for ${when}` : undefined} menu={m} portions={w.portions} />
+          ))}
+        </>
+      ) : null}
+    </Page>
+  );
+}
+
 export function PlanPdf({ data: d }: { data: PdfData }) {
   const st = makeStyles(d.theme, d.brand);
-  const title = d.kind === "workout" ? `${d.workout?.name} · ${d.clientName}` : d.kind === "programme" ? `Programme · ${d.clientName}` : `Full plan · ${d.clientName}`;
+  const title = d.kind === "workout" ? `${d.workout?.name} · ${d.clientName}` : d.kind === "programme" ? `Programme · ${d.clientName}` : d.kind === "week" ? `Week of food · ${d.clientName}` : `Full plan · ${d.clientName}`;
   return (
     <Document title={title} author={d.brand.BRAND_NAME} creator={d.brand.BRAND_NAME} producer={d.brand.BRAND_NAME} language="en-GB">
       {d.kind === "workout" && d.workout ? (
@@ -526,6 +617,7 @@ export function PlanPdf({ data: d }: { data: PdfData }) {
         </Page>
       ) : null}
       {d.kind === "programme" && d.programme ? <ProgrammePages st={st} d={d} p={d.programme} standalone /> : null}
+      {d.kind === "week" && d.foodWeek ? <FoodWeekPages st={st} d={d} w={d.foodWeek} /> : null}
       {d.kind === "full" ? (
         <>
           <WeekPage st={st} d={d} />
