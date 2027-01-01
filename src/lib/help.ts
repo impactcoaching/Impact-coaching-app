@@ -248,6 +248,17 @@ export const ARTICLES: HelpArticle[] = [
     body: ["Tap Swap next to any food on your Nutrition page. You'll see 2 recommended swaps with the grams worked out, or you can search for anything else."],
   },
   {
+    slug: "week-ahead",
+    title: "Seeing your week of food",
+    category: "food",
+    keywords: "week weekly ahead tomorrow meal plan download pdf png image print save photos options prep",
+    body: [
+      "On Food, tap See my week ahead for the next 7 days, with the right meals or targets on each day. If a meal has options, tap the one you fancy for each day. Your shopping list follows your picks.",
+      "No set training days? Tap what kind of day each one is, such as Training day or Rest day, and its meals fill in. Plans changed? Just tap the other one. Any day you leave shows the menus to choose from, on screen and in your download.",
+      "To keep a copy, tap the download arrow at the top and choose PDF or Image (PNG). On a phone you can save it to Files or Photos, print it or send it on. If your plan changes, download it again so your copy is up to date.",
+    ],
+  },
+  {
     slug: "eating-out",
     title: "Eating out",
     category: "food",

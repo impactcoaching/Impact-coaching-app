@@ -34,6 +34,7 @@ import {
 } from "@/lib/nutrition";
 import { useBrand } from "@/components/BrandProvider";
 import { loggedOption, optionName, pickedMeal } from "@/lib/meal-options";
+import { picksKey as dayPicksKey } from "@/lib/week-plan";
 import { RecipeThumb } from "@/components/RecipeThumb";
 import { recipeTotals, recipesThatFit, servingsText, type Recipe } from "@/lib/recipes";
 
@@ -169,7 +170,7 @@ export function Diary({
   );
   const totals = sum(logs);
   // Meal options (0070): which option they're having for each meal today. What they logged wins; else what they tapped (kept on this phone).
-  const picksKey = `impact-picks:${userId}:${date}:${current?.id ?? ""}`;
+  const picksKey = dayPicksKey(userId, date, current?.id);
   const [tapped, setTapped] = useState<Record<number, number>>({});
   useEffect(() => {
     try {
@@ -283,6 +284,13 @@ export function Diary({
           </span>
         )}
       </div>
+
+      {dayTypes.length ? (
+        <Link href="/app/food/week" className="shop-link">
+          <span>See my week ahead</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      ) : null}
 
       {outs.filter((o) => o.coach_reply).slice(0, 1).map((o) => (
         <p key={o.id} className="alert ok">

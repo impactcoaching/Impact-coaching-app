@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { NumField } from "@/components/NumField";
 import { WEEKDAYS, isoWeekday, type DayType, type Food } from "@/lib/nutrition";
 import { AISLES, addUp, aisleOf, dayItems, gramsText, needText, toBuy } from "@/lib/shopping";
+import { picksKey } from "@/lib/week-plan";
 import { addStock, removeStock, setStock } from "@/app/actions/stock";
 
 export type StockRow = { food_id: string; grams: number };
@@ -16,7 +17,7 @@ const EMPTY: Saved = { off: [], ticks: [], extras: [], days: 7, useStock: true }
 /** Meal options picked on the Food page for a day (kept on the phone there too). */
 function picksFor(userId: string, date: string, dayTypeId: string | null): Record<number, number> {
   try {
-    const v = JSON.parse(localStorage.getItem(`impact-picks:${userId}:${date}:${dayTypeId ?? ""}`) ?? "{}");
+    const v = JSON.parse(localStorage.getItem(picksKey(userId, date, dayTypeId)) ?? "{}");
     return v && typeof v === "object" ? (v as Record<number, number>) : {};
   } catch {
     return {};

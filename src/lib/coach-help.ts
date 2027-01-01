@@ -835,9 +835,10 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Want a head start? Draft with AI can write targets or a full meal plan, whatever style they're on now.",
       "Delete this day removes a day type. Logged food is kept.",
       "Recipes the client has made themselves show under Their own recipes, with the macros per serving.",
+      "Clients see the next 7 days of a live plan under Food, See my week ahead, and can save it as a PDF or image. No set weekdays on your day types? They tap which kind of day each one is.",
     ],
-    covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/app/coach/clients/[id]/nutrition/PlanBuilder.tsx", "src/lib/nutrition.ts"],
-    checked: "2026-12-24",
+    covers: ["src/app/coach/clients/[id]/nutrition/page.tsx", "src/app/coach/clients/[id]/nutrition/PlanBuilder.tsx", "src/lib/nutrition.ts", "src/app/app/food/week"],
+    checked: "2027-01-01",
   },
   {
     slug: "meal-plan-options",
