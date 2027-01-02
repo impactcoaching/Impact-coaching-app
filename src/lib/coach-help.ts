@@ -470,6 +470,28 @@ export const COACH_ARTICLES: CoachArticle[] = [
     checked: "2026-12-23",
   },
   {
+    slug: "new-client-guide",
+    title: "What new clients see in their first weeks",
+    category: "clients",
+    keywords: "new client guide overwhelmed first week start weights what weight spices sauces seasoning log food home card",
+    intro: ["Coached clients get a short guide, so they're not trying to learn the whole app at once."],
+    steps: [
+      "New clients see a New here? card on Home with up to 5 small jobs. They tick off as the client does them.",
+      "In a workout, What weight should I use? shows on any exercise they haven't logged before.",
+      "On Nutrition, there are links to spices and sauces, and to weighing and logging food.",
+      "The full guide is always in their Help.",
+    ],
+    tips: [
+      "To see it yourself, open the client and tap View as client, then Help.",
+      "The card goes 2 weeks after the first thing they log, or when they tap Hide this.",
+      "Dumbbells are logged as the weight of one dumbbell. Sauces high in fat or sugar are logged, herbs and spices aren't.",
+      "Pages for features you've switched off are left out.",
+    ],
+    originalOnly: true,
+    covers: ["src/lib/new-client-guide.ts", "src/lib/new-client-guide-server.ts", "src/components/guide/FirstWeek.tsx", "src/components/guide/WeightGuide.tsx", "src/app/app/help/guide/[slug]/page.tsx"],
+    checked: "2027-01-02",
+  },
+  {
     slug: "client-cant-sign-in",
     title: "A client can't sign in",
     category: "clients",
@@ -488,7 +510,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "They can change it any time from Help > Change password in their app.",
     ],
     covers: ["src/components/ClientSignIn.tsx", "src/app/actions/client-sign-in.ts", "src/app/app/help/page.tsx"],
-    checked: "2026-12-14",
+    checked: "2027-01-02",
   },
   {
     slug: "pause-end-delete",

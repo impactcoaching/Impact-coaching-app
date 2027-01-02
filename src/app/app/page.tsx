@@ -43,6 +43,9 @@ import { loadDailyToday, loadDailyWeek } from "@/lib/daily-checkin-server";
 import { loadInPerson } from "@/lib/in-person-server";
 import { seesYou } from "@/lib/in-person";
 import { SessionsCard } from "@/components/home/SessionsCard";
+import { NewHereCard } from "@/components/guide/FirstWeek";
+import { jobsFor } from "@/lib/new-client-guide";
+import { loadFirstWeek } from "@/lib/new-client-guide-server";
 
 export default async function ClientHome({ searchParams }: { searchParams: Promise<{ welcome?: string; sessions?: string }> }) {
   const { COACH_NAME, HE, HIM } = await getBrand();
@@ -56,7 +59,7 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
   const selfGuided = profile.status === "self_guided";
   // Speed: everything Home needs is fetched in one go rather than one after another.
   // Anything a feature switch hides is still dropped below; it just costs nothing extra to ask at the same time.
-  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap, forms, daily, ip] = await Promise.all([
+  const [h, f, peakRaw, hold, sg, { holiday, away }, recovery, stage, vaultRaw, roadmap, forms, daily, ip, firstWeek] = await Promise.all([
     loadHome(supabase, profile),
     // Feature switches (0075).
     loadFeatures(supabase, user.id),
@@ -112,6 +115,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
           }),
     // Sessions with the coach in person (0095).
     pending ? Promise.resolve(null) : loadInPerson(supabase, user.id),
+    // New clients: what they've done so far, for "New here? Start with this". Null for everyone else.
+    loadFirstWeek(supabase, profile),
   ]);
   // Cards whose feature is off aren't offered in Edit home either.
   const offCards = ([["water", f.water], ["habits", f.habits], ["supps", f.supps], ["daily", f.daily && (selfGuided || f.checkins)]] as const).filter(([, on]) => !on).map(([id]) => id);
@@ -200,6 +205,8 @@ export default async function ClientHome({ searchParams }: { searchParams: Promi
       ) : sp.welcome ? (
         <p className="alert ok">Thanks! Your answers are with {COACH_NAME}.</p>
       ) : null}
+
+      {firstWeek ? <NewHereCard jobs={jobsFor(f, h.weighIns === "daily", firstWeek)} clientId={user.id} readOnly={readOnly} /> : null}
 
       {peak && until != null ? (
         <Link href="/app/peak" className="card peakcard">

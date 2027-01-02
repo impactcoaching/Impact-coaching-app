@@ -1,3 +1,4 @@
+import { hasGuide } from "@/lib/new-client-guide-server";
 import { notFound, redirect } from "next/navigation";
 import { exercisesFor } from "@/lib/exercise-scope";
 import { loadMuscles } from "@/lib/muscles-load";
@@ -186,6 +187,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
         swapLibrary={f.swap ? library.filter((e) => e.muscle !== "Mobility" && e.muscle !== "Cardio") : undefined}
         blocks={exercises.length ? blocks : undefined}
         moveDemos={moveDemos}
+        weightHelp={!byCoach && (await hasGuide(profile))}
         ownIntensifiers={own && !byCoach && f.intensifiers && f.clientint}
         action={<PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Download this workout" title="Save this workout" />}
       />

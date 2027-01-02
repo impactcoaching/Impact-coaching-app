@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { MAX_VIDEO_SECONDS, VideoTooLong, shrinkVideo } from "@/lib/shrink-video";
 import { DemoPlayer } from "@/components/DemoPlayer";
 import { InfoButton, MuscleChips } from "@/components/ExerciseGuide";
+import { WeightHelp } from "@/components/guide/WeightGuide";
 import type { MuscleKey } from "@/lib/muscles";
 import { clearDraft, hasProgress, putDraft, updateDraft, useDraft, type AddedExercise, type DraftPart, type DraftRow } from "@/lib/workout-draft";
 import { ExerciseSearch, type LibExercise } from "@/components/ExerciseSearch";
@@ -88,7 +89,10 @@ export function Tracker({
   ownIntensifiers = false,
   athlete = false,
   split = false,
+  weightHelp = false,
 }: {
+  /** Show "What weight should I use?" on exercises they haven't logged before (new client guide). */
+  weightHelp?: boolean;
   /** Athletes (0099): sprints log seconds, jumps cm, carries metres. */
   athlete?: boolean;
   /** Show the session in its parts: speed, power, strength and so on. */
@@ -532,6 +536,7 @@ export function Tracker({
             </div>
             {(athlete ? tidyNote(e.notes) : e.notes) ? <p className="small" style={{ margin: 0 }}><b>{COACH_NAME}:</b> {athlete ? tidyNote(e.notes) : e.notes}</p> : null}
             {e.target ? <TargetBox t={e.target} type={e.progType ?? "topup"} /> : null}
+            {weightHelp && !e.target && (e.measure ?? "lift") === "lift" && e.reps_type !== "time" && !Object.keys(e.last).length ? <WeightHelp videos={videos} /> : null}
 
             {fields.length ? (
               <div className="srow small muted" aria-hidden="true">
