@@ -813,11 +813,12 @@ export const COACH_ARTICLES: CoachArticle[] = [
       "Client on macros? A meal plan draft is built to the targets they have now. Once it's live they see the meals and can still log against those targets.",
       "Meal plan drafts leave out foods tagged with their allergies or that don't suit how they eat. Foods you or they added may not be tagged, so still check.",
       "Revise works on any programme. On a live one the client sees the change straight away.",
+      "If a revision can't save, it says so and the programme stays as it was.",
       "Drafts and revisions keep to 15 working sets a session (abs don't count).",
       "Sodium and water are always left for you to set.",
     ],
     covers: ["src/components/AiDraft.tsx", "src/app/actions/ai.ts"],
-    checked: "2026-12-31",
+    checked: "2027-01-02",
   },
   {
     slug: "log-workout-with-client",

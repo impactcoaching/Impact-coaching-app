@@ -4,6 +4,7 @@
 // Row level security only lets a client write their own "My workouts" programme and their own days; these actions add Adam's limits.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { replaceExercises } from "@/lib/replace-exercises";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireProfile } from "@/lib/auth";
@@ -89,7 +90,6 @@ export async function saveOwnWorkout(input: z.input<typeof workoutInput>): Promi
     if (!w) return { error: "That workout couldn't be found." };
     const { error } = await supabase.from("workouts").update({ name, draft: false }).eq("id", workoutId);
     if (error) return { error: errText(error) };
-    await supabase.from("workout_exercises").delete().eq("workout_id", workoutId);
   } else {
     const prog = await ownProgramme(supabase, user.id);
     if (!prog.id) return { error: prog.error };
@@ -98,9 +98,9 @@ export async function saveOwnWorkout(input: z.input<typeof workoutInput>): Promi
     if (error || !data) return { error: errText(error) };
     workoutId = data.id as string;
   }
-  const { error } = await supabase.from("workout_exercises").insert(
-    exercises.map((e, i) => ({
-      workout_id: workoutId,
+  // Replaces what was there, and only once the new exercises are saved.
+  const error = await replaceExercises(supabase, [
+    { workoutId, rows: exercises.map((e, i) => ({
       client_id: user.id,
       exercise_id: e.exercise_id,
       position: i,
@@ -114,8 +114,8 @@ export async function saveOwnWorkout(input: z.input<typeof workoutInput>): Promi
       rest_seconds: e.rest_seconds,
       intensifier: e.intensifier ?? null,
       intensifier_on: e.intensifier_on ?? "last",
-    })),
-  );
+    })) },
+  ]);
   if (error) return { error: errText(error) };
   revalidatePath("/app/train");
   redirect(`/app/train?saved=${encodeURIComponent(name)}`);

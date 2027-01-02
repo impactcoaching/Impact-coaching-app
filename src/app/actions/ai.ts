@@ -11,6 +11,7 @@ import { aiEnabled, draftWithAi } from "@/lib/ai";
 import { ALLERGIES, COUNTRIES, EATS, missingKit } from "@/lib/options";
 import { getBrand } from "@/lib/brand-server";
 import { SETS, capSets } from "@/lib/own-plans";
+import { replaceExercises } from "@/lib/replace-exercises";
 import { suits, type FoodRules } from "@/lib/meal-options";
 import { planDiet, type Food } from "@/lib/nutrition";
 
@@ -80,14 +81,19 @@ const ProgrammeDraft = z4.object({
   ),
 });
 
+/** A revision says which current session each one is, so a session left out can't shift the others along. */
+const ProgrammeRevision = ProgrammeDraft.extend({
+  workouts: z4.array(ProgrammeDraft.shape.workouts.element.extend({ session: z4.number() })),
+});
+
 type DraftWorkout = z4.infer<typeof ProgrammeDraft>["workouts"][number];
 type DraftEx = DraftWorkout["exercises"][number];
 type LibEx = { id: string; name: string; muscle: string; equipment: string[] };
 
 const SET_RULE = `- No more than ${SETS.max} working sets per workout, about ${SETS.typical} on average. Abs and warm-up sets don't count.`;
 
-/** Library exercises only, at most 15 per session and 7 sessions, sets capped. */
-function cleanWorkouts(d: { workouts: DraftWorkout[] }, ids: Set<string>, byId: Map<string, LibEx>) {
+/** Library exercises only, at most 15 per session and 7 sessions (more if the programme already has more), sets capped. */
+function cleanWorkouts<W extends DraftWorkout>(d: { workouts: W[] }, ids: Set<string>, byId: Map<string, LibEx>, max = 7) {
   return d.workouts
     .map((w) => {
       const exercises = w.exercises
@@ -95,10 +101,10 @@ function cleanWorkouts(d: { workouts: DraftWorkout[] }, ids: Set<string>, byId: 
         .slice(0, 15)
         .map((e) => ({ ...e, work_sets: clamp(e.work_sets, 1, 8, 3)! }));
       capSets(exercises, byId);
-      return { name: w.name.trim().slice(0, 60) || "Session", exercises };
+      return { ...w, name: w.name.trim().slice(0, 60) || "Session", exercises };
     })
     .filter((w) => w.exercises.length)
-    .slice(0, 7);
+    .slice(0, max);
 }
 
 /** Saved rows for one session. `before` carries over what the AI doesn't see (intensifiers, filmed set, progression) for exercises it kept. */
@@ -122,13 +128,16 @@ function exerciseRows(list: DraftEx[], workoutId: string, clientId: string, befo
       effort_type: "RIR",
       effort_value: String(clamp(e.rir, 0, 5, 2)),
       rest_seconds: clamp(e.rest_seconds, 0, 600, 90),
+      // Always sent: rows are inserted together, so leaving these out of some would send a null for the rest, and "last" can't be null.
+      intensifier: null,
+      intensifier_on: "last",
       notes: e.notes.trim().slice(0, 500) || null,
     };
     const old = before?.get(e.exercise_id);
     if (old) {
       if (old.intensifier) {
         row.intensifier = old.intensifier;
-        row.intensifier_on = old.intensifier_on;
+        row.intensifier_on = old.intensifier_on ?? "last";
       }
       if (typeof old.film_set === "number" && old.film_set <= work) row.film_set = old.film_set;
       if (old.progression) row.progression = old.progression;
@@ -283,41 +292,51 @@ ${options.map((e) => `${e.id} | ${e.name} | ${e.muscle}`).join("\n")}
 
 Rules:
 - Make only the change asked for. Copy everything else across exactly as it is: same workouts in the same order, same names, exercises, sets, reps, rest, tempo, supersets and notes.
+- session: the number of the current workout this one is (1 for Workout 1), or 0 for a brand new workout. Include every current workout, even ones that don't change.
 - Keep the same number of workouts unless the change asks to add or remove one.
 ${EXERCISE_RULES}
 - For a swapped-in exercise, write a short coaching cue as its note, or "".
 - name: the programme name, unchanged unless asked. notes: the current notes, with one short sentence added on what changed if it's worth knowing.`;
 
   await supabase.from("ai_calls").insert({ client_id: clientId, kind: "programme" });
-  const res = await draftWithAi({ schema: ProgrammeDraft, prompt, effort: "medium" });
+  const res = await draftWithAi({ schema: ProgrammeRevision, prompt, effort: "medium" });
   if ("error" in res) return { error: res.error };
   const d = res.data;
-  const next = cleanWorkouts(d, ids, byId);
+  const next = cleanWorkouts(d, ids, byId, Math.max(7, ws.length));
   if (!next.length) return { error: "The AI's version came back empty, so nothing changed. Try rewording it." };
+
+  // Work out every session first, then save them together: if it can't save, the programme stays exactly as it was.
+  const used = new Set<string>();
+  const made: string[] = [];
+  const plan: { id: string; name: string; position: number; rows: Record<string, unknown>[] }[] = [];
+  const failed = async (error: unknown) => {
+    console.error("reviseProgramme", error);
+    if (made.length) await supabase.from("workouts").delete().in("id", made);
+    return { error: "Couldn't save the changes, so nothing was changed. Please try again." };
+  };
+  for (const [wi, w] of next.entries()) {
+    let id = ws[w.session - 1]?.id as string | undefined;
+    if (!id || used.has(id)) {
+      const { data: row, error } = await supabase.from("workouts").insert({ programme_id: prog.id, client_id: clientId, name: w.name, position: wi }).select("id").single();
+      if (!row) return failed(error);
+      id = row.id as string;
+      made.push(id);
+    }
+    used.add(id);
+    const before = new Map((byWorkout.get(id) ?? []).map((e) => [e.exercise_id as string, e as Record<string, unknown>]));
+    plan.push({ id, name: w.name, position: wi, rows: exerciseRows(w.exercises, id, clientId, before) });
+  }
+  const saveErr = await replaceExercises(supabase, plan.map((p) => ({ workoutId: p.id, rows: p.rows })));
+  if (saveErr) return failed(saveErr);
 
   const notes = (d.notes.trim() || (prog.notes as string | null) || "").slice(0, 2000);
   await supabase.from("programmes").update({ name: (d.name.trim() || prog.name).slice(0, 80), notes: notes || null }).eq("id", prog.id);
+  for (const p of plan) await supabase.from("workouts").update({ name: p.name, position: p.position }).eq("id", p.id);
+  const kept = plan.map((p) => p.id);
 
-  const kept: string[] = [];
-  for (const [wi, w] of next.entries()) {
-    let id = ws[wi]?.id as string | undefined;
-    if (id) {
-      await supabase.from("workouts").update({ name: w.name, position: wi }).eq("id", id);
-    } else {
-      const { data: row } = await supabase.from("workouts").insert({ programme_id: prog.id, client_id: clientId, name: w.name, position: wi }).select("id").single();
-      if (!row) return { error: "Couldn't save a new session. Some changes may have saved: check each one." };
-      id = row.id as string;
-    }
-    kept.push(id);
-    const before = new Map((byWorkout.get(id) ?? []).map((e) => [e.exercise_id as string, e as Record<string, unknown>]));
-    const rows = exerciseRows(w.exercises, id, clientId, before);
-    const { error: delErr } = await supabase.from("workout_exercises").delete().eq("workout_id", id);
-    if (delErr) return { error: "Couldn't save the changes. Please try again." };
-    const { error: insErr } = await supabase.from("workout_exercises").insert(rows);
-    if (insErr) return { error: "Couldn't save the changes. Please try again." };
-  }
-  // Sessions the change removed.
-  const gone = ws.slice(next.length).map((w) => w.id as string);
+  // Sessions the change removed. One that was already empty, or that came back with nothing usable in it, is left alone.
+  const returned = new Set(d.workouts.map((w) => ws[w.session - 1]?.id as string | undefined));
+  const gone = ws.map((w) => w.id as string).filter((id) => !used.has(id) && !returned.has(id) && byWorkout.get(id)?.length);
   if (gone.length) await supabase.from("workouts").delete().in("id", gone);
 
   const back = String(form.get("w") ?? "");
