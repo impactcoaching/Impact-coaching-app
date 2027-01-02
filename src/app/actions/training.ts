@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireClientView, requireCoach, requireProfile } from "@/lib/auth";
 import { adminClient } from "@/lib/supabase/admin";
+import { replaceExercises } from "@/lib/replace-exercises";
 import { planExercise, warmBlock } from "@/lib/schemas";
 import { SEASONS, SPORTS, readAthlete } from "@/lib/athlete";
 import { canProgress, kgText, readProgression } from "@/lib/progression";
@@ -127,37 +128,36 @@ export async function saveWorkout(input: z.input<typeof saveSchema>): Promise<{ 
   if (!w) return { error: "That session no longer exists." };
   await supabase.from("workouts").update({ name }).eq("id", workoutId);
   // Replace the session's exercises. Past logs keep their own copy of names and numbers.
-  const { error: delError } = await supabase.from("workout_exercises").delete().eq("workout_id", workoutId);
-  if (delError) return { error: "Couldn't save. Please try again." };
-  if (exercises.length) {
-    const rows = exercises.map(({ progression, block, ...e }, i) => {
-      // Only sent when set, so saving still works before 0090_progression.sql is run.
-      const prog = progression && canProgress(e.reps_type) ? readProgression(progression) : null;
-      return {
-        ...e,
-        ...(prog ? { progression: prog } : {}),
-        // The same for the block (0099_athlete_setup.sql).
-        ...(block ? { block } : {}),
-        linked_to_previous: i === 0 ? false : e.linked_to_previous,
-        film_set: e.film_set && e.film_set <= e.work_sets ? e.film_set : null,
-        workout_id: workoutId,
-        client_id: w.client_id,
-        position: i,
-      };
-    });
-    let { error } = await supabase.from("workout_exercises").insert(rows);
-    if (error && rows.some((r) => "block" in r) && (error.code === "PGRST204" || error.code === "42703")) {
-      rows.forEach((r) => delete r.block);
-      ({ error } = await supabase.from("workout_exercises").insert(rows));
-    }
-    if (error && rows.some((r) => "progression" in r) && (error.code === "PGRST204" || error.code === "42703")) {
-      // The column isn't there yet: save without progression so nothing else is lost.
-      await supabase.from("workout_exercises").insert(rows.map(({ progression: _p, ...r }) => (void _p, r)));
-      revalidatePath(trainingPath(w.client_id));
-      return { error: "Saved, but progression needs the 0090_progression.sql update run on the database first." };
-    }
-    if (error) return { error: "Couldn't save. Please try again." };
+  // The old ones only go once the new ones are saved, so a failed save can't empty the session.
+  const put = (rows: Record<string, unknown>[]) => replaceExercises(supabase, [{ workoutId, rows }]);
+  const rows = exercises.map(({ progression, block, ...e }, i) => {
+    // Only sent when set, so saving still works before 0090_progression.sql is run.
+    const prog = progression && canProgress(e.reps_type) ? readProgression(progression) : null;
+    return {
+      ...e,
+      ...(prog ? { progression: prog } : {}),
+      // The same for the block (0099_athlete_setup.sql).
+      ...(block ? { block } : {}),
+      linked_to_previous: i === 0 ? false : e.linked_to_previous,
+      film_set: e.film_set && e.film_set <= e.work_sets ? e.film_set : null,
+      workout_id: workoutId,
+      client_id: w.client_id,
+      position: i,
+    };
+  });
+  let error = await put(rows);
+  if (error && rows.some((r) => "block" in r) && (error.code === "PGRST204" || error.code === "42703")) {
+    rows.forEach((r) => delete r.block);
+    error = await put(rows);
   }
+  if (error && rows.some((r) => "progression" in r) && (error.code === "PGRST204" || error.code === "42703")) {
+    // The column isn't there yet: save without progression so nothing else is lost.
+    error = await put(rows.map(({ progression: _p, ...r }) => (void _p, r)));
+    if (error) return { error: "Couldn't save. Please try again." };
+    revalidatePath(trainingPath(w.client_id));
+    return { error: "Saved, but progression needs the 0090_progression.sql update run on the database first." };
+  }
+  if (error) return { error: "Couldn't save. Please try again." };
   revalidatePath(trainingPath(w.client_id));
   return {};
 }
