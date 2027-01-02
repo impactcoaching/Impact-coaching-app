@@ -316,7 +316,7 @@ export const COACH_ARTICLES: CoachArticle[] = [
     category: "start",
     keywords: "my training own workouts myself coach train log personal mode switch",
     intro: ["You can log your own workouts and food in the client side of the app, as your own client."],
-    steps: ["Tap My training at the top of the menu.", "Use it like a client would.", "Tap Back to coaching to return."],
+    steps: ["Tap My training at the top of the menu.", "Use it like a client would.", "Tap Back to coaching to return. Sign out is beside it."],
     tips: ["Your own plan is written from Clients, like anyone else's."],
     covers: ["src/app/actions/modes.ts", "src/app/coach/layout.tsx"],
     checked: "2026-12-23",
