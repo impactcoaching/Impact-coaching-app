@@ -48,4 +48,6 @@ export const CLIENT_HELP_COVERS: Record<string, { covers: string[]; checked: str
   "my-data": { covers: ["src/app/app/delete-account/page.tsx", "src/app/privacy/page.tsx"], checked: "2026-12-29" },
   injury: { covers: ["src/components/PlanCheck.tsx"], checked: "2026-12-18" },
   unwell: { covers: ["src/app/app/checkin/CheckinForm.tsx"], checked: "2026-12-18" },
+  "week-ahead": { covers: ["src/app/app/food/week/WeekAhead.tsx", "src/app/app/food/week/page.tsx"], checked: "2027-01-02" },
+  "logging-sprints": { covers: ["src/app/app/train/[workoutId]/Tracker.tsx", "src/lib/athlete.ts"], checked: "2027-01-02" },
 };

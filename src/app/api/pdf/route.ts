@@ -1,4 +1,5 @@
-// PDF of a client's plan: /api/pdf?client=<id>&kind=programme|workout|full[&workout=<id>][&programme=<id>][&theme=light|dark]
+// PDF of a client's plan: /api/pdf?client=<id>&kind=programme|workout|full|week[&workout=<id>][&programme=<id>][&theme=light|dark]
+// kind=week is the next 7 days of food: [&from=YYYY-MM-DD][&picks=<date.meal.option_...>]
 // The coach can download any of his clients' plans (and his own). A client can only download their own,
 // and only what's live for them (row level security enforces that too).
 import path from "node:path";
@@ -13,6 +14,7 @@ import { PlanPdf, registerPdfFonts } from "@/lib/pdf/PlanPdf";
 import { loadPdfData } from "@/lib/pdf/load";
 import { GymPlanPdf } from "@/lib/pdf/GymPlanPdf";
 import { loadGymPlan } from "@/lib/pdf/gym-plan";
+import { isDate } from "@/lib/nutrition";
 import { getBrand } from "@/lib/brand-server";
 
 export const runtime = "nodejs";
@@ -21,13 +23,15 @@ export const maxDuration = 60;
 
 const Query = z.object({
   client: z.string().uuid(),
-  kind: z.enum(["programme", "workout", "full"]),
+  kind: z.enum(["programme", "workout", "full", "week"]),
   workout: z.string().uuid().nullish(),
   programme: z.string().uuid().nullish(),
+  from: z.string().refine(isDate).nullish(),
+  picks: z.string().max(4000).nullish(),
   theme: z.enum(["light", "dark"]).catch("light"),
 });
 
-const KIND_NAME = { programme: "Programme", workout: "Workout", full: "Full plan" } as const;
+const KIND_NAME = { programme: "Programme", workout: "Workout", full: "Full plan", week: "Week of food" } as const;
 
 function fail(status: number, message: string) {
   return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
@@ -52,6 +56,8 @@ export async function GET(req: Request) {
     kind: sp.get("kind"),
     workout: sp.get("workout"),
     programme: sp.get("programme"),
+    from: sp.get("from"),
+    picks: sp.get("picks"),
     theme: sp.get("theme") ?? "light",
   });
   if (!q.success) return fail(400, "That link isn't quite right. Please go back and try again.");
@@ -75,7 +81,7 @@ export async function GET(req: Request) {
   } else {
     if (q.data.client !== me.id) return fail(403, "You can only download your own plan.");
     if (me.status === "signing_up" || me.status === "ended") return fail(403, "Your plan isn't available to download.");
-    if (q.data.kind !== "full" && (await needsGpCheck(supabase, me))) return fail(403, "Your workouts unlock once you've confirmed your GP check in the Train tab.");
+    if (q.data.kind !== "full" && q.data.kind !== "week" && (await needsGpCheck(supabase, me))) return fail(403, "Your workouts unlock once you've confirmed your GP check in the Train tab.");
   }
 
   const p = q.data;
@@ -99,6 +105,9 @@ export async function GET(req: Request) {
     asCoach,
     workoutId: p.workout,
     programmeId: p.programme,
+    from: p.from,
+    picks: p.picks,
+    own: asCoach && p.client === viewer.id,
     hideTraining: !asCoach && (await needsGpCheck(supabase, viewer)),
   });
   if (!data) return fail(404, "There's nothing to put in this PDF yet.");

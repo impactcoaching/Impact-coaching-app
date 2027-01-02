@@ -4,9 +4,12 @@ import { loadMealOptions } from "@/lib/meal-options-server";
 import { readSupplements, supplementDetail } from "@/lib/supplements";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientNote } from "@/lib/notes";
+import { BLOCK_INFO } from "@/lib/athlete";
 import { effortText, groupName, intensifierText, repsText, setLabels, workoutDays, daysText, type Intensifier, type PlanExercise } from "@/lib/training";
-import { cookedText, dayTypeLabel, gramsNote, unitsText, forGrams, PORTIONS, showsKj, STYLES, type Food, type Style } from "@/lib/nutrition";
+import { cookedText, dayTypeLabel, gramsNote, unitsText, forGrams, PORTIONS, showsKj, STYLES, todayIn, type Food, type Style } from "@/lib/nutrition";
 import { intensityText, sessionMinutes, type CardioPlan, type CardioSession } from "@/lib/cardio";
+import { unpackPicks, weekRange, weekView } from "@/lib/week-plan";
+import { loadWeekPlan } from "@/lib/week-plan-server";
 import type { PdfCardio, PdfData, PdfDayType, PdfNutrition, PdfProgramme, PdfTheme, PdfWorkout } from "./PlanPdf";
 
 export type PdfKind = PdfData["kind"];
@@ -51,6 +54,7 @@ async function loadWorkouts(supabase: SupabaseClient, rows: WorkoutRow[]): Promi
         return {
           label: labels[i],
           group: size > 1 ? groupName(size) : null,
+          block: e.block && !e.linked_to_previous && e.block !== list.slice(0, i).reverse().find((x) => !x.linked_to_previous)?.block ? BLOCK_INFO[e.block].label : null,
           name: e.exercise?.name ?? "Exercise",
           warmups: e.warmup_sets,
           sets: e.work_sets,
@@ -189,16 +193,29 @@ export type PdfRequest = {
   asCoach: boolean;
   workoutId?: string | null;
   programmeId?: string | null;
+  /** kind "week": the first date (today if left out) and the meal options they picked. */
+  from?: string | null;
+  picks?: string | null;
+  /** The coach's own plan, which counts as an active client's (the same as requireClientView). */
+  own?: boolean;
   /** Leave workouts out (a trial client who still has to confirm their GP check). */
   hideTraining?: boolean;
 };
 
 /** Everything the PDF needs, or null when there's nothing to print. */
 export async function loadPdfData(supabase: SupabaseClient, req: PdfRequest): Promise<Omit<PdfData, "brand"> | null> {
-  const { data: who } = await supabase.from("profiles").select("full_name, country").eq("id", req.clientId).maybeSingle();
+  const { data: who } = await supabase.from("profiles").select("id, status, full_name, country, time_zone").eq("id", req.clientId).maybeSingle();
   if (!who) return null;
   const madeOn = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
   const base = { kind: req.kind, theme: req.theme, clientName: who.full_name || "Your plan", madeOn };
+
+  if (req.kind === "week") {
+    const from = req.from ?? todayIn(who.time_zone);
+    const plan = await loadWeekPlan(supabase, { id: who.id, status: req.own ? "active" : who.status }, from);
+    if (!plan) return null;
+    const view = weekView(plan.days, plan.types, plan.foods, unpackPicks(req.picks), showsKj(who.country));
+    return { ...base, foodWeek: { range: weekRange(from), notes: plan.notes, portions: plan.style === "portions", ...view } };
+  }
 
   if (req.kind === "workout") {
     if (!req.workoutId) return null;

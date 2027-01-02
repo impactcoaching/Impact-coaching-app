@@ -13,6 +13,7 @@ import { takeBreak } from "@/app/actions/self-guided";
 import { nextCheckinOn } from "@/lib/self-guided";
 import { PlanCheck } from "@/components/PlanCheck";
 import { loadPlanCheck } from "@/lib/plan-feedback-server";
+import { ReplyClips, replyClipsOf } from "@/components/ReplyClips";
 import { getBrand } from "@/lib/brand-server";
 import { checkinFormsFor } from "@/lib/forms-server";
 import { loadDailyWeek } from "@/lib/daily-checkin-server";
@@ -29,7 +30,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     supabase.from("client_intake").select("competes, federation, division, sex, cycle_tracking").eq("client_id", user.id).maybeSingle(),
     hasConsent(supabase, user.id, "progress_photos"),
     hasConsent(supabase, user.id, "cycle_data"),
-    supabase.from("checkins").select("id, created_at, weight_kg, coach_reply, reply_video_path, replied_at").eq("client_id", user.id).order("created_at", { ascending: false }).limit(8),
+    supabase.from("checkins").select("*").eq("client_id", user.id).order("created_at", { ascending: false }).limit(8),
     supabase.from("weight_logs").select("weight_kg").eq("client_id", user.id).gte("log_date", addDays(today, -6)).lte("log_date", today),
     // The coach's forms asked at every check-in (0088).
     checkinFormsFor(supabase, user.id),
@@ -39,7 +40,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
   const daily = await loadDailyWeek(supabase, user.id, { after: (past?.[0]?.created_at as string | undefined) ?? null, upToDate: today });
   const avg7 = average((weighIns ?? []).map((w) => Number(w.weight_kg)));
 
-  const videos = (past ?? []).map((c) => c.reply_video_path).filter((p): p is string => !!p);
+  const videos = (past ?? []).flatMap((c) => [c.reply_video_path as string | null, ...replyClipsOf(c).map((x) => x.path)]).filter((p): p is string => !!p);
   const signed: Record<string, string> = {};
   if (videos.length) {
     const { data } = await supabase.storage.from("checkin-replies").createSignedUrls(videos, 3600);
@@ -122,10 +123,11 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
         </p>
       ) : null}
 
-      {(past ?? []).filter((c) => c.coach_reply || c.reply_video_path).slice(0, 1).map((c) => (
+      {(past ?? []).filter((c) => c.coach_reply || c.reply_video_path || replyClipsOf(c).length).slice(0, 1).map((c) => (
         <div key={c.id} className="card">
           <span className="eyebrow">{COACH_NAME}&apos;s reply to your {fmt(c.created_at)} check-in</span>
           {c.reply_video_path && signed[c.reply_video_path] ? <video className="replyvid" src={signed[c.reply_video_path]} controls playsInline preload="metadata" /> : null}
+          <ReplyClips clips={replyClipsOf(c)} urls={signed} />
           {c.coach_reply ? <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{c.coach_reply}</p> : null}
         </div>
       ))}
@@ -168,6 +170,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
                 {c.replied_at ? <span className="chip pink">{COACH_NAME} replied</span> : <span className="chip">With {COACH_NAME}</span>}
               </summary>
               {c.reply_video_path && signed[c.reply_video_path] ? <video className="replyvid" src={signed[c.reply_video_path]} controls playsInline preload="none" /> : null}
+              <ReplyClips clips={replyClipsOf(c)} urls={signed} preload="none" />
               {c.coach_reply ? <p className="small" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{c.coach_reply}</p> : null}
               {!c.replied_at ? <p className="muted small" style={{ margin: 0 }}>{COACH_NAME} hasn&apos;t replied to this one yet.</p> : null}
             </details>

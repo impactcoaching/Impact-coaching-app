@@ -13,7 +13,7 @@ type Props = {
 
 const FRAME = 1 / 30;
 const fmtT = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const load = (c: CompareClip) => `${c.kg ?? "BW"} kg × ${c.reps ?? "–"}`.replace("BW kg", "Bodyweight");
+const load = (c: CompareClip) => c.measure ?? `${c.kg ?? "BW"} kg × ${c.reps ?? "–"}`.replace("BW kg", "Bodyweight");
 
 /**
  * Two set videos of the same exercise side by side: play both together, slow-mo, a frame at a time,

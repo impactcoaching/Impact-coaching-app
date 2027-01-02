@@ -7,6 +7,8 @@ import { HelpSearch } from "./HelpSearch";
 import { StillStuck } from "@/components/StillStuck";
 import { loadClientVault } from "@/lib/vault-server";
 import { getBrand } from "@/lib/brand-server";
+import { guideHref } from "@/lib/new-client-guide";
+import { hasGuide } from "@/lib/new-client-guide-server";
 
 /** Help centre (Adam, 1 Dec 2026 NZ). Every plan sees it, with articles for their plan. */
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ cat?: string }> }) {
@@ -52,6 +54,12 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         How can I help?<span>search, or pick a topic</span>
       </h1>
       <HelpSearch articles={all.map(({ slug, title, keywords, body }) => ({ slug, title, keywords, body }))} contactHref={contactHref} />
+      {(await hasGuide(profile)) ? (
+        <Link href={guideHref()} className="card guide-hot" style={{ textDecoration: "none", color: "var(--fg)", gap: 2 }}>
+          <b>New client guide</b>
+          <span className="muted small">Your first week, choosing weights, spices and sauces</span>
+        </Link>
+      ) : null}
       <div className="help-cats">
         {CATEGORIES.map((c) => {
           const n = all.filter((a) => a.category === c.key).length;

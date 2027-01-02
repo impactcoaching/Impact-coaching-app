@@ -1,5 +1,6 @@
 "use client";
 
+import { guideHref } from "@/lib/new-client-guide";
 import { createPortal } from "react-dom";
 
 import Link from "next/link";
@@ -34,6 +35,7 @@ import {
 } from "@/lib/nutrition";
 import { useBrand } from "@/components/BrandProvider";
 import { loggedOption, optionName, pickedMeal } from "@/lib/meal-options";
+import { picksKey as dayPicksKey } from "@/lib/week-plan";
 import { RecipeThumb } from "@/components/RecipeThumb";
 import { recipeTotals, recipesThatFit, servingsText, type Recipe } from "@/lib/recipes";
 
@@ -95,7 +97,10 @@ export function Diary({
   recipes = [],
   myRecipes = [],
   showWater = true,
+  guide = false,
 }: {
+  /** Link to the new client guide's spices and sauces page from the meals card. */
+  guide?: boolean;
   /** Recipes this client can see (SQL 0067): shown on plan meals made from one, and offered by Swap meal. */
   recipes?: Recipe[];
   /** The client's own recipes (0093), logged from the My recipes button on each meal. */
@@ -169,7 +174,7 @@ export function Diary({
   );
   const totals = sum(logs);
   // Meal options (0070): which option they're having for each meal today. What they logged wins; else what they tapped (kept on this phone).
-  const picksKey = `impact-picks:${userId}:${date}:${current?.id ?? ""}`;
+  const picksKey = dayPicksKey(userId, date, current?.id);
   const [tapped, setTapped] = useState<Record<number, number>>({});
   useEffect(() => {
     try {
@@ -283,6 +288,13 @@ export function Diary({
           </span>
         )}
       </div>
+
+      {dayTypes.length ? (
+        <Link href="/app/food/week" className="shop-link">
+          <span>See my week ahead</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      ) : null}
 
       {outs.filter((o) => o.coach_reply).slice(0, 1).map((o) => (
         <p key={o.id} className="alert ok">
@@ -443,6 +455,11 @@ export function Diary({
       {style === "plan" && t?.meals.length ? (
         <div className="card" data-tour="meals">
           <h2>Your meals</h2>
+          {guide ? (
+            <Link href={guideHref("flavour")} className="mini pink" style={{ alignSelf: "flex-start", textDecoration: "none" }}>
+              Spices and sauces: what can I add?
+            </Link>
+          ) : null}
           {t.meals.some((_, mi) => current?.meals[mi]?.options?.length) ? (
             (() => {
               const pt = sum(t.meals.flatMap((m, mi) => m.items.map((_, ii) => itemFor(mi, ii))).map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));

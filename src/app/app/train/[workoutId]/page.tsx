@@ -1,3 +1,4 @@
+import { hasGuide } from "@/lib/new-client-guide-server";
 import { notFound, redirect } from "next/navigation";
 import { exercisesFor } from "@/lib/exercise-scope";
 import { loadMuscles } from "@/lib/muscles-load";
@@ -11,6 +12,7 @@ import { PdfDownload } from "@/components/PdfDownload";
 import { todayIn } from "@/lib/nutrition";
 import { nextHoliday } from "@/lib/stage-server";
 import { HOLIDAY_TRAIN, holidayKit, holidaySwap } from "@/lib/stage";
+import { better, keepsBest, lastPair, measureOf, readAthlete, type SetNumbers } from "@/lib/athlete";
 import Link from "next/link";
 import { AddExercise } from "./AddExercise";
 import { loadFeatures } from "@/lib/features-server";
@@ -39,6 +41,8 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
     // Warm-up, cool-down and extra mobility settings (0054_warmups.sql adds Adam's switches).
     supabase.from("client_settings").select("*").eq("client_id", user.id).maybeSingle(),
   ]);
+  // Athletes (0099): sessions split into blocks, and boxes that fit the exercise.
+  const athlete = !!readAthlete((cs as Record<string, unknown> | null)?.athlete);
   if (gpCheck) redirect("/app/train");
   if (!w) notFound();
   // The client's own workout (or an empty one started today): exercises they add are saved to it.
@@ -75,25 +79,38 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
   const names = (plan ?? []).map((p) => shown(p).name);
   // Last time's numbers for each exercise, from the most recent log that has it.
   // intensifier_parts arrives with 0024_intensifier_logs.sql; until that's run, read without it.
-  type PrevRow = { exercise_name: string; set_kind: string; set_number: number; weight_kg: number | null; reps: number | null; log_id: string; intensifier_parts?: IntensifierPart[] | null };
+  type PrevRow = SetNumbers & { exercise_name: string; set_kind: string; set_number: number; log_id: string; intensifier_parts?: IntensifierPart[] | null };
   const readPrev = (cols: string) =>
     supabase.from("set_logs").select(cols).eq("client_id", user.id).in("exercise_name", names).order("created_at", { ascending: false }).limit(400);
   // Last time's numbers and the muscles worked (chips under each exercise; empty until 0061_exercise_guides.sql is run), at once.
-  const [prev, muscles] = await Promise.all([
+  const measureFor = new Map((plan ?? []).map((p) => [shown(p).name, athlete ? measureOf({ name: shown(p).name, reps_type: p.reps_type as string }) : ("lift" as const)]));
+  const timed = names.filter((x) => keepsBest(measureFor.get(x) ?? "lift", x));
+  const [prev, muscles, bests] = await Promise.all([
     names.length
-      ? readPrev("exercise_name, set_kind, set_number, weight_kg, reps, created_at, log_id, intensifier_parts").then(
+      ? readPrev(`exercise_name, set_kind, set_number, weight_kg, reps, created_at, log_id, intensifier_parts${athlete ? ", secs, cm, metres" : ""}`).then(
           async (first) => ((first.error ? (await readPrev("exercise_name, set_kind, set_number, weight_kg, reps, created_at, log_id")).data : first.data) ?? []) as unknown as PrevRow[],
         )
       : Promise.resolve([] as PrevRow[]),
     loadMuscles(supabase, (plan ?? []).map((p) => (swaps.get(p.id as string)?.id ?? (p as { exercise_id: string }).exercise_id) as string)),
+    // Their best ever sprint time or jump, for "New best".
+    timed.length
+      ? supabase.from("set_logs").select("exercise_name, secs, cm").eq("client_id", user.id).in("exercise_name", timed).or("secs.gt.0,cm.gt.0").order("created_at", { ascending: false }).limit(1000)
+      : Promise.resolve({ data: null }),
   ]);
+  const best: Record<string, number> = {};
+  (bests.data ?? []).forEach((r) => {
+    const m = measureFor.get(r.exercise_name as string) ?? "lift";
+    const v = Number(m === "time" ? r.secs : r.cm);
+    if (v > 0 && (best[r.exercise_name] === undefined || better(m, v, best[r.exercise_name]))) best[r.exercise_name] = v;
+  });
   const lastLog = new Map<string, string>();
   prev.forEach((s) => !lastLog.has(s.exercise_name) && lastLog.set(s.exercise_name, s.log_id));
   const lastSets: Record<string, Record<string, string>> = {};
   const lastParts: Record<string, Record<string, IntensifierPart[]>> = {};
   prev.forEach((s) => {
     if (lastLog.get(s.exercise_name) !== s.log_id) return;
-    (lastSets[s.exercise_name] ??= {})[`${s.set_kind}${s.set_number}`] = `${s.weight_kg ?? "BW"} × ${s.reps ?? "–"}`;
+    const pair = lastPair(measureFor.get(s.exercise_name) ?? "lift", s);
+    if (pair) (lastSets[s.exercise_name] ??= {})[`${s.set_kind}${s.set_number}`] = pair;
     if (Array.isArray(s.intensifier_parts) && s.intensifier_parts.length) (lastParts[s.exercise_name] ??= {})[`${s.set_kind}${s.set_number}`] = s.intensifier_parts;
   });
 
@@ -111,6 +128,7 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
       has_demo: demoSource(ex, workoutxReady()) !== "none",
       cues: ex.cues,
       last: lastSets[ex.name] ?? {},
+      best: best[ex.name] ?? null,
       lastParts: lastParts[ex.name] ?? {},
       swappedFrom: swapped ? (p.exercise as Lib).name : null,
     };
@@ -163,12 +181,13 @@ export default async function WorkoutPage({ params }: { params: Promise<{ workou
           Add your first exercise below. Add more as you go, then tap Finish workout at the end.
         </p>
       ) : null}
-      <Tracker workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={f.videos && !byCoach && profile.status !== "self_guided"}
+      <Tracker athlete={athlete} split={athlete && !own} workoutId={w.id} name={w.name} notes={w.notes} exercises={exercises} userId={user.id} holidayNote={holidayNote} videos={f.videos && !byCoach && profile.status !== "self_guided"}
         extra={own && !byCoach ? <AddExercise workoutId={w.id} library={library.filter((e) => e.muscle !== "Mobility").map(({ id, name, muscle, equipment }) => ({ id, name, muscle, equipment }))} startOpen={!!w.draft && !exercises.length} /> : null}
         library={own ? undefined : library.filter((e) => e.muscle !== "Mobility")}
         swapLibrary={f.swap ? library.filter((e) => e.muscle !== "Mobility" && e.muscle !== "Cardio") : undefined}
         blocks={exercises.length ? blocks : undefined}
         moveDemos={moveDemos}
+        weightHelp={!byCoach && (await hasGuide(profile))}
         ownIntensifiers={own && !byCoach && f.intensifiers && f.clientint}
         action={<PdfDownload href={`/api/pdf?client=${user.id}&kind=workout&workout=${w.id}`} label="Download this workout" title="Save this workout" />}
       />

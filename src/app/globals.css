@@ -1073,6 +1073,38 @@ a.ov-row:hover .n b { color: var(--pink-hi); }
 .cv-list .d { font-size: 11.5px; color: var(--muted); display: block; }
 .cv-showing { font-size: 12.5px; font-weight: 700; color: var(--pink-hi); }
 
+/* Draw on a client's form video (full screen) and the list it starts from */
+.fc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.fc-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.fc-list small { display: block; font-size: 12px; }
+.fc-list .mini { flex: none; min-height: 40px; }
+.fc-x { border: 0; background: none; color: inherit; padding: 6px 4px; margin: -6px -4px -6px 0; }
+.dv { position: fixed; inset: 0; z-index: 94; display: flex; flex-direction: column; gap: 8px; background: #0b0b0c; color: var(--fg);
+  padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+.dv-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.dv-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
+.dv-stage { position: relative; flex: 1; min-height: 0; border-radius: 12px; overflow: hidden; background: #000; }
+.dv-stage canvas, .dv-result { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.dv-stage canvas { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* In the page but out of sight: iPhones only paint frames for videos that are really there. */
+.dv-src { position: absolute; top: 0; left: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+.dv-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.dv-ctrl { display: flex; flex-direction: column; gap: 8px; width: min(640px, 100%); margin: 0 auto; }
+.dv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dv-row .cv-r { width: 42px; flex: none; }
+.dv-row .cv-play { flex: 1; min-width: 84px; white-space: nowrap; background: var(--surface-hi); border: 1px solid var(--line); box-shadow: none; }
+.dv-row > .btn { flex: 1 1 0; white-space: nowrap; }
+.dv-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 480px) { .dv-time { display: none; } .dv .cv-speed button { padding: 9px 7px; } }
+.dv-tools, .dv-colors { display: flex; gap: 2px; }
+.dv-tools button, .dv-colors button { width: 38px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--fg); font-size: 18px; padding: 0; display: grid; place-items: center; }
+.dv-colors button { width: 30px; }
+.dv-colors i { width: 20px; height: 20px; border-radius: 50%; }
+.dv-tools button[aria-pressed="true"], .dv-colors button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); }
+.dv-edit { display: flex; gap: 4px; margin-left: auto; }
+.dv-edit .mini { min-height: 40px; padding: 7px 8px; }
+.dv-hint { text-align: center; }
+
 /* ---------- training days (0056): weekday picker and the week's sessions ---------- */
 .wdp { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .wdp button { min-height: 44px; padding: 0; border-radius: 11px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: var(--fg); font-weight: 700; font-size: 13px; }
@@ -1649,3 +1681,61 @@ a.card.lead { gap: 5px; padding: 13px 14px; color: var(--fg); text-decoration: n
   .tb-brief { max-height: none; }
 }
 details.tb-kit { border: 1px solid var(--line); border-radius: 12px; }
+
+/* Athletes (0099): the setup card, and a session in its parts */
+.ath-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; margin-top: 14px; }
+.ath-pick { border: 1px solid var(--line); border-radius: 12px; padding: 14px; align-self: start; }
+.blk-head { display: flex; align-items: baseline; gap: 10px; margin: 10px 2px -4px; flex-wrap: wrap; }
+.blk-head h2 { margin: 0; }
+.blk-head h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; background: var(--blk); }
+.blk-speed { --blk: #7cc7ff; }
+.blk-power { --blk: #ffb45c; }
+.blk-strength { --blk: #ff6fb0; }
+.blk-robustness { --blk: #8fdcb0; }
+.blk-trunk { --blk: #c3a6ff; }
+.best-line { color: var(--pink-hi); }
+.ath-week { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.ath-week li { display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 7px 0; border-top: 1px solid var(--line); }
+
+/* Food: the week ahead (/app/food/week) */
+.wk-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wk-strip a { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 11.5px; font-weight: 600; text-decoration: none; }
+.wk-strip b { color: var(--fg); font-size: 15px; line-height: 1.1; }
+.wk-strip a:hover, .wk-strip a:focus-visible { border-color: var(--pink); }
+.wk-day { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.wk-kind .mini { min-height: 40px; padding: 7px 14px; }
+.wk-targets { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 0; font-size: 13px; color: var(--muted); }
+.wk-targets b { color: var(--fg); }
+.wk-meal { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wk-meal ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+.wk-meal li { display: flex; justify-content: space-between; gap: 12px; }
+.wk-meal li > span:first-child { min-width: 0; }
+.wk-meal li > span:last-child { flex: none; max-width: 50%; text-align: right; color: var(--muted); }
+.wk-meal small { display: block; color: var(--muted); font-size: 12px; }
+
+/* ---------- new client guide (Help > New client guide, and the weights sheet in a workout) ---------- */
+.guide { display: flex; flex-direction: column; gap: 12px; }
+.guide p, .guide-hot p { margin: 0; }
+.guide ul, .guide ol { margin: 0; padding-left: 20px; display: grid; gap: 7px; }
+.guide li::marker { color: var(--pink-hi); font-weight: 700; }
+.guide-hot { border-color: rgba(var(--pink-rgb), 0.5); background: var(--pink-soft); }
+.guide-opts { display: grid; gap: 8px; }
+.guide-opts.wrap { display: flex; flex-wrap: wrap; }
+.guide-opts button { text-align: left; min-height: 44px; padding: 10px 13px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.35); font-weight: 600; font-size: 14px; }
+.guide-opts button[aria-pressed="true"] { border-color: var(--pink); background: var(--pink-soft); }
+.guide-ans { border-top: 1px solid var(--line); padding-top: 12px; }
+.guide-ans b { display: block; font-size: 16px; }
+.guide-rows, .guide-words { margin: 0; }
+.guide-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.guide-rows > div:first-child, .guide-words > div:first-child { border-top: 0; }
+.guide-rows dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.guide-words > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.guide-words dt { color: var(--pink-hi); font-weight: 700; }
+.guide-words dd { margin: 0; }
+.guide .guide-jobs { list-style: none; padding: 0; gap: 0; }
+.guide-jobs li { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.guide-jobs li:first-child { border-top: 0; }
+.guide-jobs li > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.guide-jobs a { color: var(--fg); font-weight: 700; text-decoration: none; }
+.guide-box { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid rgba(255, 255, 255, 0.35); display: grid; place-items: center; font-weight: 800; color: transparent; }
+.guide-box.on { background: var(--pink); border-color: var(--pink); color: #fff; }

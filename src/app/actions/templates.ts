@@ -309,7 +309,11 @@ export async function applyTemplate(_prev: TemplateResult, form: FormData): Prom
   const { data: t } = await supabase.from("templates").select("id, kind, name, body").eq("id", id.data).maybeSingle<{ id: string; kind: TemplateKind; name: string; body: unknown }>();
   if (!t) return { error: "That template no longer exists." };
 
-  const r = t.kind === "training" ? await copyTraining(supabase, t.name, trainingBody(t.body), clientId.data, form.get("with_cardio") === "on") : await copyNutrition(supabase, nutritionBody(t.body), clientId.data);
+  const body = t.kind === "training" ? trainingBody(t.body) : null;
+  // Athlete setup: the days that fit round the client's matches, one per session ("1,3,5").
+  const days = String(form.get("days") ?? "").split(",").map(Number).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7);
+  if (body && days.length === body.workouts.length) body.workouts = body.workouts.map((w, i) => ({ ...w, weekdays: [days[i]] }));
+  const r = body ? await copyTraining(supabase, t.name, body, clientId.data, form.get("with_cardio") === "on") : await copyNutrition(supabase, nutritionBody(t.body), clientId.data);
   if (r.error) return { error: r.error };
   const page = t.kind === "training" ? "training" : "nutrition";
   revalidatePath(`/coach/clients/${clientId.data}/${page}`);
@@ -353,7 +357,9 @@ async function copyTraining(supabase: Supa, name: string, body: TrainingBody, cl
       void _n;
       return { ...e, linked_to_previous: i === 0 ? false : e.linked_to_previous, workout_id: row.id, client_id: clientId, position: i };
     });
-    const { error: eErr } = await supabase.from("workout_exercises").insert(rows);
+    let { error: eErr } = await supabase.from("workout_exercises").insert(rows);
+    // Before 0099_athlete_setup.sql there's no block column: copy the exercises without it.
+    if (eErr?.code === "42703" || eErr?.code === "PGRST204") ({ error: eErr } = await supabase.from("workout_exercises").insert(rows.map(({ block: _b, ...e }) => (void _b, e))));
     if (eErr) {
       await supabase.from("programmes").delete().eq("id", prog.id);
       return { error: "Couldn't copy the exercises. Please try again.", missing };

@@ -2,6 +2,7 @@ import { readSupplements } from "@/lib/supplements";
 import type { requireProfile, Profile } from "@/lib/auth";
 import { addDays, isoWeekday, pickDayType, sum, todayIn, type DayType } from "@/lib/nutrition";
 import { dateIn, workoutDays } from "@/lib/training";
+import { readAthlete, sportOn } from "@/lib/athlete";
 import { weekOf } from "@/lib/cardio";
 import { readHabits, type HomeChoices, type WeighIns, type WeightUnit } from "@/lib/home";
 
@@ -61,6 +62,8 @@ export async function loadHome(supabase: Supa, profile: Profile) {
   type W = { id: string; name: string; position: number; weekdays: number[] | null; workout_exercises: { count: number }[] };
   const workouts = ((prog?.workouts as W[] | undefined) ?? []).sort((a, b) => a.position - b.position);
   const todayN = isoWeekday(today);
+  // Athletes (0099): a match or club night isn't a rest day.
+  const sport = sportOn(readAthlete(settings?.athlete), todayN);
   const hasDays = workouts.some((w) => workoutDays(w).length);
   const todays = workouts.find((w) => workoutDays(w).includes(todayN)) ?? null;
   const loggedDates = (wlogs ?? []).filter((l) => l.finished_at).map((l) => ({ id: l.workout_id as string | null, date: dateIn(l.started_at, profile.time_zone) }));
@@ -112,7 +115,8 @@ export async function loadHome(supabase: Supa, profile: Profile) {
     workout: {
       today: todays ? { id: todays.id, name: todays.name, count: todays.workout_exercises?.[0]?.count ?? 0 } : null,
       done: doneToday,
-      restDay: hasDays && !todays,
+      restDay: hasDays && !todays && !sport,
+      sport: todays ? null : sport,
       hasProgramme: workouts.length > 0,
     },
     steps: { today: (steps?.steps as number | null) ?? null, target: (cardio?.daily_steps as number | null) ?? null },

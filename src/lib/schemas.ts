@@ -1,6 +1,7 @@
 // Zod schemas shared by the client plan actions and the templates library.
 
 import { z } from "zod";
+import { BLOCKS } from "@/lib/athlete";
 
 const uuid = z.string().uuid();
 const int = (max: number) => z.number().int().min(0).max(max).nullable();
@@ -33,6 +34,8 @@ export const planExercise = z.object({
   intensifier_on: z.enum(["last", "all"]),
   film_set: z.number().int().min(1).max(20).nullable(),
   notes: z.string().max(1000).nullable(),
+  /** Athletes: part of the session (0099). */
+  block: z.enum(BLOCKS).nullable().optional(),
   /** Auto progression (0090). Checked again with readProgression before it's saved. */
   progression: z
     .discriminatedUnion("type", [

@@ -38,6 +38,8 @@ export type PlanExercise = {
   intensifier_on: "last" | "all";
   film_set: number | null;
   notes: string | null;
+  /** Athletes: the part of the session this sits in (0099). Missing or null = worked out from the exercise. */
+  block?: import("@/lib/athlete").SessionBlock | null;
   /** Auto progression (0090_progression.sql). Missing or null = the client logs their own weights. */
   progression?: import("@/lib/progression").Progression | null;
 };

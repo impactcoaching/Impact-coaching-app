@@ -132,6 +132,7 @@ function exerciseRows(list: DraftEx[], workoutId: string, clientId: string, befo
       }
       if (typeof old.film_set === "number" && old.film_set <= work) row.film_set = old.film_set;
       if (old.progression) row.progression = old.progression;
+      if (old.block) row.block = old.block;
       if (old.effort_type && old.effort_type !== "RIR") {
         row.effort_type = old.effort_type;
         row.effort_value = old.effort_value;

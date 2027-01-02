@@ -148,7 +148,7 @@ export const ARTICLES: HelpArticle[] = [
     body: [
       "Fill it in on the Check-in tab. Honest answers help far more than perfect ones, so tell me how the week really went.",
       "As soon as you send it, you'll see your week at a glance: your weight change, sessions done, steps and which scores went up or down.",
-      "I read every one and reply, often with a video. Going away? Holiday mode pauses check-ins while you're off.",
+      "I read every one and reply, often with a video. If you've sent form videos, I might draw on one and send it back with my reply. Going away? Holiday mode pauses check-ins while you're off.",
     ],
     link: { href: "/app/checkin", label: "Go to Check-in" },
   },
@@ -254,6 +254,18 @@ export const ARTICLES: HelpArticle[] = [
     body: ["Tap Swap next to any food on your Nutrition page. You'll see 2 recommended swaps with the grams worked out, or you can search for anything else."],
   },
   {
+    slug: "week-ahead",
+    feature: "food",
+    title: "Seeing your week of food",
+    category: "food",
+    keywords: "week weekly ahead tomorrow meal plan download pdf png image print save photos options prep",
+    body: [
+      "On Food, tap See my week ahead for the next 7 days, with the right meals or targets on each day. If a meal has options, tap the one you fancy for each day. Your shopping list follows your picks.",
+      "No set training days? Tap what kind of day each one is, such as Training day or Rest day, and its meals fill in. Plans changed? Just tap the other one. Any day you leave shows the menus to choose from, on screen and in your download.",
+      "To keep a copy, tap the download arrow at the top and choose PDF or Image (PNG). On a phone you can save it to Files or Photos, print it or send it on. If your plan changes, download it again so your copy is up to date.",
+    ],
+  },
+  {
     slug: "eating-out",
     feature: "eatout",
     title: "Eating out",
@@ -327,6 +339,19 @@ export const ARTICLES: HelpArticle[] = [
       "Tap each set to log your weight and reps. For drop sets, mini-sets and clusters, tap the panel beside the set and log each part.",
       "Got a set wrong after you finished? Open the workout under Recent workouts on Train and fix it.",
       "A pink box with a weight on an exercise is the weight to lift today. Tap the tick on an empty set to fill it in. Get every rep and it moves on next time. If you can't get the reps, log what you did: it waits for you.",
+    ],
+  },
+  {
+    slug: "logging-sprints",
+    feature: "train",
+    title: "Logging sprints, jumps and carries",
+    category: "train",
+    plans: ["coached"],
+    keywords: "sprint time seconds jump cm carry metres athlete sport speed power match club training new best",
+    body: [
+      "If you play a sport and your coach has set you up as an athlete, your sessions come in parts: speed, power, strength, robustness, then core and neck. Do them in that order, so the fast work comes while you're fresh.",
+      "For a sprint, time your best rep of each set on a phone and put the seconds in. For a jump, put your best one in cm. Carries take the weight and the metres. Holds and throws are just a tick.",
+      "Can't time or measure it? Tick the set and move on. Beat your best and it tells you.",
     ],
   },
   {

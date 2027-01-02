@@ -12,6 +12,8 @@ import { Diary, type LogRow, type SavedMeal } from "./Diary";
 import { SupplementsList } from "@/components/SupplementsList";
 import { readSupplements } from "@/lib/supplements";
 import { getBrand } from "@/lib/brand-server";
+import { guideHref } from "@/lib/new-client-guide";
+import { hasGuide } from "@/lib/new-client-guide-server";
 import { loadClientRecipes, loadOwnRecipes, recipeFoods } from "@/lib/recipes-server";
 
 type DayRow = Omit<DayType, "meals"> & {
@@ -28,6 +30,7 @@ type DayRow = Omit<DayType, "meals"> & {
 export default async function FoodPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { COACH_NAME } = await getBrand();
   const { supabase, user, profile } = await requireClientView();
+  const guide = await hasGuide(profile);
   const sp = await searchParams;
   const today = todayIn(profile.time_zone);
   const date = isDate(sp.d) ? sp.d : today;
@@ -187,8 +190,21 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       recipes={recipes}
       myRecipes={myRecipes}
       showWater={f.water}
+      guide={guide}
     />
       {f.supps && profile.status !== "trial" && profile.status !== "self_guided" ? <SupplementsList items={readSupplements(settings)} /> : null}
+      {guide ? (
+        <Link href={guideHref("logging-food")} className="shop-link">
+          <span>How to weigh and log food</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      ) : null}
+      {guide && plan?.style !== "plan" ? (
+        <Link href={guideHref("flavour")} className="shop-link">
+          <span>Spices and sauces: what can I add?</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      ) : null}
       <Link href="/app/food/recipes" className="shop-link">
         <span>My recipes{myRecipes.length ? ` (${myRecipes.length})` : ""}</span>
         <span aria-hidden="true">›</span>
