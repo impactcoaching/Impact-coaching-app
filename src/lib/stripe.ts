@@ -23,13 +23,24 @@ function encode(params: Record<string, unknown>, prefix = ""): string[] {
   return out;
 }
 
-export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST" | "DELETE", path: string, params: Record<string, unknown> = {}): Promise<T> {
+/**
+ * One call to Stripe's API. `account` is a coach's own connected Stripe account (Stripe Connect, 0089): the call then
+ * happens in their account, so the client pays them directly. Left out, it's the platform's own account.
+ */
+export async function stripe<T = Record<string, unknown>>(
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  params: Record<string, unknown> = {},
+  account?: string | null,
+): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
   const body = encode(params).join("&");
+  const headers: Record<string, string> = { Authorization: `Bearer ${key}`, "Content-Type": "application/x-www-form-urlencoded" };
+  if (account) headers["Stripe-Account"] = account;
   const res = await fetch(`https://api.stripe.com/v1/${path}${method === "GET" && body ? `?${body}` : ""}`, {
     method,
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/x-www-form-urlencoded" },
+    headers,
     body: method === "POST" ? body : undefined,
     cache: "no-store",
   });
