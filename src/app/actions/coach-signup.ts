@@ -82,7 +82,9 @@ export async function finishCoachSignup(form?: FormData) {
   });
   if (!res.ok) {
     console.error("[coach-signup]", res.error);
-    redirect(res.error.includes("0080") ? "/coaches/finish?error=sql" : "/coaches/finish?error=business");
+    // A short reason on the page too, so a failed sign-up can be sorted without digging through server logs.
+    const why = encodeURIComponent((res.why ?? "").replace(/\s+/g, " ").trim().slice(0, 140));
+    redirect(res.error.includes("0080") ? "/coaches/finish?error=sql" : `/coaches/finish?error=business${why ? `&why=${why}` : ""}`);
   }
   // Still on the main address here: back to a welcome page that points them to their own app.
   await goToCheckout(user.id, user.email ?? null, WELCOME, BACK, plan);
