@@ -1,5 +1,6 @@
 "use client";
 
+import { guideHref } from "@/lib/new-client-guide";
 import { createPortal } from "react-dom";
 
 import Link from "next/link";
@@ -96,7 +97,10 @@ export function Diary({
   recipes = [],
   myRecipes = [],
   showWater = true,
+  guide = false,
 }: {
+  /** Link to the new client guide's spices and sauces page from the meals card. */
+  guide?: boolean;
   /** Recipes this client can see (SQL 0067): shown on plan meals made from one, and offered by Swap meal. */
   recipes?: Recipe[];
   /** The client's own recipes (0093), logged from the My recipes button on each meal. */
@@ -451,6 +455,11 @@ export function Diary({
       {style === "plan" && t?.meals.length ? (
         <div className="card" data-tour="meals">
           <h2>Your meals</h2>
+          {guide ? (
+            <Link href={guideHref("flavour")} className="mini pink" style={{ alignSelf: "flex-start", textDecoration: "none" }}>
+              Spices and sauces: what can I add?
+            </Link>
+          ) : null}
           {t.meals.some((_, mi) => current?.meals[mi]?.options?.length) ? (
             (() => {
               const pt = sum(t.meals.flatMap((m, mi) => m.items.map((_, ii) => itemFor(mi, ii))).map((it) => (byId.get(it.food_id) ? forGrams(byId.get(it.food_id)!, it.grams) : {})));

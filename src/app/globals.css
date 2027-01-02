@@ -1712,3 +1712,30 @@ details.tb-kit { border: 1px solid var(--line); border-radius: 12px; }
 .wk-meal li > span:first-child { min-width: 0; }
 .wk-meal li > span:last-child { flex: none; max-width: 50%; text-align: right; color: var(--muted); }
 .wk-meal small { display: block; color: var(--muted); font-size: 12px; }
+
+/* ---------- new client guide (Help > New client guide, and the weights sheet in a workout) ---------- */
+.guide { display: flex; flex-direction: column; gap: 12px; }
+.guide p, .guide-hot p { margin: 0; }
+.guide ul, .guide ol { margin: 0; padding-left: 20px; display: grid; gap: 7px; }
+.guide li::marker { color: var(--pink-hi); font-weight: 700; }
+.guide-hot { border-color: rgba(var(--pink-rgb), 0.5); background: var(--pink-soft); }
+.guide-opts { display: grid; gap: 8px; }
+.guide-opts.wrap { display: flex; flex-wrap: wrap; }
+.guide-opts button { text-align: left; min-height: 44px; padding: 10px 13px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.35); font-weight: 600; font-size: 14px; }
+.guide-opts button[aria-pressed="true"] { border-color: var(--pink); background: var(--pink-soft); }
+.guide-ans { border-top: 1px solid var(--line); padding-top: 12px; }
+.guide-ans b { display: block; font-size: 16px; }
+.guide-rows, .guide-words { margin: 0; }
+.guide-rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.guide-rows > div:first-child, .guide-words > div:first-child { border-top: 0; }
+.guide-rows dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.guide-words > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.guide-words dt { color: var(--pink-hi); font-weight: 700; }
+.guide-words dd { margin: 0; }
+.guide .guide-jobs { list-style: none; padding: 0; gap: 0; }
+.guide-jobs li { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.guide-jobs li:first-child { border-top: 0; }
+.guide-jobs li > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.guide-jobs a { color: var(--fg); font-weight: 700; text-decoration: none; }
+.guide-box { flex: none; width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid rgba(255, 255, 255, 0.35); display: grid; place-items: center; font-weight: 800; color: transparent; }
+.guide-box.on { background: var(--pink); border-color: var(--pink); color: #fff; }
