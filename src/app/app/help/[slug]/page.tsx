@@ -1,3 +1,4 @@
+import { loadFeatures } from "@/lib/features-server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireClientView } from "@/lib/auth";
@@ -9,7 +10,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   const { supabase, profile } = await requireClientView();
   const plan = helpPlanFor(profile.status);
-  const a = articlesFor(plan, await loadExtraArticles(supabase)).find((x) => x.slug === slug);
+  const a = articlesFor(plan, await loadExtraArticles(supabase), await loadFeatures(supabase, profile.id)).find((x) => x.slug === slug);
   if (!a) notFound();
   const cat = CATEGORIES.find((c) => c.key === a.category);
   return (
