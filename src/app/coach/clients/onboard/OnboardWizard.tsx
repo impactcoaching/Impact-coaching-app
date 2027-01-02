@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { onboardClient, type OnboardResult } from "@/app/actions/onboard";
 import { InviteLink } from "@/components/InviteLink";
 import { InviteQr } from "@/components/InviteQr";
@@ -35,6 +35,8 @@ function stepsFor(type: CoachingType, send: boolean): Step[] {
 }
 
 const fs = { border: 0, padding: 0, margin: 0 } as const;
+/** A price box: digits with up to 2 decimals, a currency sign or code allowed in front. */
+const MONEY = "\\s*[A-Za-z]{0,3}\\s*[$£€]?\\s*[0-9][0-9,]*(\\.[0-9]{1,2})?\\s*";
 const legend = { fontWeight: 600, marginBottom: 8 } as const;
 
 export function OnboardWizard(props: { prices: PtPrices | null; currency: string; cardOk: boolean; packages: { id: string; line: string }[]; tz: string | null }) {
@@ -63,6 +65,7 @@ function Inner({ prices, currency, cardOk, packages, again }: Parameters<typeof 
   const formRef = useRef<HTMLFormElement>(null);
 
   const steps = useMemo(() => stepsFor(type, send), [type, send]);
+  const needPrices = type !== "online" && ptChoice !== "none";
   const at = Math.min(step, steps.length - 1);
   const now = steps[at];
   const is = (s: Step) => now === s;
@@ -75,12 +78,21 @@ function Inner({ prices, currency, cardOk, packages, again }: Parameters<typeof 
       const i = steps.indexOf(state.step as Step);
       if (i >= 0) setStep(i);
     }
-  }, [state, steps]);
+    // Only when a new answer comes back, not when the steps change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
   const moved = useRef(false);
   useEffect(() => {
     if (moved.current) formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     moved.current = true;
   }, [at]);
+
+  // Submit by hand so React doesn't clear every typed answer when the server sends back an error.
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => action(data));
+  }
 
   function next() {
     // Check what's on this step before moving on (fields on hidden steps aren't checked by the browser).
@@ -152,7 +164,7 @@ function Inner({ prices, currency, cardOk, packages, again }: Parameters<typeof 
         ))}
       </nav>
 
-      <form ref={formRef} action={action} className="stack">
+      <form ref={formRef} onSubmit={submit} className="stack">
         <input type="hidden" name="coaching" value={type} />
         <input type="hidden" name="fill" value={send ? "send" : "together"} />
 
@@ -609,15 +621,15 @@ function Inner({ prices, currency, cardOk, packages, again }: Parameters<typeof 
               <div className="grid2">
                 <label className="field">
                   One session
-                  <input className="ctl num no-play" name="pt_single" inputMode="decimal" defaultValue={prices ? String(prices.single / 100) : ""} placeholder="75" />
+                  <input className="ctl num no-play" name="pt_single" inputMode="decimal" required={needPrices} pattern={MONEY} title="An amount, like 75" defaultValue={prices ? String(prices.single / 100) : ""} />
                 </label>
                 <label className="field">
                   Pack price
-                  <input className="ctl num no-play" name="pt_pack" inputMode="decimal" defaultValue={prices ? String(prices.pack / 100) : ""} placeholder="270" />
+                  <input className="ctl num no-play" name="pt_pack" inputMode="decimal" required={needPrices} pattern={MONEY} title="An amount, like 270" defaultValue={prices ? String(prices.pack / 100) : ""} />
                 </label>
                 <label className="field">
                   Sessions in a pack
-                  <input className="ctl num" name="pt_pack_size" type="number" min={2} max={50} defaultValue={prices?.pack_size ?? 4} />
+                  <input className="ctl num" name="pt_pack_size" type="number" min={2} max={50} required={needPrices} defaultValue={prices?.pack_size ?? 4} />
                 </label>
                 <label className="field">
                   Currency
